@@ -17,7 +17,6 @@
     "lint": "eslint .",
     "typecheck": "npm run typecheck --workspace=@reconly/shared && npm run typecheck --workspace=@reconly/api && npm run typecheck --workspace=@reconly/web",
     "test": "npm run test --workspaces --if-present",
-    "test:integration": "npm run test:integration --workspace=@reconly/api",
     "format": "prettier --write .",
     "db:bootstrap": "tsx scripts/db-bootstrap.ts",
     "db:migrate": "node --env-file-if-exists=.env ./node_modules/.bin/node-pg-migrate up --migrations-dir database/migrations --database-url-var MIGRATION_DATABASE_URL",

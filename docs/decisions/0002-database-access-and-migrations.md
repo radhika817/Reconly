@@ -27,3 +27,4 @@ Reconly requires strict multi-tenant isolation enforced in PostgreSQL via Row-Le
 - **Negative / Trade-offs:**
   - Repository queries and TypeScript row mappers are written by hand rather than generated from a schema DSL.
   - Schema changes require careful review since migrations are forward-only.
+

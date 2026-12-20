@@ -77,3 +77,4 @@ GRANT SELECT ON organizations TO reconly_app;
 
 -- 5. users: intentionally global table for sign-in and profile management
 GRANT SELECT, INSERT, UPDATE ON users TO reconly_app;
+

@@ -63,3 +63,4 @@ Append-only tables must have `UPDATE`, `DELETE`, and `TRUNCATE` revoked from `re
 - [ ] `rule_sets` (Phase 3)
 - [ ] `exception_events` (Phase 4)
 - [ ] `decisions` (Phase 4)
+

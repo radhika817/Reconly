@@ -48,3 +48,4 @@ COMMENT ON TABLE audit_events IS 'Append-only tenant-scoped audit trail; UPDATE,
 
 CREATE INDEX audit_events_org_created_idx ON audit_events (org_id, created_at DESC);
 CREATE INDEX audit_events_org_entity_idx ON audit_events (org_id, entity_type, entity_id);
+
