@@ -27,6 +27,8 @@ npm run db:status      # Shows applied and pending migrations
 | --- | --- | --- |
 | `organizations` | Tenant root | Organization metadata (`id`, `name`, `default_currency`, `timezone`, `created_at`) |
 | `users` | **Global** | User accounts (`id`, lowercase `email`, `display_name`, `password_hash`, `is_active`, `created_at`) |
+| `sessions` | **Global** | Server-side sessions (`token_hash`, `csrf_token`, `last_seen_at`, `expires_at`, `revoked_at`, `ip`, `user_agent`) |
+| `auth_events` | **Global, append-only** | Sign-in/lockout/logout audit log (`event_type`, `user_id`, `email_hash`, `ip`, `request_id`, `reason`) |
 | `memberships` | User + Org | Maps users to organizations with a role (`admin`, `analyst`, `reviewer`, `auditor`) |
 | `audit_events` | Tenant-scoped, append-only | Immutable audit trail (`org_id`, `actor_id`, `action`, `entity_type`, `entity_id`, `before`, `after`, `request_id`, `created_at`) |
 
@@ -41,7 +43,8 @@ RLS is **enabled and forced** on `organizations`, `memberships`, and `audit_even
 - **`audit_events`:** `SELECT` and `INSERT` allowed only when `org_id = app.org_id`. `UPDATE`, `DELETE`, and `TRUNCATE` are revoked from `reconly_app`.
 - **`memberships`:** `SELECT` allowed when `org_id = app.org_id` OR `user_id = app.user_id` (lets a signed-in user list their organizations before selecting one). Writes allowed only when `org_id = app.org_id`.
 - **`organizations`:** `SELECT` allowed when `id = app.org_id` OR `id` is in the caller's memberships (`user_id = app.user_id`). No writes from `reconly_app` in Phase 1.
-- **`users`:** `SELECT`, `INSERT`, `UPDATE` granted to `reconly_app` for upcoming authentication.
+- **`users`:** `SELECT`, `INSERT`, `UPDATE` granted to `reconly_app` for authentication.
+- **`sessions` & `auth_events`:** Intentionally global (not tenant-scoped). RLS is enabled and forced with explicit permissive policies for `reconly_app`; `auth_events` grants only `SELECT` and `INSERT` (`UPDATE`, `DELETE`, `TRUNCATE` revoked).
 
 ## Checklist: Adding a Tenant Table Safely
 
@@ -59,6 +62,7 @@ Every new tenant-scoped table must follow this checklist:
 Append-only tables must have `UPDATE`, `DELETE`, and `TRUNCATE` revoked from `reconly_app`, with only `SELECT` and `INSERT` granted and no `UPDATE`/`DELETE` RLS policies:
 
 - [x] `audit_events` (Migration `001` / `002`)
+- [x] `auth_events` (Migration `003`)
 - [ ] `raw_records` (Phase 2)
 - [ ] `rule_sets` (Phase 3)
 - [ ] `exception_events` (Phase 4)

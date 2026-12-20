@@ -13,6 +13,7 @@ describe('PostgreSQL RLS, role separation, and tenant isolation (reconly_app)', 
 
   let orgAId: string;
   let orgBId: string;
+  let userOnlyAId: string;
   let userInBothId: string;
   let userOnlyBId: string;
 
@@ -32,6 +33,7 @@ describe('PostgreSQL RLS, role separation, and tenant isolation (reconly_app)', 
 
     orgAId = randomUUID();
     orgBId = randomUUID();
+    userOnlyAId = randomUUID();
     userInBothId = randomUUID();
     userOnlyBId = randomUUID();
 
@@ -44,20 +46,29 @@ describe('PostgreSQL RLS, role separation, and tenant isolation (reconly_app)', 
 
     await ownerPool.query(
       `INSERT INTO users (id, email, display_name)
-       VALUES ($1, $2, 'Shared User'),
-              ($3, $4, 'Beta Only User')`,
-      [userInBothId, `shared-${userInBothId}@example.com`, userOnlyBId, `beta-${userOnlyBId}@example.com`],
+       VALUES ($1, $2, 'Alpha Only User'),
+              ($3, $4, 'Shared User'),
+              ($5, $6, 'Beta Only User')`,
+      [
+        userOnlyAId,
+        `alpha-${userOnlyAId}@example.com`,
+        userInBothId,
+        `shared-${userInBothId}@example.com`,
+        userOnlyBId,
+        `beta-${userOnlyBId}@example.com`,
+      ],
     );
 
     await ownerPool.query(
       `INSERT INTO memberships (user_id, org_id, role)
        VALUES ($1, $2, 'admin'),
-              ($1, $3, 'analyst'),
-              ($4, $3, 'reviewer')`,
-      [userInBothId, orgAId, orgBId, userOnlyBId],
+              ($3, $2, 'analyst'),
+              ($3, $4, 'analyst'),
+              ($5, $4, 'reviewer')`,
+      [userOnlyAId, orgAId, userInBothId, orgBId, userOnlyBId],
     );
 
-    ctxA = { userId: userInBothId, orgId: orgAId, role: 'admin' };
+    ctxA = { userId: userOnlyAId, orgId: orgAId, role: 'admin' };
     ctxB = { userId: userOnlyBId, orgId: orgBId, role: 'reviewer' };
 
     await withTenant(appPool, ctxA, async (client) => {
@@ -93,12 +104,11 @@ describe('PostgreSQL RLS, role separation, and tenant isolation (reconly_app)', 
       expect(audits.rows[0]?.org_id).toBe(orgAId);
 
       const memberships = await client.query<{ org_id: string }>('SELECT org_id FROM memberships');
+      expect(memberships.rows).toHaveLength(2);
       expect(memberships.rows.every((r) => r.org_id === orgAId)).toBe(true);
 
       const orgs = await client.query<{ id: string }>('SELECT id FROM organizations');
-      // ctxA.userId belongs to both orgs, so organizations policy permits seeing both via membership;
-      // verify a user belonging ONLY to org A sees strictly org A.
-      expect(orgs.rows.length).toBeGreaterThanOrEqual(1);
+      expect(orgs.rows).toEqual([{ id: orgAId }]);
     });
 
     // Strict single-org user in org B sees only org B across all 3 tenant tables
@@ -120,8 +130,8 @@ describe('PostgreSQL RLS, role separation, and tenant isolation (reconly_app)', 
       withTenant(appPool, ctxA, async (client) => {
         await client.query(
           `INSERT INTO audit_events (org_id, actor_id, action, entity_type, entity_id, request_id)
-           VALUES ($1, $2, 'forged.action', 'organization', $1, 'req-forge')`,
-          [orgBId, userInBothId],
+           VALUES ($1, $2, 'forged.action', 'organization', $3, 'req-forge')`,
+          [orgBId, userOnlyAId, orgBId],
         );
       }),
     ).rejects.toThrow(/row-level security policy/);
