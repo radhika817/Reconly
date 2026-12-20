@@ -1,0 +1,72 @@
+export class MoneyFormatError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'MoneyFormatError';
+  }
+}
+
+const INTEGER_PATTERN = /^-?\d+$/;
+const CURRENCY_PATTERN = /^[A-Za-z]{3}$/;
+
+/**
+ * Formats an integer minor-unit string (e.g. "100050" paise) into a localized
+ * currency string using BigInt arithmetic so precision is never lost.
+ */
+export function formatMinorUnits(
+  amountMinor: string,
+  currency: string,
+  locale = 'en-IN',
+): string {
+  if (typeof amountMinor !== 'string' || !INTEGER_PATTERN.test(amountMinor)) {
+    throw new MoneyFormatError(
+      `Invalid minor-unit amount "${String(amountMinor)}": expected an integer string`,
+    );
+  }
+  if (typeof currency !== 'string' || !CURRENCY_PATTERN.test(currency)) {
+    throw new MoneyFormatError(
+      `Invalid currency code "${String(currency)}": expected a 3-letter ISO 4217 code`,
+    );
+  }
+
+  const normalizedCurrency = currency.toUpperCase();
+  const currencyFormatter = new Intl.NumberFormat(locale, {
+    style: 'currency',
+    currency: normalizedCurrency,
+  });
+
+  const exponent = currencyFormatter.resolvedOptions().maximumFractionDigits ?? 2;
+  const value = BigInt(amountMinor);
+  const isNegative = value < 0n;
+  const absValue = isNegative ? -value : value;
+
+  const divisor = 10n ** BigInt(exponent);
+  const wholePart = absValue / divisor;
+  const fractionPart = absValue % divisor;
+
+  const wholeFormatted = new Intl.NumberFormat(locale, {
+    useGrouping: true,
+    maximumFractionDigits: 0,
+  }).format(wholePart);
+
+  const decimalSeparator =
+    currencyFormatter.formatToParts(1.1).find((part) => part.type === 'decimal')?.value ?? '.';
+
+  const numericString =
+    exponent > 0
+      ? `${wholeFormatted}${decimalSeparator}${fractionPart.toString().padStart(exponent, '0')}`
+      : wholeFormatted;
+
+  // Use Intl.NumberFormat parts on a unit value to preserve locale currency symbol placement & spacing.
+  const templateParts = currencyFormatter.formatToParts(isNegative ? -1 : 1);
+  return templateParts
+    .map((part) => {
+      if (part.type === 'integer') {
+        return numericString;
+      }
+      if (part.type === 'decimal' || part.type === 'fraction' || part.type === 'group') {
+        return '';
+      }
+      return part.value;
+    })
+    .join('');
+}

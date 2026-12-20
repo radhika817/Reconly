@@ -12,9 +12,10 @@
   },
   "scripts": {
     "dev:api": "npm run dev --workspace=@reconly/api",
-    "build": "npm run build --workspace=@reconly/shared && npm run build --workspace=@reconly/api",
+    "dev:web": "npm run dev --workspace=@reconly/web",
+    "build": "npm run build --workspace=@reconly/shared && npm run build --workspace=@reconly/api && npm run build --workspace=@reconly/web",
     "lint": "eslint .",
-    "typecheck": "npm run typecheck --workspace=@reconly/shared && npm run typecheck --workspace=@reconly/api",
+    "typecheck": "npm run typecheck --workspace=@reconly/shared && npm run typecheck --workspace=@reconly/api && npm run typecheck --workspace=@reconly/web",
     "test": "npm run test --workspaces --if-present",
     "format": "prettier --write ."
   },

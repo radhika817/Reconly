@@ -1,0 +1,42 @@
+@import 'tailwindcss';
+
+@theme {
+  /* Neutrals (warm, stone-toned) */
+  --color-bg-page: #fafaf8;
+  --color-surface: #ffffff;
+  --color-surface-subtle: #f4f4f1;
+  --color-border: #e6e5e0;
+  --color-border-strong: #d4d2cb;
+  --color-text-primary: #1b1b18;
+  --color-text-secondary: #5f5e58;
+  --color-text-tertiary: #8c8b84;
+
+  /* Accent (deep ink-blue) */
+  --color-accent: #2b4a8b;
+  --color-accent-hover: #243f78;
+  --color-accent-tint: #eaeff8;
+
+  /* Status (WCAG AA >= 4.5:1 text on subtle tint) */
+  --color-success: #2e7a57;
+  --color-success-bg: #eaf4ef;
+  --color-warning: #a8661a;
+  --color-warning-bg: #fdf4e7;
+  --color-danger: #b23a2e;
+  --color-danger-bg: #fbecea;
+  --color-info: #2b4a8b;
+  --color-info-bg: #eaeff8;
+  --color-neutral: #5f5e58;
+  --color-neutral-bg: #f4f4f1;
+
+  /* Typography */
+  --font-sans: 'Inter Variable', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Radii */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+
+  /* Shadow (only for popovers/dialogs) */
+  --shadow-popover: 0 4px 16px rgba(27, 27, 24, 0.08), 0 1px 3px rgba(27, 27, 24, 0.04);
+}
