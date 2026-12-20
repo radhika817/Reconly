@@ -14,8 +14,8 @@ import {
 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { IconButton } from '../components/ui/IconButton';
-import { Kbd } from '../components/ui/Kbd';
+import { IconButton } from '../ui/IconButton';
+import { Kbd } from '../ui/Kbd';
 
 interface NavItem {
   label: string;
