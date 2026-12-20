@@ -70,3 +70,11 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON sessions TO reconly_app;
 
 REVOKE ALL ON auth_events FROM reconly_app;
 GRANT SELECT, INSERT ON auth_events TO reconly_app;
+
+-- Allow organization inserts only when app.org_id matches the inserted organization id
+-- (reconly_app still has SELECT-only grant on organizations).
+CREATE POLICY organizations_insert_org ON organizations
+  FOR INSERT
+  WITH CHECK (id = NULLIF(current_setting('app.org_id', true), '')::uuid);
+
+COMMENT ON POLICY organizations_insert_org ON organizations IS 'Allow inserting an organization only when app.org_id matches its id (used by seed/provisioning); reconly_app has SELECT only.';

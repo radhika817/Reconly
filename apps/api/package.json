@@ -14,14 +14,18 @@
   },
   "dependencies": {
     "@reconly/shared": "*",
+    "argon2": "^0.45.3",
+    "cookie-parser": "^1.4.7",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
+    "express-rate-limit": "^8.7.6",
     "helmet": "^8.1.0",
     "pg": "^8.14.1",
     "pino": "^9.6.0",
     "zod": "^3.24.2"
   },
   "devDependencies": {
+    "@types/cookie-parser": "^1.4.10",
     "@types/express": "^5.0.1",
     "@types/node": "^22.13.10",
     "@types/pg": "^8.11.11",

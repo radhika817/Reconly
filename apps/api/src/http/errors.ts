@@ -1,5 +1,10 @@
 import type { NextFunction, Request, Response } from 'express';
 
+export interface FieldError {
+  field: string;
+  message: string;
+}
+
 export interface ProblemDetails {
   type: string;
   title: string;
@@ -7,6 +12,7 @@ export interface ProblemDetails {
   detail: string;
   code: string;
   request_id: string;
+  errors?: FieldError[];
 }
 
 export class AppError extends Error {
@@ -14,6 +20,7 @@ export class AppError extends Error {
   public readonly code: string;
   public readonly title: string;
   public readonly type: string;
+  public readonly errors?: FieldError[];
 
   constructor(options: {
     status: number;
@@ -21,6 +28,7 @@ export class AppError extends Error {
     title: string;
     detail: string;
     type?: string;
+    errors?: FieldError[];
   }) {
     super(options.detail);
     this.name = 'AppError';
@@ -28,6 +36,7 @@ export class AppError extends Error {
     this.code = options.code;
     this.title = options.title;
     this.type = options.type ?? `https://reconly.dev/problems/${options.code.toLowerCase()}`;
+    this.errors = options.errors;
   }
 }
 
@@ -35,7 +44,7 @@ export function notFoundHandler(req: Request, _res: Response, next: NextFunction
   next(
     new AppError({
       status: 404,
-      code: 'NOT_FOUND',
+      code: 'not_found',
       title: 'Not Found',
       detail: `Route ${req.method} ${req.path} not found`,
     }),
@@ -53,6 +62,7 @@ export function errorHandler(err: unknown, req: Request, res: Response, _next: N
       detail: err.message,
       code: err.code,
       request_id: requestId,
+      ...(err.errors ? { errors: err.errors } : {}),
     };
     res.status(err.status).type('application/problem+json').json(body);
     return;
@@ -64,7 +74,7 @@ export function errorHandler(err: unknown, req: Request, res: Response, _next: N
       title: 'Bad Request',
       status: 400,
       detail: 'Malformed JSON request body',
-      code: 'INVALID_JSON',
+      code: 'invalid_json',
       request_id: requestId,
     };
     res.status(400).type('application/problem+json').json(body);
@@ -80,9 +90,8 @@ export function errorHandler(err: unknown, req: Request, res: Response, _next: N
     title: 'Internal Server Error',
     status: 500,
     detail: 'An unexpected error occurred',
-    code: 'INTERNAL_ERROR',
+    code: 'internal_error',
     request_id: requestId,
   };
   res.status(500).type('application/problem+json').json(body);
 }
-

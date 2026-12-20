@@ -20,7 +20,7 @@
     "format": "prettier --write .",
     "db:bootstrap": "tsx scripts/db-bootstrap.ts",
     "db:migrate": "node --env-file-if-exists=.env ./node_modules/.bin/node-pg-migrate up --migrations-dir database/migrations --database-url-var MIGRATION_DATABASE_URL",
-    "db:status": "tsx scripts/db-status.ts"
+    "db:seed": "tsx scripts/db-seed.ts"
   },
   "devDependencies": {
     "@eslint/js": "^9.22.0",

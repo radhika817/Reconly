@@ -15,6 +15,8 @@ const checkDb = createDbHealthCheck(pool);
 
 const app = createApp({
   checkDb,
+  pool,
+  env,
   logger,
   version: '0.1.0',
 });

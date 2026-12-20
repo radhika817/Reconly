@@ -32,3 +32,4 @@ describe('can(role, action) permission matrix', () => {
     expect(can('reviewer', 'exceptions.decide')).toBe(true);
   });
 });
+

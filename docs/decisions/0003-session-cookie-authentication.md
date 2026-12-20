@@ -29,3 +29,4 @@ Reconly needs revocable authentication, strict CSRF protection, per-account logi
   - Clean separation between global authentication events (`auth_events`) and tenant-scoped domain audit events (`audit_events`).
 - **Negative / Trade-offs:**
   - Every authenticated request performs a fast indexed lookup on `sessions.token_hash` (and at most once per minute an update to `last_seen_at`).
+

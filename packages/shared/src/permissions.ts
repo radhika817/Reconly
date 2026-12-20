@@ -33,3 +33,4 @@ export const PERMISSION_MATRIX: Record<Action, readonly Role[]> = {
 export function can(role: Role, action: Action): boolean {
   return PERMISSION_MATRIX[action].includes(role);
 }
+

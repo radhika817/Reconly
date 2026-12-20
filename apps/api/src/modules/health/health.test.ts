@@ -71,7 +71,7 @@ describe('GET /api/v1/health & error handling', () => {
       title: 'Not Found',
       status: 404,
       detail: 'Route GET /api/v1/does-not-exist not found',
-      code: 'NOT_FOUND',
+      code: 'not_found',
       request_id: 'req-test-123',
     });
   });

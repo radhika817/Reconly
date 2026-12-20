@@ -1,0 +1,66 @@
+# Reconly Security Architecture (Phase 1)
+
+## Authentication Flow
+
+1. Client submits `POST /api/v1/auth/login` with `{ email, password }` and a matching `Origin` (or `Referer`) header.
+2. Email is trimmed and normalized to lower-case.
+3. Account lockout check: if 5 or more `login_failure` events exist in `auth_events` for `sha256(email)` within the last 15 minutes, the API logs a `lockout` event and returns `429` (`too_many_attempts`) with a `Retry-After` header before checking any password.
+4. Password verification uses **Argon2id** (`memoryCost = 19456` KiB, `timeCost = 2`, `parallelism = 1`). When the user does not exist or is inactive, the API still runs `argon2.verify` against a dummy Argon2id hash so response timing does not leak account existence. Unknown users, inactive users, and wrong passwords all return an identical `401` (`invalid_credentials`) response.
+5. On success, any previously presented `reconly_sid` cookie session is revoked (preventing session fixation), a new 32-byte random token is generated, and only its hex SHA-256 hash is stored in `sessions`.
+
+## Session & Cookie Settings
+
+- Cookie name: `reconly_sid`
+- Flags: `HttpOnly`, `SameSite=Lax`, `Path=/`, `Secure` when `NODE_ENV=production`
+- Idle expiry: `SESSION_IDLE_MINUTES` (default `30` minutes, sliding `last_seen_at` updated at most once every 60 seconds)
+- Absolute expiry: `SESSION_ABSOLUTE_HOURS` (default `12` hours)
+- `POST /api/v1/auth/logout` revokes the session row in PostgreSQL and clears the cookie.
+
+## CSRF Protection
+
+- Every session stores a random `csrf_token`, returned by `POST /api/v1/auth/login` and `GET /api/v1/me`.
+- All state-changing routes (`POST`, `PUT`, `PATCH`, `DELETE`) require:
+  1. `Origin` (or `Referer` origin fallback) matching `WEB_ORIGIN`.
+  2. `X-CSRF-Token` header matching the session's `csrf_token`, compared with `crypto.timingSafeEqual`.
+- `POST /api/v1/auth/login` is exempt from `X-CSRF-Token` (no session exists yet) but enforces the `Origin` check.
+
+## Rate Limiting & Lockout
+
+- Login IP limit: `10` requests per `15` minutes per IP on `/api/v1/auth/login`.
+- General API IP limit: `300` requests per `1` minute per IP on `/api/v1/*`.
+- Account lockout: `5` failed logins per `email_hash` within `15` minutes triggers `429` (`too_many_attempts`).
+- Proxy handling is configurable via `TRUST_PROXY` (default `false`).
+
+## Permission Matrix
+
+Defined in [`packages/shared/src/permissions.ts`](../packages/shared/src/permissions.ts) and enforced server-side by `requirePermission(action)`:
+
+| Action | `admin` | `analyst` | `reviewer` | `auditor` |
+| --- | :---: | :---: | :---: | :---: |
+| `imports.upload_commit` | Yes | Yes | — | — |
+| `mappings.edit` | Yes | Yes | — | — |
+| `recon.run` | Yes | Yes | — | — |
+| `rules.manage` | Yes | — | — | — |
+| `data.view` | Yes | Yes | Yes | Yes |
+| `exceptions.work` | Yes | Yes | — | — |
+| `exceptions.decide` | — | — | Yes | — |
+| `ai.use` | Yes | Yes | Yes | — |
+| `exports.create` | Yes | Yes | Yes | Yes |
+| `audit.view` | Yes | — | — | Yes |
+| `users.manage` | Yes | — | — | — |
+
+## Organization Scoping Rule (`404`, not `403`)
+
+All tenant routes live under `/api/v1/orgs/:orgId/*`. `requireOrgMembership` validates that `:orgId` is a UUID and queries `memberships` inside `withUser` (enforcing PostgreSQL RLS). If the user is not a member—or `:orgId` is invalid—the API responds with `404` (`not_found`), never `403`, so organization existence is never leaked.
+
+## Logging Redaction
+
+Pino is configured to redact `req.headers.cookie`, `req.headers.authorization`, `req.body`, `res.headers["set-cookie"]`, `set-cookie`, and any `password`, `token`, `csrfToken`, or `csrf_token` fields. Failed-login audit rows in `auth_events` store `email_hash` (SHA-256) rather than plaintext emails.
+
+## Not Yet Implemented
+
+- Multi-factor authentication (MFA)
+- Self-service password reset / email verification
+- User invitation and role management endpoints
+- Active session listing / remote revocation UI
+
