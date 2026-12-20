@@ -1,0 +1,65 @@
+# Reconly Database Design
+
+## Database Roles
+
+Reconly uses two PostgreSQL roles to enforce defense-in-depth tenant isolation:
+
+| Role | Purpose | Privileges |
+| --- | --- | --- |
+| Owner (`POSTGRES_USER`, e.g. `reconly`) | Runs `db:bootstrap` and `db:migrate`; owns all tables | Table owner, DDL |
+| Application (`reconly_app`) | Used exclusively by the API (`DATABASE_URL`) | `LOGIN`, `NOSUPERUSER`, `NOBYPASSRLS`, `NOCREATEDB`, `NOCREATEROLE`, not table owner |
+
+Because `reconly_app` is not a superuser, does not have `BYPASSRLS`, and does not own any tables, PostgreSQL enforces Row-Level Security (RLS) on every query it runs.
+
+## Bootstrap and Migration Order
+
+Always run bootstrap before migrations on a fresh database:
+
+```bash
+npm run db:bootstrap   # Idempotently creates/updates reconly_app using MIGRATION_DATABASE_URL
+npm run db:migrate     # Applies pending SQL migrations in database/migrations/
+npm run db:status      # Shows applied and pending migrations
+```
+
+## Core Tables (Phase 1)
+
+| Table | Scope | Purpose |
+| --- | --- | --- |
+| `organizations` | Tenant root | Organization metadata (`id`, `name`, `default_currency`, `timezone`, `created_at`) |
+| `users` | **Global** | User accounts (`id`, lowercase `email`, `display_name`, `password_hash`, `is_active`, `created_at`) |
+| `memberships` | User + Org | Maps users to organizations with a role (`admin`, `analyst`, `reviewer`, `auditor`) |
+| `audit_events` | Tenant-scoped, append-only | Immutable audit trail (`org_id`, `actor_id`, `action`, `entity_type`, `entity_id`, `before`, `after`, `request_id`, `created_at`) |
+
+> **Note on `users`:** `users` is intentionally global (one user can belong to multiple organizations). Email lookups during sign-in are the only cross-tenant read in the system; keep this boundary isolated to the auth module in the next step.
+
+## Row-Level Security (RLS) Model
+
+RLS is **enabled and forced** on `organizations`, `memberships`, and `audit_events`:
+
+- Session settings: `app.org_id` and `app.user_id` are set per transaction using `set_config(..., true)` (transaction-local, equivalent to `SET LOCAL`) inside `withTenant` and `withUser`.
+- Policies read `NULLIF(current_setting('app.org_id', true), '')::uuid` and `NULLIF(current_setting('app.user_id', true), '')::uuid`. Using `missing_ok = true` returns `NULL` when unset, so queries **fail closed** (zero rows returned) instead of erroring or leaking rows.
+- **`audit_events`:** `SELECT` and `INSERT` allowed only when `org_id = app.org_id`. `UPDATE`, `DELETE`, and `TRUNCATE` are revoked from `reconly_app`.
+- **`memberships`:** `SELECT` allowed when `org_id = app.org_id` OR `user_id = app.user_id` (lets a signed-in user list their organizations before selecting one). Writes allowed only when `org_id = app.org_id`.
+- **`organizations`:** `SELECT` allowed when `id = app.org_id` OR `id` is in the caller's memberships (`user_id = app.user_id`). No writes from `reconly_app` in Phase 1.
+- **`users`:** `SELECT`, `INSERT`, `UPDATE` granted to `reconly_app` for upcoming authentication.
+
+## Checklist: Adding a Tenant Table Safely
+
+Every new tenant-scoped table must follow this checklist:
+
+1. Include `org_id UUID NOT NULL REFERENCES organizations(id)` (no `ON DELETE CASCADE` on financial/audit tables).
+2. Add a comment on the table and on each RLS policy explaining intent.
+3. Run `ALTER TABLE <table> ENABLE ROW LEVEL SECURITY;` and `ALTER TABLE <table> FORCE ROW LEVEL SECURITY;`.
+4. Create fail-closed policies using `NULLIF(current_setting('app.org_id', true), '')::uuid`.
+5. Grant only the required privileges (`SELECT`, `INSERT`, etc.) to `reconly_app`.
+6. Add an integration test proving cross-tenant reads and writes are blocked under `reconly_app`.
+
+## Append-Only Checklist
+
+Append-only tables must have `UPDATE`, `DELETE`, and `TRUNCATE` revoked from `reconly_app`, with only `SELECT` and `INSERT` granted and no `UPDATE`/`DELETE` RLS policies:
+
+- [x] `audit_events` (Migration `001` / `002`)
+- [ ] `raw_records` (Phase 2)
+- [ ] `rule_sets` (Phase 3)
+- [ ] `exception_events` (Phase 4)
+- [ ] `decisions` (Phase 4)

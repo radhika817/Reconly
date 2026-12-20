@@ -35,5 +35,13 @@ describe('parseEnv', () => {
       }),
     ).toThrow(/PORT/);
   });
+
+  it('does not require MIGRATION_DATABASE_URL or APP_DB_PASSWORD for the API', () => {
+    const env = parseEnv({
+      DATABASE_URL: 'postgresql://reconly_app:password@localhost:5432/reconly',
+    });
+
+    expect(env.DATABASE_URL).toContain('reconly_app');
+  });
 });
 
