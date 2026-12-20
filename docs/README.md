@@ -1,213 +1,86 @@
-# Reconly — AI-Powered Payment Reconciliation & Investigation Platform
+# Reconly
 
-> **Don't just find financial discrepancies. Investigate them.**
+### AI-Powered Payment Reconciliation Platform
 
-Reconly is a payment reconciliation and investigation platform designed to compare payment-gateway records with bank-statement data, identify discrepancies, and help finance teams investigate them using evidence-backed AI assistance.
+**Every transaction accounted for. Every discrepancy explained.**
 
-It combines a **deterministic reconciliation engine** with an **AI investigation assistant**: matching decisions remain explainable and reproducible, while AI helps analysts understand exceptions and decide what to investigate next. Humans retain full control over financial decisions.
+Reconly is a payment reconciliation platform designed to simplify the process of comparing payment gateway records with bank statements. It identifies matched transactions, highlights discrepancies, detects missing records, and helps users investigate exceptions with an AI-powered assistant.
 
-> **Project Status:** Design & planning phase. The repository currently contains architecture and system design documentation ([ReconAI system design.pdf](./ReconAI%20system%20design.pdf)). Setup instructions will be added as the application scaffold is implemented.
+## Overview
 
----
+Financial reconciliation often involves manually comparing large datasets from multiple sources. This can be time-consuming and makes discrepancies difficult to investigate.
 
-## Contents
+Reconly aims to make this process more efficient through automated transaction matching, exception management, and AI-assisted investigation.
 
-- [Why Reconly?](#why-reconly)
-- [Core Capabilities](#core-capabilities)
-- [How It Works](#how-it-works)
-- [Architecture](#architecture)
-- [Technology Stack](#technology-stack)
-- [Reconciliation Outcomes](#reconciliation-outcomes)
-- [AI Investigation & Safety](#ai-investigation--safety)
-- [Roadmap](#roadmap)
-- [Repository Structure](#repository-structure)
-- [Current Scope & Limitations](#current-scope--limitations)
-- [Contributing](#contributing)
+## Key Features
 
----
-
-## Why Reconly?
-
-A business often tracks an order in its application, a payment and settlement record in a payment gateway, and a corresponding credit or debit in its bank statement. These records frequently differ due to:
-
-- Settlement delays and time-zone or date-format differences
-- Gateway fees and taxes
-- Missing or inconsistent transaction references
-- Duplicate records or repeated imports
-- Partial settlements, refunds, chargebacks, or adjustments
-
-Checking these manually is slow and makes it hard to trace why a discrepancy happened. Reconly provides a single workspace to import records, reconcile them with explicit rules, investigate exceptions, and maintain an auditable decision history.
-
----
-
-## Core Capabilities
-
-1. **Multi-source CSV ingestion** — Import, preview, and validate gateway and bank-statement CSVs; map provider columns to a canonical transaction model; detect duplicates and malformed rows; preserve original source records and batch checksums.
-2. **Deterministic reconciliation engine** — Versioned, LLM-independent rules that run in stages: exact reference matching, amount/date-window matching, fee-aware matching, and candidate suggestions (never forcing a match when candidates are ambiguous).
-3. **Exception management** — Inspect expected vs. observed amounts, differences, related records, rule explanations, severity, ownership, investigation notes, and reviewer approvals.
-4. **AI-assisted investigation** — Summarize why a transaction was flagged, retrieve related records via read-only tools, suggest probable causes and next steps, and draft investigation notes for human review.
-5. **Financial operations dashboard** — Track imported counts, matched vs. unmatched totals, amount mismatches, pending settlements, duplicates, and reconciliation trends.
-6. **Auditability & access control** — Organization-level tenant isolation, role-based access control (admin, analyst, reviewer, auditor), append-only audit logs, and reproducible runs.
-
----
+- **Transaction Import:** Upload payment gateway and bank statement CSV files.
+- **Automated Reconciliation:** Match transactions using configurable matching rules.
+- **Discrepancy Detection:** Identify mismatched, missing, and duplicate transactions.
+- **Exception Management:** Review, assign, track, and resolve reconciliation exceptions.
+- **AI Investigation Assistant:** Analyze transaction evidence and suggest possible explanations for discrepancies.
+- **Dashboard & Analytics:** Monitor reconciliation status and transaction summaries.
+- **Audit Logs:** Maintain a traceable history of important user actions.
+- **Reports:** Generate reconciliation summaries and export results.
 
 ## How It Works
 
-```mermaid
-flowchart TD
-    A[Gateway CSV] --> C[Upload, Preview and Validation]
-    B[Bank Statement CSV] --> C
-    C --> D[Column Mapping and Normalization]
-    D --> E[(PostgreSQL)]
-    E --> F[Deterministic Reconciliation Engine]
-    F --> G{Reconciliation Outcome}
-    G -->|Matched| H[Matched Transactions]
-    G -->|Exception| I[Exception Workspace]
-    I --> J[AI Investigation Assistant]
-    J --> K[Read-only Evidence Tools]
-    K --> E
-    J --> L[Evidence-backed Suggestions]
-    L --> M[Human Analyst Review]
-    M --> N[Reviewer Approval, if Required]
-    N --> O[Audit History and Reports]
-    H --> O
-```
-
----
+1. Upload payment gateway and bank statement CSV files.
+2. Validate and normalize transaction data.
+3. Run the reconciliation engine.
+4. Identify matched and unmatched transactions.
+5. Investigate discrepancies using the AI assistant.
+6. Review exceptions and track their resolution.
 
 ## Architecture
 
-Reconly is designed as a **modular monolith** for the core application paired with a dedicated AI service:
+Reconly follows a modular architecture with a clear separation between:
 
-```mermaid
-flowchart TB
-    U[Web Client: React + TypeScript]
-    API[Node.js + Express API]
-    DB[(PostgreSQL)]
-    AI[Python + FastAPI AI Service]
-    LLM[LLM Provider]
-    MCP[Optional MCP Server]
+- Frontend application
+- Backend API
+- Reconciliation engine
+- Database and transaction storage
+- AI investigation layer
 
-    U --> API
-    API --> DB
-    API --> AI
-    AI --> API
-    AI --> LLM
-    MCP --> API
-```
+The reconciliation engine is deterministic: matching decisions are based on defined rules. AI is used as an assistance layer for investigation, not as the authority for financial decisions.
 
-### Key Engineering Decisions
+## Tech Stack
 
-- **Integer minor currency units** for all financial arithmetic (e.g. ₹1,000.50 stored as `100050` paise) — never floating-point math.
-- **Immutable source records** — original imported rows are preserved.
-- **Idempotent imports and runs** — retries do not create duplicate financial records.
-- **Versioned matching rules** — every reconciliation run records the rule version used.
-- **LLM-independent matching** — reconciliation results are strictly deterministic.
-- **Server-side authorization** — organization and role permissions are enforced on all API routes and AI tools.
+The technology stack and implementation details will be documented as development progresses.
 
----
+## Security & Reliability
 
-## Technology Stack
+- Secure authentication and authorization
+- Input validation for imported files
+- Controlled access to transaction data
+- Audit logging
+- AI-assisted investigation with read-only boundaries
+- Human review for exception resolution
 
-| Layer | Technology |
-| --- | --- |
-| Frontend | React, TypeScript |
-| Backend API | Node.js, Express, TypeScript |
-| Database | PostgreSQL |
-| AI Service | Python, FastAPI |
-| AI Integration | LLM tool calling, optional MCP interface |
-| Local Environment | Docker, Docker Compose |
-| CI/CD | GitHub Actions |
+## Development Roadmap
 
----
+- [ ] Project setup and architecture
+- [ ] Dashboard UI
+- [ ] CSV import and validation
+- [ ] Transaction normalization
+- [ ] Reconciliation engine
+- [ ] Reconciliation results
+- [ ] Exception management
+- [ ] AI investigation assistant
+- [ ] Reports and analytics
+- [ ] Audit logs
+- [ ] Testing and deployment
 
-## Reconciliation Outcomes
+## Project Status
 
-| Outcome | Meaning |
-| --- | --- |
-| `MATCHED` | Records agree under a defined matching rule |
-| `AMOUNT_MISMATCH` | Related references exist, but amounts differ |
-| `MISSING_IN_BANK` | A gateway record has no corresponding bank record |
-| `MISSING_IN_GATEWAY` | A bank record has no corresponding gateway record |
-| `PENDING_OR_DELAYED` | Settlement is within or beyond the configured delay window |
-| `DUPLICATE` | Repeated source record or duplicate transaction candidate |
-| `FEE_OR_TAX_DIFFERENCE` | Difference may be explained by fee or tax components |
-| `AMBIGUOUS` | Multiple plausible matching candidates exist |
-| `REQUIRES_REVIEW` | Insufficient evidence or policy threshold not met |
-| `IGNORED_OR_EXCLUDED` | Excluded by an authorized user with a recorded reason |
+**Currently in development.**
+
+Reconly is being developed as a portfolio engineering project using synthetic transaction data. It does not currently process real payments or move money.
+
+## Project Goal
+
+The goal is to build a production-oriented fintech application that combines backend engineering, data processing, financial workflows, and applied AI.
 
 ---
 
-## AI Investigation & Safety
-
-The AI assistant is a **decision-support tool**, never the reconciliation authority.
-
-### Scoped Read-Only Tools
-
-- `get_exception_details(exception_id)`
-- `get_related_transactions(exception_id)`
-- `get_reconciliation_run_summary(run_id)`
-- `get_matching_rule_explanation(exception_id)`
-- `search_transactions(filters)`
-- `get_source_import_summary(batch_id)`
-
-### Guardrails
-
-The AI assistant must **never**:
-
-- Initiate payments, refunds, or any money movement
-- Modify bank or gateway records
-- Confirm, alter, or override reconciliation matches
-- Resolve, dismiss, or approve exceptions
-- Change reconciliation rules
-- Execute arbitrary SQL or shell commands
-- Access records outside the user's organization
-
----
-
-## Roadmap
-
-| Phase | Focus | Exit Goal |
-| --- | --- | --- |
-| 1 | Repository, database, authentication | Secure application foundation |
-| 2 | CSV import and normalization | Validated, repeatable imports |
-| 3 | Deterministic reconciliation | Reproducible matching outcomes |
-| 4 | Exception workflow | Assignment, notes, resolution, review, and audit |
-| 5 | Dashboard and reports | Complete primary user journey |
-| 6 | AI investigation assistant | Evidence-backed read-only investigation |
-| 7 | Security and quality | Authorization, automated tests, and performance checks |
-| 8 | Deployment and documentation | Accessible demo and technical documentation |
-| 9 | Historical intelligence & simulator | Similar-case lookup and what-if rule testing |
-| 10 | Prediction, anomaly detection & MCP | Settlement delay prediction, anomaly alerts, and MCP |
-
----
-
-## Repository Structure
-
-Current repository contents:
-
-```text
-Reconly/
-└── docs/
-    ├── README.md
-    └── ReconAI system design.pdf
-```
-
----
-
-## Current Scope & Limitations
-
-- Designed initially for synthetic/sample CSV data — does not connect to live bank accounts or payment gateways.
-- Does not initiate payments, refunds, or modify source financial records.
-- AI recommendations always require human review.
-
----
-
-## Contributing
-
-1. Open an issue describing the problem or proposed improvement.
-2. Create a feature branch from `master`.
-3. Add or update tests alongside your changes and keep financial calculations deterministic.
-4. Open a pull request with a clear summary.
-
-> Never include real financial data, credentials, or customer information in issues, fixtures, screenshots, or pull requests.
+**Built with a focus on solving real-world engineering problems.**

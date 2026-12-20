@@ -1,0 +1,43 @@
+import { z } from 'zod';
+
+export const envSchema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  PORT: z.coerce.number().int().min(1).max(65535).default(4000),
+  DATABASE_URL: z
+    .string()
+    .trim()
+    .min(1, 'DATABASE_URL is required')
+    .refine(
+      (val) => val.startsWith('postgres://') || val.startsWith('postgresql://'),
+      'DATABASE_URL must be a valid postgres:// or postgresql:// connection string',
+    ),
+  LOG_LEVEL: z
+    .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
+    .default('info'),
+});
+
+export type Env = z.infer<typeof envSchema>;
+
+export function parseEnv(rawEnv: Record<string, string | undefined>): Env {
+  const result = envSchema.safeParse(rawEnv);
+  if (!result.success) {
+    const details = result.error.issues
+      .map((issue) => {
+        const key = issue.path.join('.') || 'env';
+        return `  - ${key}: ${issue.message}`;
+      })
+      .join('\n');
+    throw new Error(`Invalid environment configuration:\n${details}`);
+  }
+  return result.data;
+}
+
+export function loadEnv(): Env {
+  try {
+    return parseEnv(process.env);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Invalid environment configuration';
+    console.error(message);
+    process.exit(1);
+  }
+}
