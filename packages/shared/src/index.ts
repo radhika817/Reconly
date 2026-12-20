@@ -1,5 +1,24 @@
+export {
+  authMembershipSchema,
+  authUserSchema,
+  fieldErrorSchema,
+  loginRequestSchema,
+  loginResponseSchema,
+  meResponseSchema,
+  problemDetailsSchema,
+  type LoginRequest,
+  type LoginResponse,
+  type MeResponse,
+  type ProblemDetails,
+} from './auth.js';
 export { healthResponseSchema, type HealthResponse } from './health.js';
 export { formatMinorUnits, MoneyFormatError } from './money.js';
+export {
+  ACTIONS,
+  PERMISSION_MATRIX,
+  can,
+  type Action,
+} from './permissions.js';
 export {
   ROLES,
   roleSchema,

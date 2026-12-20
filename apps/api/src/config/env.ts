@@ -14,6 +14,17 @@ export const envSchema = z.object({
   LOG_LEVEL: z
     .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
     .default('info'),
+  WEB_ORIGIN: z
+    .string()
+    .trim()
+    .url('WEB_ORIGIN must be a valid URL')
+    .default('http://localhost:5173'),
+  SESSION_IDLE_MINUTES: z.coerce.number().int().min(1).max(1440).default(30),
+  SESSION_ABSOLUTE_HOURS: z.coerce.number().int().min(1).max(720).default(12),
+  TRUST_PROXY: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((val) => val === 'true'),
 });
 
 export type Env = z.infer<typeof envSchema>;
@@ -41,4 +52,3 @@ export function loadEnv(): Env {
     process.exit(1);
   }
 }
-
