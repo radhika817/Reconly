@@ -1,0 +1,29 @@
+{
+  "name": "reconly",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev:api": "npm run dev --workspace=@reconly/api",
+    "build": "npm run build --workspace=@reconly/shared && npm run build --workspace=@reconly/api",
+    "lint": "eslint .",
+    "typecheck": "npm run typecheck --workspace=@reconly/shared && npm run typecheck --workspace=@reconly/api",
+    "test": "npm run test --workspaces --if-present",
+    "format": "prettier --write ."
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.22.0",
+    "eslint": "^9.22.0",
+    "eslint-config-prettier": "^10.1.1",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2",
+    "typescript-eslint": "^8.27.0"
+  }
+}

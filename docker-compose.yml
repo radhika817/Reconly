@@ -1,0 +1,25 @@
+# Local development infrastructure for Reconly.
+# API, worker, AI service, and web client services will be added in later steps.
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: reconly-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-reconly}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-reconly_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-reconly}
+    ports:
+      - '${POSTGRES_PORT:-5432}:5432'
+    volumes:
+      - reconly_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-reconly} -d ${POSTGRES_DB:-reconly}']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+
+volumes:
+  reconly_pg_data:

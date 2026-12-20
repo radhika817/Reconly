@@ -1,0 +1,28 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+coverage/
+
+# Environment files (keep .env.example)
+.env
+.env.*.local
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Local uploads and storage volumes
+uploads/
+storage/
+volumes/
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.swo
