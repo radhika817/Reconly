@@ -85,3 +85,4 @@ export function errorHandler(err: unknown, req: Request, res: Response, _next: N
   };
   res.status(500).type('application/problem+json').json(body);
 }
+

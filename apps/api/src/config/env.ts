@@ -41,3 +41,4 @@ export function loadEnv(): Env {
     process.exit(1);
   }
 }
+

@@ -21,3 +21,4 @@ export function createDbHealthCheck(pool: Pool): DbHealthCheck {
     }
   };
 }
+

@@ -31,3 +31,4 @@ export function createHealthRouter(deps: { checkDb: DbHealthCheck; version: stri
 
   return router;
 }
+

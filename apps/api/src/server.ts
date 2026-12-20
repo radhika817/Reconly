@@ -1,5 +1,9 @@
-import 'dotenv/config';
+import { fileURLToPath } from 'node:url';
+import dotenv from 'dotenv';
 import { loadEnv } from './config/env.js';
+
+dotenv.config({ path: fileURLToPath(new URL('../../../.env', import.meta.url)) });
+dotenv.config();
 import { createDbHealthCheck, createPool } from './db/pool.js';
 import { createApp } from './http/app.js';
 import { createLogger } from './http/logger.js';
