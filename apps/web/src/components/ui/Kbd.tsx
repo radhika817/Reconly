@@ -18,3 +18,4 @@ export function Kbd({ children, className }: KbdProps) {
     </kbd>
   );
 }
+

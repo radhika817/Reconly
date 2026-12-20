@@ -19,3 +19,4 @@ export function Spinner({ size = 'sm', className, label = 'Loading' }: SpinnerPr
     />
   );
 }
+

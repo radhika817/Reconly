@@ -23,3 +23,4 @@ export function StatusDot({ variant = 'neutral', className }: StatusDotProps) {
     />
   );
 }
+

@@ -33,3 +33,4 @@ export function Badge({ variant = 'neutral', dot = true, children, className }: 
     </span>
   );
 }
+

@@ -40,3 +40,4 @@ describe('formatMinorUnits', () => {
     expect(() => formatMinorUnits('100', '123')).toThrow(MoneyFormatError);
   });
 });
+
