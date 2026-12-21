@@ -1,3 +1,4 @@
+import { auditEventsResponseSchema, orgCurrentResponseSchema } from '@reconly/shared';
 import { Router } from 'express';
 import type { Pool } from 'pg';
 import { withTenant } from '../../db/tenant.js';
@@ -16,6 +17,8 @@ interface AuditEventRow {
   id: string;
   org_id: string;
   actor_id: string | null;
+  actor_email: string | null;
+  actor_display_name: string | null;
   action: string;
   entity_type: string;
   entity_id: string;
@@ -90,10 +93,15 @@ export function createOrgsRouter(deps: {
             detail: 'Organization not found',
           });
         }
-        res.status(200).json({
-          organization: org,
-          role: tenant.role,
-        });
+        res.status(200).json(
+          orgCurrentResponseSchema.parse({
+            organization: {
+              ...org,
+              createdAt: org.createdAt.toISOString(),
+            },
+            role: tenant.role,
+          }),
+        );
       } catch (err) {
         next(err);
       }
@@ -114,10 +122,12 @@ export function createOrgsRouter(deps: {
         const rows = await withTenant(deps.pool, tenant, async (client) => {
           if (cursor) {
             const result = await client.query<AuditEventRow>(
-              `SELECT id, org_id, actor_id, action, entity_type, entity_id, before, after, request_id, created_at
-               FROM audit_events
-               WHERE (created_at, id) < ($1::timestamptz, $2::uuid)
-               ORDER BY created_at DESC, id DESC
+              `SELECT ae.id, ae.org_id, ae.actor_id, u.email AS actor_email, u.display_name AS actor_display_name,
+                      ae.action, ae.entity_type, ae.entity_id, ae.before, ae.after, ae.request_id, ae.created_at
+               FROM audit_events ae
+               LEFT JOIN users u ON u.id = ae.actor_id
+               WHERE (ae.created_at, ae.id) < ($1::timestamptz, $2::uuid)
+               ORDER BY ae.created_at DESC, ae.id DESC
                LIMIT $3`,
               [cursor.createdAt, cursor.id, limit + 1],
             );
@@ -125,9 +135,11 @@ export function createOrgsRouter(deps: {
           }
 
           const result = await client.query<AuditEventRow>(
-            `SELECT id, org_id, actor_id, action, entity_type, entity_id, before, after, request_id, created_at
-             FROM audit_events
-             ORDER BY created_at DESC, id DESC
+            `SELECT ae.id, ae.org_id, ae.actor_id, u.email AS actor_email, u.display_name AS actor_display_name,
+                    ae.action, ae.entity_type, ae.entity_id, ae.before, ae.after, ae.request_id, ae.created_at
+             FROM audit_events ae
+             LEFT JOIN users u ON u.id = ae.actor_id
+             ORDER BY ae.created_at DESC, ae.id DESC
              LIMIT $1`,
             [limit + 1],
           );
@@ -139,21 +151,25 @@ export function createOrgsRouter(deps: {
         const lastRow = pageRows[pageRows.length - 1];
         const nextCursor = hasMore && lastRow ? encodeCursor(lastRow.created_at, lastRow.id) : null;
 
-        res.status(200).json({
-          items: pageRows.map((row) => ({
-            id: row.id,
-            orgId: row.org_id,
-            actorId: row.actor_id,
-            action: row.action,
-            entityType: row.entity_type,
-            entityId: row.entity_id,
-            before: row.before,
-            after: row.after,
-            requestId: row.request_id,
-            createdAt: row.created_at.toISOString(),
-          })),
-          nextCursor,
-        });
+        res.status(200).json(
+          auditEventsResponseSchema.parse({
+            items: pageRows.map((row) => ({
+              id: row.id,
+              orgId: row.org_id,
+              actorId: row.actor_id,
+              actorEmail: row.actor_email,
+              actorDisplayName: row.actor_display_name,
+              action: row.action,
+              entityType: row.entity_type,
+              entityId: row.entity_id,
+              before: row.before,
+              after: row.after,
+              requestId: row.request_id,
+              createdAt: row.created_at.toISOString(),
+            })),
+            nextCursor,
+          }),
+        );
       } catch (err) {
         next(err);
       }

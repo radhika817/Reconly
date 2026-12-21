@@ -1,3 +1,4 @@
+import { can, type Action } from '@reconly/shared';
 import { clsx } from 'clsx';
 import {
   AlertTriangle,
@@ -14,50 +15,50 @@ import {
 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import { useAuth } from '../../features/auth/AuthProvider';
+import { formatRoleLabel } from '../../features/auth/permissions';
+import { useOrg } from '../../features/orgs/OrgContext';
+import { DropdownMenu } from '../ui/DropdownMenu';
 import { IconButton } from '../ui/IconButton';
 import { Kbd } from '../ui/Kbd';
+import { ReconlyMark } from './ReconlyMark';
 
 interface NavItem {
   label: string;
-  to: string;
+  section: string;
   icon: typeof LayoutDashboard;
+  requiredAction?: Action;
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { label: 'Overview', to: '/', icon: LayoutDashboard },
-  { label: 'Imports', to: '/imports', icon: FileSpreadsheet },
-  { label: 'Transactions', to: '/transactions', icon: ArrowLeftRight },
-  { label: 'Reconciliation', to: '/reconciliation', icon: GitCompareArrows },
-  { label: 'Exceptions', to: '/exceptions', icon: AlertTriangle },
-  { label: 'Rules', to: '/rules', icon: Scale },
-  { label: 'Audit log', to: '/audit', icon: ScrollText },
+  { label: 'Overview', section: 'overview', icon: LayoutDashboard },
+  { label: 'Imports', section: 'imports', icon: FileSpreadsheet },
+  { label: 'Transactions', section: 'transactions', icon: ArrowLeftRight },
+  { label: 'Reconciliation', section: 'reconciliation', icon: GitCompareArrows },
+  { label: 'Exceptions', section: 'exceptions', icon: AlertTriangle },
+  { label: 'Rules', section: 'rules', icon: Scale },
+  { label: 'Audit log', section: 'audit', icon: ScrollText, requiredAction: 'audit.view' },
 ];
 
-const ROUTE_LABELS: Record<string, string> = {
-  '/': 'Overview',
-  '/imports': 'Imports',
-  '/transactions': 'Transactions',
-  '/reconciliation': 'Reconciliation',
-  '/exceptions': 'Exceptions',
-  '/rules': 'Rules',
-  '/audit': 'Audit log',
-  '/design': 'Design system',
+const SECTION_LABELS: Record<string, string> = {
+  overview: 'Overview',
+  imports: 'Imports',
+  transactions: 'Transactions',
+  reconciliation: 'Reconciliation',
+  exceptions: 'Exceptions',
+  rules: 'Rules',
+  audit: 'Audit log',
 };
 
-function ReconlyMark() {
-  return (
-    <svg
-      width="20"
-      height="20"
-      viewBox="0 0 20 20"
-      fill="none"
-      aria-hidden="true"
-      className="shrink-0"
-    >
-      <rect x="2" y="2" width="16" height="16" rx="4" stroke="#2B4A8B" strokeWidth="1.75" />
-      <path d="M6 10h8M10 6v8" stroke="#2B4A8B" strokeWidth="1.75" strokeLinecap="round" />
-    </svg>
-  );
+function getInitials(displayName: string): string {
+  const parts = displayName.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) {
+    return '?';
+  }
+  if (parts.length === 1) {
+    return parts[0]!.slice(0, 2).toUpperCase();
+  }
+  return `${parts[0]![0] ?? ''}${parts[parts.length - 1]![0] ?? ''}`.toUpperCase();
 }
 
 export interface AppShellProps {
@@ -67,8 +68,20 @@ export interface AppShellProps {
 export function AppShell({ children }: AppShellProps) {
   const location = useLocation();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const { user, logout } = useAuth();
+  const { orgId, orgName, role, memberships, switchOrg } = useOrg();
 
-  const pageLabel = ROUTE_LABELS[location.pathname] ?? 'Not found';
+  const pathParts = location.pathname.split('/').filter(Boolean);
+  const currentSection = pathParts[0] === 'orgs' && pathParts[2] ? pathParts[2] : 'overview';
+  const pageLabel = SECTION_LABELS[currentSection] ?? 'Not found';
+
+  const visibleNavItems = NAV_ITEMS.filter(
+    (item) => !item.requiredAction || can(role, item.requiredAction),
+  );
+
+  const hasMultipleOrgs = memberships.length > 1;
+  const displayName = user?.displayName ?? 'User';
+  const initials = getInitials(displayName);
 
   const sidebarContent = (
     <div className="flex h-full flex-col justify-between bg-surface">
@@ -76,7 +89,7 @@ export function AppShell({ children }: AppShellProps) {
         {/* Brand */}
         <div className="flex h-12 items-center justify-between border-b border-border px-4">
           <Link
-            to="/"
+            to={`/orgs/${orgId}/overview`}
             onClick={() => setMobileNavOpen(false)}
             className="flex items-center gap-2 text-[15px] font-semibold tracking-[-0.01em] text-text-primary"
           >
@@ -93,33 +106,63 @@ export function AppShell({ children }: AppShellProps) {
           </IconButton>
         </div>
 
-        {/* Organization switcher placeholder */}
+        {/* Organization switcher */}
         <div className="border-b border-border px-3 py-2.5">
-          <button
-            type="button"
-            disabled
-            aria-label="Organization switcher (Demo Organization)"
-            className="flex w-full cursor-not-allowed items-center justify-between rounded-[var(--radius-md)] border border-border bg-surface-subtle px-2.5 py-1.5 text-left text-[13px] font-medium text-text-primary opacity-85"
-          >
-            <span className="truncate">Demo Organization</span>
-            <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 text-text-tertiary" strokeWidth={1.5} />
-          </button>
+          {hasMultipleOrgs ? (
+            <DropdownMenu
+              align="start"
+              contentClassName="w-[208px]"
+              trigger={
+                <button
+                  type="button"
+                  aria-label={`Switch organization (current: ${orgName})`}
+                  className="flex w-full items-center justify-between gap-2 rounded-[var(--radius-md)] border border-border bg-surface-subtle px-2.5 py-1.5 text-left transition-colors duration-150 ease-out hover:border-border-strong"
+                >
+                  <div className="min-w-0">
+                    <div className="truncate text-[13px] font-medium text-text-primary">
+                      {orgName}
+                    </div>
+                    <div className="truncate text-[11px] text-text-tertiary">
+                      {formatRoleLabel(role)}
+                    </div>
+                  </div>
+                  <ChevronsUpDown
+                    className="h-3.5 w-3.5 shrink-0 text-text-tertiary"
+                    strokeWidth={1.5}
+                    aria-hidden="true"
+                  />
+                </button>
+              }
+              items={memberships.map((m) => ({
+                label: m.orgName,
+                description: formatRoleLabel(m.role),
+                checked: m.orgId === orgId,
+                onSelect: () => {
+                  setMobileNavOpen(false);
+                  switchOrg(m.orgId);
+                },
+              }))}
+            />
+          ) : (
+            <div className="rounded-[var(--radius-md)] border border-border bg-surface-subtle px-2.5 py-1.5">
+              <div className="truncate text-[13px] font-medium text-text-primary">{orgName}</div>
+              <div className="truncate text-[11px] text-text-tertiary">{formatRoleLabel(role)}</div>
+            </div>
+          )}
         </div>
 
         {/* Primary navigation */}
         <nav aria-label="Primary" className="px-2 py-3">
           <ul className="flex flex-col gap-0.5">
-            {NAV_ITEMS.map((item) => {
+            {visibleNavItems.map((item) => {
               const Icon = item.icon;
-              const isActive =
-                item.to === '/'
-                  ? location.pathname === '/'
-                  : location.pathname.startsWith(item.to);
+              const to = `/orgs/${orgId}/${item.section}`;
+              const isActive = currentSection === item.section;
 
               return (
-                <li key={item.to}>
+                <li key={item.section}>
                   <Link
-                    to={item.to}
+                    to={to}
                     aria-current={isActive ? 'page' : undefined}
                     onClick={() => setMobileNavOpen(false)}
                     className={clsx(
@@ -152,20 +195,52 @@ export function AppShell({ children }: AppShellProps) {
         </nav>
       </div>
 
-      {/* Bottom user placeholder */}
+      {/* Bottom user menu */}
       <div className="border-t border-border p-3">
-        <div className="flex items-center gap-2.5 rounded-[var(--radius-md)] px-1.5 py-1">
-          <div
-            aria-hidden="true"
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-border bg-surface-subtle text-[11px] font-semibold text-text-secondary"
-          >
-            DU
-          </div>
-          <div className="min-w-0">
-            <p className="truncate text-[13px] font-medium text-text-primary">Demo User</p>
-            <p className="truncate text-[11px] text-text-tertiary">Analyst</p>
-          </div>
-        </div>
+        <DropdownMenu
+          align="start"
+          contentClassName="w-[208px]"
+          trigger={
+            <button
+              type="button"
+              aria-label={`Account menu (${displayName})`}
+              className="flex w-full items-center justify-between gap-2 rounded-[var(--radius-md)] px-1.5 py-1.5 text-left transition-colors duration-150 ease-out hover:bg-surface-subtle"
+            >
+              <div className="flex min-w-0 items-center gap-2.5">
+                <div
+                  aria-hidden="true"
+                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-border bg-surface-subtle text-[11px] font-semibold text-text-secondary"
+                >
+                  {initials}
+                </div>
+                <div className="min-w-0">
+                  <p className="truncate text-[13px] font-medium text-text-primary">{displayName}</p>
+                  <p className="truncate text-[11px] text-text-tertiary">
+                    {user?.email ?? ''}
+                  </p>
+                  <p className="truncate text-[11px] text-text-tertiary">
+                    {formatRoleLabel(role)}
+                  </p>
+                </div>
+              </div>
+              <ChevronsUpDown
+                className="h-3.5 w-3.5 shrink-0 text-text-tertiary"
+                strokeWidth={1.5}
+                aria-hidden="true"
+              />
+            </button>
+          }
+          items={[
+            {
+              label: 'Sign out',
+              danger: true,
+              onSelect: () => {
+                setMobileNavOpen(false);
+                void logout();
+              },
+            },
+          ]}
+        />
       </div>
     </div>
   );
@@ -187,7 +262,12 @@ export function AppShell({ children }: AppShellProps) {
 
       {/* Mobile drawer */}
       {mobileNavOpen && (
-        <div className="fixed inset-0 z-40 flex lg:hidden" role="dialog" aria-modal="true" aria-label="Navigation menu">
+        <div
+          className="fixed inset-0 z-40 flex lg:hidden"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Navigation menu"
+        >
           <div
             className="fixed inset-0 bg-text-primary/25"
             onClick={() => setMobileNavOpen(false)}
@@ -202,7 +282,7 @@ export function AppShell({ children }: AppShellProps) {
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Top bar */}
         <header className="sticky top-0 z-20 flex h-12 shrink-0 items-center justify-between gap-4 border-b border-border bg-surface px-4 lg:px-6">
-          <div className="flex items-center gap-2 min-w-0">
+          <div className="flex min-w-0 items-center gap-2">
             <IconButton
               label="Open navigation menu"
               size="sm"
@@ -212,7 +292,7 @@ export function AppShell({ children }: AppShellProps) {
               <Menu className="h-4 w-4" strokeWidth={1.5} />
             </IconButton>
             <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-[13px]">
-              <span className="text-text-tertiary">Reconly</span>
+              <span className="truncate text-text-tertiary">{orgName}</span>
               <span aria-hidden="true" className="text-text-tertiary">
                 /
               </span>
@@ -239,4 +319,3 @@ export function AppShell({ children }: AppShellProps) {
     </div>
   );
 }
-

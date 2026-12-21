@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { EmptyState, PageHeader } from '../components/ui';
+import { useOrg } from '../features/orgs/OrgContext';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 
 export interface PhasePlaceholderPageProps {
@@ -17,7 +18,8 @@ export function PhasePlaceholderPage({
   emptyDescription,
   icon,
 }: PhasePlaceholderPageProps) {
-  useDocumentTitle(title);
+  const { orgName } = useOrg();
+  useDocumentTitle(title, orgName);
 
   return (
     <div className="flex flex-col gap-6">
@@ -26,4 +28,3 @@ export function PhasePlaceholderPage({
     </div>
   );
 }
-

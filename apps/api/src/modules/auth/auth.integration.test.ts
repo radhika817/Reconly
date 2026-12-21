@@ -473,5 +473,51 @@ describe('Auth, CSRF, Lockout, Tenancy & RBAC integration (reconly_test)', () =>
     expect(allLogs).not.toContain(s.sid);
     expect(allLogs).not.toContain(s.csrfToken);
   });
+
+  it('k) audit-events returns actorEmail and actorDisplayName when actor_id is present and null for system events', async () => {
+    const client = await ownerPool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query("SELECT set_config('app.org_id', $1, true)", [acmeId]);
+      await client.query(
+        `INSERT INTO audit_events (org_id, actor_id, action, entity_type, entity_id, request_id)
+         VALUES ($1, $2::uuid, 'membership.granted', 'membership', $3, 'req-actor-test')`,
+        [acmeId, userIds['admin@acme.test'], userIds['admin@acme.test']],
+      );
+      await client.query('COMMIT');
+    } finally {
+      client.release();
+    }
+
+    const { app } = makeApp();
+    const auditorSession = await loginAs(app, 'auditor@acme.test');
+
+    const res = await request(app)
+      .get(`/api/v1/orgs/${acmeId}/audit-events`)
+      .set('Cookie', auditorSession.cookie);
+
+    expect(res.status).toBe(200);
+    expect(res.body.items).toHaveLength(2);
+
+    const actorEvent = res.body.items.find(
+      (item: { action: string }) => item.action === 'membership.granted',
+    );
+    expect(actorEvent).toMatchObject({
+      actorId: userIds['admin@acme.test'],
+      actorEmail: 'admin@acme.test',
+      actorDisplayName: 'admin',
+      action: 'membership.granted',
+    });
+
+    const systemEvent = res.body.items.find(
+      (item: { action: string }) => item.action === 'acme.seeded',
+    );
+    expect(systemEvent).toMatchObject({
+      actorId: null,
+      actorEmail: null,
+      actorDisplayName: null,
+      action: 'acme.seeded',
+    });
+  });
 });
 

@@ -20,6 +20,16 @@ export {
   type Action,
 } from './permissions.js';
 export {
+  auditEventSchema,
+  auditEventsResponseSchema,
+  orgCurrentResponseSchema,
+  organizationSchema,
+  type AuditEvent,
+  type AuditEventsResponse,
+  type OrgCurrentResponse,
+  type Organization,
+} from './orgs.js';
+export {
   ROLES,
   roleSchema,
   tenantContextSchema,
