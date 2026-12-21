@@ -9,7 +9,7 @@ import {
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { AppShell } from './components/layout/AppShell';
 import { Button, Panel, Skeleton, StatusDot, ToastProvider, TooltipProvider } from './components/ui';
-import { AuthProvider, useAuth } from './features/auth/AuthProvider';
+import { AuthProvider, hadActiveSession, useAuth } from './features/auth/AuthProvider';
 import { OrgProvider, useCurrentOrgMembership } from './features/orgs/OrgContext';
 import { AuditLogPage } from './pages/AuditLogPage';
 import { DesignSystemPage } from './pages/DesignSystemPage';
@@ -37,7 +37,7 @@ function AuthLoadingSkeleton() {
 }
 
 function RequireAuth() {
-  const { status, networkError, retryStartup } = useAuth();
+  const { status, networkError, isLoggingOut, retryStartup } = useAuth();
   const location = useLocation();
 
   if (networkError) {
@@ -70,8 +70,12 @@ function RequireAuth() {
   }
 
   if (status === 'signedOut') {
+    if (isLoggingOut) {
+      return <Navigate to="/sign-in" replace />;
+    }
     const returnTo = `${location.pathname}${location.search}${location.hash}`;
-    return <Navigate to="/sign-in" replace state={{ returnTo }} />;
+    const state = hadActiveSession() ? { reason: 'expired', returnTo } : { returnTo };
+    return <Navigate to="/sign-in" replace state={state} />;
   }
 
   return <Outlet />;

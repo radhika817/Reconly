@@ -54,7 +54,7 @@ test.describe('Phase 1 Step 5 Screenshots', () => {
       window.localStorage.removeItem('reconly.lastOrg');
     });
     await signIn(page, 'multi@reconly.test');
-    await page.waitForURL(/\/select-organization$/);
+    await expect(page).toHaveURL(/\/select-organization$/);
     await expect(page.getByRole('heading', { name: 'Choose an organization' })).toBeVisible();
     await page.screenshot({ path: path.join(screenshotsDir, 'select-organization.png') });
 

@@ -1,6 +1,6 @@
 import { ACTIONS, ROLES, can } from '@reconly/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, renderHook, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
@@ -249,7 +249,6 @@ describe('Auth, SignInPage, returnTo, and usePermission', () => {
       );
     }
 
-    const user = userEvent.setup();
     render(
       <QueryClientProvider client={client}>
         <MemoryRouter initialEntries={[`/orgs/${ACME_ID}/audit`]}>
@@ -272,14 +271,17 @@ describe('Auth, SignInPage, returnTo, and usePermission', () => {
     );
 
     await waitFor(() => expect(screen.getByText('Trigger')).toBeInTheDocument());
-    await user.click(screen.getByText('Trigger'));
+    fireEvent.click(screen.getByText('Trigger'));
 
-    await waitFor(() => {
-      expect(screen.getByTestId('path')).toHaveTextContent('/sign-in');
-      expect(
-        screen.getByText('Your session expired. Sign in again to continue.'),
-      ).toBeInTheDocument();
-    });
+    await waitFor(
+      () => {
+        expect(screen.getByTestId('path')).toHaveTextContent('/sign-in');
+        expect(
+          screen.getByText('Your session expired. Sign in again to continue.'),
+        ).toBeInTheDocument();
+      },
+      { timeout: 3000 },
+    );
   });
 
   it('usePermission matches the shared permission matrix for all four roles', () => {

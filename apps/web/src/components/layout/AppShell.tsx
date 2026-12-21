@@ -115,19 +115,19 @@ export function AppShell({ children }: AppShellProps) {
               trigger={
                 <button
                   type="button"
-                  aria-label={`Switch organization (current: ${orgName})`}
                   className="flex w-full items-center justify-between gap-2 rounded-[var(--radius-md)] border border-border bg-surface-subtle px-2.5 py-1.5 text-left transition-colors duration-150 ease-out hover:border-border-strong"
                 >
+                  <span className="sr-only">Switch organization: </span>
                   <div className="min-w-0">
                     <div className="truncate text-[13px] font-medium text-text-primary">
                       {orgName}
                     </div>
-                    <div className="truncate text-[11px] text-text-tertiary">
+                    <div className="truncate text-[11px] text-text-secondary">
                       {formatRoleLabel(role)}
                     </div>
                   </div>
                   <ChevronsUpDown
-                    className="h-3.5 w-3.5 shrink-0 text-text-tertiary"
+                    className="h-3.5 w-3.5 shrink-0 text-text-secondary"
                     strokeWidth={1.5}
                     aria-hidden="true"
                   />
@@ -146,7 +146,7 @@ export function AppShell({ children }: AppShellProps) {
           ) : (
             <div className="rounded-[var(--radius-md)] border border-border bg-surface-subtle px-2.5 py-1.5">
               <div className="truncate text-[13px] font-medium text-text-primary">{orgName}</div>
-              <div className="truncate text-[11px] text-text-tertiary">{formatRoleLabel(role)}</div>
+              <div className="truncate text-[11px] text-text-secondary">{formatRoleLabel(role)}</div>
             </div>
           )}
         </div>
@@ -203,9 +203,9 @@ export function AppShell({ children }: AppShellProps) {
           trigger={
             <button
               type="button"
-              aria-label={`Account menu (${displayName})`}
               className="flex w-full items-center justify-between gap-2 rounded-[var(--radius-md)] px-1.5 py-1.5 text-left transition-colors duration-150 ease-out hover:bg-surface-subtle"
             >
+              <span className="sr-only">Account menu: </span>
               <div className="flex min-w-0 items-center gap-2.5">
                 <div
                   aria-hidden="true"
@@ -215,16 +215,16 @@ export function AppShell({ children }: AppShellProps) {
                 </div>
                 <div className="min-w-0">
                   <p className="truncate text-[13px] font-medium text-text-primary">{displayName}</p>
-                  <p className="truncate text-[11px] text-text-tertiary">
+                  <p className="truncate text-[11px] text-text-secondary">
                     {user?.email ?? ''}
                   </p>
-                  <p className="truncate text-[11px] text-text-tertiary">
+                  <p className="truncate text-[11px] text-text-secondary">
                     {formatRoleLabel(role)}
                   </p>
                 </div>
               </div>
               <ChevronsUpDown
-                className="h-3.5 w-3.5 shrink-0 text-text-tertiary"
+                className="h-3.5 w-3.5 shrink-0 text-text-secondary"
                 strokeWidth={1.5}
                 aria-hidden="true"
               />
@@ -292,8 +292,8 @@ export function AppShell({ children }: AppShellProps) {
               <Menu className="h-4 w-4" strokeWidth={1.5} />
             </IconButton>
             <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-[13px]">
-              <span className="truncate text-text-tertiary">{orgName}</span>
-              <span aria-hidden="true" className="text-text-tertiary">
+              <span className="truncate text-text-secondary">{orgName}</span>
+              <span aria-hidden="true" className="text-text-secondary">
                 /
               </span>
               <span className="truncate font-medium text-text-primary">{pageLabel}</span>
@@ -302,7 +302,7 @@ export function AppShell({ children }: AppShellProps) {
 
           <button
             type="button"
-            aria-label="Search (command palette coming soon)"
+            title="Search (command palette coming soon)"
             className="inline-flex h-8 items-center gap-2 rounded-[var(--radius-md)] border border-border bg-surface-subtle px-2.5 text-[13px] text-text-secondary transition-colors duration-150 ease-out hover:border-border-strong hover:text-text-primary"
           >
             <Search className="h-3.5 w-3.5 text-text-tertiary" strokeWidth={1.5} />
