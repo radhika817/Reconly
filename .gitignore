@@ -19,6 +19,10 @@ uploads/
 storage/
 volumes/
 
+# E2E Playwright artifacts and reports
+tests/e2e/.artifacts/
+tests/e2e/.report/
+
 # OS and editor files
 .DS_Store
 Thumbs.db

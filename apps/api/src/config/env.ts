@@ -25,6 +25,7 @@ export const envSchema = z.object({
     .enum(['true', 'false'])
     .default('false')
     .transform((val) => val === 'true'),
+  RATE_LIMIT_LOGIN_MAX: z.coerce.number().int().min(1).max(10000).default(10),
 });
 
 export type Env = z.infer<typeof envSchema>;

@@ -23,8 +23,12 @@ export interface AppDependencies {
   pool?: Pool;
   env?: Pick<
     Env,
-    'NODE_ENV' | 'WEB_ORIGIN' | 'SESSION_IDLE_MINUTES' | 'SESSION_ABSOLUTE_HOURS' | 'TRUST_PROXY'
-  >;
+    | 'NODE_ENV'
+    | 'WEB_ORIGIN'
+    | 'SESSION_IDLE_MINUTES'
+    | 'SESSION_ABSOLUTE_HOURS'
+    | 'TRUST_PROXY'
+  > & { RATE_LIMIT_LOGIN_MAX?: number };
   logger?: Logger;
   version?: string;
   disableIpRateLimit?: boolean;
@@ -45,7 +49,9 @@ export function createApp(deps: AppDependencies): Express {
     SESSION_IDLE_MINUTES: 30,
     SESSION_ABSOLUTE_HOURS: 12,
     TRUST_PROXY: false,
+    RATE_LIMIT_LOGIN_MAX: LOGIN_RATE_LIMIT_MAX,
   };
+  const loginRateLimitMax = env.RATE_LIMIT_LOGIN_MAX ?? LOGIN_RATE_LIMIT_MAX;
 
   app.disable('x-powered-by');
   app.set('trust proxy', env.TRUST_PROXY);
@@ -77,7 +83,7 @@ export function createApp(deps: AppDependencies): Express {
     ? noopMiddleware
     : rateLimit({
       windowMs: LOGIN_RATE_LIMIT_WINDOW_MS,
-      limit: LOGIN_RATE_LIMIT_MAX,
+      limit: loginRateLimitMax,
       standardHeaders: true,
       legacyHeaders: false,
       handler: (_req, _res, next) => {
