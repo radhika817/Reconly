@@ -59,6 +59,20 @@ const SEED_MEMBERSHIPS: SeedMembershipSpec[] = [
   { email: 'multi@reconly.test', orgName: 'Northwind Retail', role: 'reviewer' },
 ];
 
+interface SeedDataSourceSpec {
+  orgName: string;
+  name: string;
+  kind: 'gateway' | 'bank';
+  createdByEmail: string;
+}
+
+const SEED_DATA_SOURCES: SeedDataSourceSpec[] = [
+  { orgName: 'Acme Payments Pvt Ltd', name: 'Demo Gateway', kind: 'gateway', createdByEmail: 'admin@acme.test' },
+  { orgName: 'Acme Payments Pvt Ltd', name: 'Demo Bank', kind: 'bank', createdByEmail: 'admin@acme.test' },
+  { orgName: 'Northwind Retail', name: 'Northwind Gateway', kind: 'gateway', createdByEmail: 'admin@northwind.test' },
+  { orgName: 'Northwind Retail', name: 'Northwind Bank', kind: 'bank', createdByEmail: 'admin@northwind.test' },
+];
+
 export async function runSeed(migrationDatabaseUrl: string, seedPassword: string): Promise<void> {
   if (process.env.NODE_ENV === 'production') {
     throw new Error('Refusing to run db:seed when NODE_ENV=production');
@@ -173,17 +187,66 @@ export async function runSeed(migrationDatabaseUrl: string, seedPassword: string
       }
     }
 
+    // 4. Seed data_sources + audit_events idempotently inside RLS-scoped transactions
+    for (const src of SEED_DATA_SOURCES) {
+      const orgId = orgIds.get(src.orgName);
+      const userId = userIds.get(src.createdByEmail.toLowerCase());
+      if (!orgId || !userId) {
+        throw new Error(`Missing org or user for data source (${src.orgName}, ${src.name})`);
+      }
+
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        await client.query(
+          "SELECT set_config('app.org_id', $1, true), set_config('app.user_id', $2, true)",
+          [orgId, userId],
+        );
+
+        const inserted = await client.query<{ id: string }>(
+          `INSERT INTO data_sources (org_id, kind, name, created_by)
+           VALUES ($1, $2, $3, $4)
+           ON CONFLICT (org_id, name) DO NOTHING
+           RETURNING id`,
+          [orgId, src.kind, src.name, userId],
+        );
+
+        if (inserted.rows[0]) {
+          await client.query(
+            `INSERT INTO audit_events (org_id, actor_id, action, entity_type, entity_id, before, after, request_id)
+             VALUES ($1, $2, 'source.created', 'data_source', $3, NULL, $4, $5)`,
+            [
+              orgId,
+              userId,
+              inserted.rows[0].id,
+              JSON.stringify({ kind: src.kind, name: src.name }),
+              requestId,
+            ],
+          );
+        }
+
+        await client.query('COMMIT');
+      } catch (err) {
+        await client.query('ROLLBACK').catch(() => undefined);
+        throw err;
+      } finally {
+        client.release();
+      }
+    }
+
     const counts = await pool.query<{
       orgs: string;
       users: string;
       memberships: string;
       audits: string;
+      dataSources: string;
     }>(
       `SELECT
         (SELECT COUNT(*)::text FROM organizations) AS orgs,
         (SELECT COUNT(*)::text FROM users) AS users,
         (SELECT COUNT(*)::text FROM memberships) AS memberships,
-        (SELECT COUNT(*)::text FROM audit_events) AS audits`,
+        (SELECT COUNT(*)::text FROM audit_events) AS audits,
+        (SELECT COUNT(*)::text FROM data_sources) AS "dataSources"`,
     );
 
     const summaryRows = SEED_MEMBERSHIPS.map((m) => ({
