@@ -215,10 +215,11 @@ export function SignInPage() {
                   disabled={submitting}
                   aria-invalid={fieldErrors.password ? true : undefined}
                   required
-                  className={`h-8 w-full rounded-[var(--radius-sm)] border bg-surface px-2.5 pr-9 text-[14px] text-text-primary placeholder:text-text-tertiary transition-colors duration-150 ease-out disabled:cursor-not-allowed disabled:bg-surface-subtle disabled:text-text-tertiary ${fieldErrors.password
+                  className={`h-8 w-full rounded-[var(--radius-sm)] border bg-surface px-2.5 pr-9 text-[14px] text-text-primary placeholder:text-text-tertiary transition-colors duration-150 ease-out disabled:cursor-not-allowed disabled:bg-surface-subtle disabled:text-text-tertiary ${
+                    fieldErrors.password
                       ? 'border-danger focus:border-danger'
                       : 'border-border hover:border-border-strong focus:border-accent'
-                    }`}
+                  }`}
                 />
                 <div className="absolute right-1 top-1/2 -translate-y-1/2">
                   <IconButton
