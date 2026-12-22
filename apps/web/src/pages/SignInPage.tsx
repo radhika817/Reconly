@@ -143,7 +143,7 @@ export function SignInPage() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-bg-page px-4 py-10">
+    <main className="flex min-h-screen flex-col items-center justify-center bg-bg-page px-4 py-10">
       <div className="w-full max-w-[360px]">
         <div className="mb-6 flex flex-col gap-2">
           <div className="flex items-center gap-2 text-[15px] font-semibold tracking-[-0.01em] text-text-primary">
@@ -215,11 +215,10 @@ export function SignInPage() {
                   disabled={submitting}
                   aria-invalid={fieldErrors.password ? true : undefined}
                   required
-                  className={`h-8 w-full rounded-[var(--radius-sm)] border bg-surface px-2.5 pr-9 text-[14px] text-text-primary placeholder:text-text-tertiary transition-colors duration-150 ease-out disabled:cursor-not-allowed disabled:bg-surface-subtle disabled:text-text-tertiary ${
-                    fieldErrors.password
+                  className={`h-8 w-full rounded-[var(--radius-sm)] border bg-surface px-2.5 pr-9 text-[14px] text-text-primary placeholder:text-text-tertiary transition-colors duration-150 ease-out disabled:cursor-not-allowed disabled:bg-surface-subtle disabled:text-text-tertiary ${fieldErrors.password
                       ? 'border-danger focus:border-danger'
                       : 'border-border hover:border-border-strong focus:border-accent'
-                  }`}
+                    }`}
                 />
                 <div className="absolute right-1 top-1/2 -translate-y-1/2">
                   <IconButton
@@ -273,7 +272,7 @@ export function SignInPage() {
           </details>
         )}
       </div>
-    </div>
+    </main>
   );
 }
 

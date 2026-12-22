@@ -1,0 +1,50 @@
+{
+  "generatorVersion": "0.1.0",
+  "seed": 42,
+  "volume": 300,
+  "gatewayFormat": "a",
+  "asOf": "2026-03-31",
+  "currency": "INR",
+  "ratesBps": {
+    "clean_exact_match": 4000,
+    "amount_date_match": 1200,
+    "fee_tax_single": 1500,
+    "batch_settlement": 800,
+    "fee_difference": 300,
+    "amount_mismatch": 300,
+    "missing_in_bank": 250,
+    "pending_or_delayed": 350,
+    "missing_in_gateway": 250,
+    "duplicate_gateway": 200,
+    "ambiguous_pair": 150,
+    "refund_match": 300,
+    "refund_missing": 100,
+    "malformed_rows": 100
+  },
+  "realisedCounts": {
+    "clean_exact_match": 152,
+    "amount_date_match": 36,
+    "fee_tax_single": 45,
+    "batch_settlement": 3,
+    "fee_difference": 9,
+    "amount_mismatch": 9,
+    "missing_in_bank": 7,
+    "pending_or_delayed": 10,
+    "missing_in_gateway": 7,
+    "duplicate_gateway": 3,
+    "ambiguous_pair": 2,
+    "refund_match": 9,
+    "refund_missing": 3,
+    "malformed_rows": 3
+  },
+  "rowCounts": {
+    "gateway": 318,
+    "bank": 277,
+    "groundTruth": 298
+  },
+  "sha256": {
+    "gatewayCsv": "2daa93123b4e7df1a1b9514b848934ded31bbb10cc9f172252cf481b7e3bd137",
+    "bankCsv": "d58addf99cdd9a9760e91c89dac97d5f3a7ec0c307b85881d58e0565f2cf89d6",
+    "groundTruthJson": "56ab6a3a7300be56f9f435313600a388d8bec62aef6705eb8a863708642f16e0"
+  }
+}

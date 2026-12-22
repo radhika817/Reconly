@@ -19,7 +19,7 @@ export function SelectOrganizationPage() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-bg-page px-4 py-10">
+    <main className="flex min-h-screen flex-col items-center justify-center bg-bg-page px-4 py-10">
       <div className="w-full max-w-[360px]">
         <div className="mb-6 flex flex-col gap-2">
           <div className="flex items-center gap-2 text-[15px] font-semibold tracking-[-0.01em] text-text-primary">
@@ -46,7 +46,7 @@ export function SelectOrganizationPage() {
             }
           />
         ) : (
-          <Panel className="p-1.5">
+          <Panel noPadding className="p-1.5">
             <ul className="flex flex-col divide-y divide-border" role="list">
               {memberships.map((membership) => (
                 <li key={membership.orgId}>
@@ -75,7 +75,7 @@ export function SelectOrganizationPage() {
           </Panel>
         )}
       </div>
-    </div>
+    </main>
   );
 }
 

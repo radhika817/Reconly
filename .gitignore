@@ -18,6 +18,7 @@ __pycache__/
 uploads/
 storage/
 volumes/
+samples/generated/
 
 # E2E Playwright artifacts and reports
 tests/e2e/.artifacts/
