@@ -26,6 +26,12 @@ export const envSchema = z.object({
     .default('false')
     .transform((val) => val === 'true'),
   RATE_LIMIT_LOGIN_MAX: z.coerce.number().int().min(1).max(10000).default(10),
+  WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(32).default(2),
+  WORKER_SHUTDOWN_SECONDS: z.coerce.number().int().min(1).max(300).default(30),
+  ENABLE_SYSTEM_TEST_JOBS: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((val) => val === 'true'),
 });
 
 export type Env = z.infer<typeof envSchema>;

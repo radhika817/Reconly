@@ -36,7 +36,7 @@ const FORMULA_PAYLOADS = [
   '=HYPERLINK("http://example.test","receipt")',
   '+1+1',
   '-2+3',
-  '@SUM(1,2)',
+  '@SUM(1)',
 ] as const;
 
 function pickDescription(rng: Prng): string {
@@ -953,8 +953,9 @@ export function generateRefundMissing(
 export function generateMalformedRows(
   ctx: ScenarioContext,
   caseCounter: number,
+  malformedIndex = caseCounter,
 ): ScenarioOutput {
-  const variant = caseCounter % 6;
+  const variant = malformedIndex % 9;
   const txnId = ctx.nextTxnId();
   const reference = `PAY-${String(caseCounter).padStart(6, '0')}-${ctx.rng.nextAlphaNum(4)}`;
   const orderRef = `REF-${ctx.rng.nextAlphaNum(6)}`;
@@ -962,9 +963,9 @@ export function generateMalformedRows(
   const dayOffset = ctx.rng.nextInt(2, 20);
   const minute = ctx.rng.nextInt(480, 1200);
 
-  if (variant === 5) {
+  if (variant >= 5) {
     // Valid row carrying formula-injection string to verify CSV safety (must be imported as text)
-    const formula = FORMULA_PAYLOADS[caseCounter % FORMULA_PAYLOADS.length]!;
+    const formula = FORMULA_PAYLOADS[variant - 5]!;
     const utr = ctx.nextUtr();
     return {
       paymentCount: 1,

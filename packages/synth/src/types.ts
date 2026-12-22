@@ -92,6 +92,10 @@ export interface Manifest {
   currency: 'INR';
   ratesBps: Record<ScenarioName, number>;
   realisedCounts: Record<ScenarioName, number>;
+  batchSettlement: {
+    batches: number;
+    payments: number;
+  };
   rowCounts: {
     gateway: number;
     bank: number;

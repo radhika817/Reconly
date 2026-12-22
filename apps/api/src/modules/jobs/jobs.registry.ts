@@ -1,0 +1,130 @@
+import type { TenantContext } from '@reconly/shared';
+import type { Logger } from 'pino';
+import { z, type ZodType } from 'zod';
+import { NonRetryableError } from './jobs.errors.js';
+
+export interface JobMetadata {
+  id: string;
+  orgId: string;
+  type: string;
+  attempts: number;
+  requestId: string;
+  createdBy: string | null;
+}
+
+export interface JobHandlerContext {
+  job: JobMetadata;
+  /**
+   * Verified tenant context re-entered from the job payload's orgId and userId.
+   * Handlers must always use this ctx (never raw payload IDs) for DB queries.
+   */
+  ctx: TenantContext;
+  log: Logger;
+  setProgress(done: number, total?: number | null): Promise<void>;
+  isCancelled(): Promise<boolean>;
+}
+
+/**
+ * Every registered job handler MUST be safe to re-run (idempotent) across
+ * retries and worker crash recoveries.
+ */
+export interface JobDefinition<TPayload = unknown> {
+  type: string;
+  payloadSchema: ZodType<TPayload>;
+  retryLimit: number;
+  retryDelaySeconds: number;
+  expireInSeconds: number;
+  handler: (jobCtx: JobHandlerContext, payload: TPayload) => Promise<Record<string, unknown> | void>;
+}
+
+export const baseJobPayloadSchema = z.object({
+  orgId: z.string().uuid(),
+  userId: z.string().uuid(),
+});
+
+export const systemEchoPayloadSchema = baseJobPayloadSchema.extend({
+  durationMs: z.number().int().min(0).max(10_000).default(100),
+  steps: z.number().int().min(1).max(20).default(3),
+  message: z.string().max(200).optional(),
+  /** Optional tampered orgId for tenant-isolation tests only. */
+  targetOrgId: z.string().uuid().optional(),
+});
+
+export const systemFailPayloadSchema = baseJobPayloadSchema.extend({
+  mode: z.enum(['retryable', 'non_retryable']),
+  failTimes: z.number().int().min(1).max(5).default(1),
+});
+
+export function assertSameTenant(ctx: TenantContext, targetOrgId: string): void {
+  if (targetOrgId !== ctx.orgId) {
+    throw new NonRetryableError(
+      'tenant_mismatch',
+      'Payload organization does not match active tenant context',
+    );
+  }
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+export function createJobRegistry(options: { includeSystemTestJobs: boolean }): Map<string, JobDefinition<never>> {
+  const registry = new Map<string, JobDefinition<never>>();
+
+  function register<TPayload>(def: JobDefinition<TPayload>): void {
+    registry.set(def.type, def as unknown as JobDefinition<never>);
+  }
+
+  if (options.includeSystemTestJobs) {
+    register({
+      type: 'system.echo',
+      payloadSchema: systemEchoPayloadSchema,
+      retryLimit: 3,
+      retryDelaySeconds: 1,
+      expireInSeconds: 60,
+      handler: async (jobCtx, payload) => {
+        if (payload.targetOrgId) {
+          assertSameTenant(jobCtx.ctx, payload.targetOrgId);
+        }
+        const stepMs = Math.floor(payload.durationMs / payload.steps);
+        for (let step = 1; step <= payload.steps; step++) {
+          if (await jobCtx.isCancelled()) {
+            return { cancelled: true, completedSteps: step - 1 };
+          }
+          if (stepMs > 0) {
+            await sleep(stepMs);
+          }
+          await jobCtx.setProgress(step, payload.steps);
+        }
+        return {
+          payloadBytes: Buffer.byteLength(JSON.stringify(payload), 'utf8'),
+          echoed: payload.message ?? 'ok',
+        };
+      },
+    });
+
+    register({
+      type: 'system.fail',
+      payloadSchema: systemFailPayloadSchema,
+      retryLimit: 3,
+      retryDelaySeconds: 1,
+      expireInSeconds: 60,
+      handler: async (jobCtx, payload) => {
+        if (payload.mode === 'non_retryable') {
+          throw new NonRetryableError(
+            'non_retryable_test_error',
+            'Non-retryable test failure',
+          );
+        }
+        if (jobCtx.job.attempts <= payload.failTimes) {
+          throw new Error(`Retryable failure on attempt ${jobCtx.job.attempts}`);
+        }
+        return {
+          recoveredOnAttempt: jobCtx.job.attempts,
+        };
+      },
+    });
+  }
+
+  return registry;
+}

@@ -17,7 +17,36 @@ describe('parseEnv', () => {
       SESSION_ABSOLUTE_HOURS: 12,
       TRUST_PROXY: false,
       RATE_LIMIT_LOGIN_MAX: 10,
+      WORKER_CONCURRENCY: 2,
+      WORKER_SHUTDOWN_SECONDS: 30,
+      ENABLE_SYSTEM_TEST_JOBS: false,
     });
+  });
+
+  it('parses worker env variables and rejects out-of-range values', () => {
+    const env = parseEnv({
+      DATABASE_URL: 'postgresql://reconly:password@localhost:5432/reconly',
+      WORKER_CONCURRENCY: '4',
+      WORKER_SHUTDOWN_SECONDS: '45',
+      ENABLE_SYSTEM_TEST_JOBS: 'true',
+    });
+    expect(env.WORKER_CONCURRENCY).toBe(4);
+    expect(env.WORKER_SHUTDOWN_SECONDS).toBe(45);
+    expect(env.ENABLE_SYSTEM_TEST_JOBS).toBe(true);
+
+    expect(() =>
+      parseEnv({
+        DATABASE_URL: 'postgresql://reconly:password@localhost:5432/reconly',
+        WORKER_CONCURRENCY: '0',
+      }),
+    ).toThrow(/WORKER_CONCURRENCY/);
+
+    expect(() =>
+      parseEnv({
+        DATABASE_URL: 'postgresql://reconly:password@localhost:5432/reconly',
+        WORKER_SHUTDOWN_SECONDS: '0',
+      }),
+    ).toThrow(/WORKER_SHUTDOWN_SECONDS/);
   });
 
   it('allows overriding RATE_LIMIT_LOGIN_MAX and rejects non-positive values', () => {

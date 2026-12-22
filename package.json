@@ -12,6 +12,7 @@
   },
   "scripts": {
     "dev:api": "npm run dev --workspace=@reconly/api",
+    "dev:worker": "npm run dev:worker --workspace=@reconly/api",
     "dev:web": "npm run dev --workspace=@reconly/web",
     "build": "npm run build --workspace=@reconly/shared && npm run build --workspace=@reconly/synth && npm run build --workspace=@reconly/api && npm run build --workspace=@reconly/web",
     "lint": "eslint .",
@@ -24,6 +25,7 @@
     "format": "prettier --write .",
     "db:bootstrap": "tsx scripts/db-bootstrap.ts",
     "db:migrate": "node --env-file-if-exists=.env ./node_modules/.bin/node-pg-migrate up --migrations-dir database/migrations --database-url-var MIGRATION_DATABASE_URL",
+    "db:status": "tsx scripts/db-status.ts",
     "db:seed": "tsx scripts/db-seed.ts"
   },
   "devDependencies": {

@@ -9,7 +9,14 @@ import {
   parseIsoDate,
 } from './dates.js';
 import { decimalStringToMinor } from './money.js';
-import type { GatewayFormat, GroundTruthEntry, Manifest, VerifyResult } from './types.js';
+import {
+  SCENARIO_NAMES,
+  type GatewayFormat,
+  type GroundTruthEntry,
+  type Manifest,
+  type ScenarioName,
+  type VerifyResult,
+} from './types.js';
 
 interface ParsedGatewayRow {
   txnId: string;
@@ -22,6 +29,7 @@ interface ParsedGatewayRow {
   taxRaw: string;
   netRaw: string;
   createdRaw: string;
+  description: string;
   epochDay: number | null;
 }
 
@@ -77,6 +85,7 @@ async function readGatewayRows(
     const taxRaw = format === 'a' ? record.tax : record.GST;
     const netRaw = format === 'a' ? record.net_amount : record.Net;
     const createdRaw = format === 'a' ? record.created_at : record.Created;
+    const description = format === 'a' ? record.description : record.Notes;
 
     if (!txnId) {
       errors.push('Gateway row missing txn_id / Transaction Id');
@@ -104,6 +113,7 @@ async function readGatewayRows(
       taxRaw: taxRaw ?? '',
       netRaw: netRaw ?? '',
       createdRaw: createdRaw ?? '',
+      description: description ?? '',
       epochDay: parseGatewayCreatedToEpochDay(createdRaw ?? '', format),
     });
   }
@@ -331,6 +341,54 @@ export async function verifyDatasetDir(dir: string): Promise<VerifyResult> {
   for (const id of bankRows.keys()) {
     if (!seenBankIds.has(id)) {
       errors.push(`Bank row ${id} is not referenced by any ground-truth entry`);
+    }
+  }
+
+  if (manifest.volume >= 100) {
+    const seenScenarios = new Set<ScenarioName>();
+    const seenInvalidKinds = new Set<string>();
+    const seenFormulaPrefixes = new Set<string>();
+
+    for (const entry of groundTruth) {
+      seenScenarios.add(entry.scenario);
+      if (entry.scenario === 'malformed_rows') {
+        if (entry.expectedValidation && entry.expectedValidation !== 'valid') {
+          seenInvalidKinds.add(entry.expectedValidation);
+        } else if (entry.expectedValidation === 'valid') {
+          const gw = gatewayRows.get(entry.gatewayRowIds[0] ?? '');
+          if (gw) {
+            if (gw.description.startsWith('=HYPERLINK')) seenFormulaPrefixes.add('=HYPERLINK');
+            if (gw.description === '+1+1') seenFormulaPrefixes.add('+1+1');
+            if (gw.description === '-2+3') seenFormulaPrefixes.add('-2+3');
+            if (gw.description === '@SUM(1)') seenFormulaPrefixes.add('@SUM(1)');
+          }
+        }
+      }
+    }
+
+    for (const name of SCENARIO_NAMES) {
+      if (!seenScenarios.has(name)) {
+        errors.push(`Minimum coverage failed (volume >= 100): missing scenario ${name}`);
+      }
+    }
+
+    const requiredInvalidKinds = [
+      'invalid_amount',
+      'excess_decimal_precision',
+      'unsupported_currency',
+      'invalid_date',
+      'missing_required_reference',
+    ];
+    for (const kind of requiredInvalidKinds) {
+      if (!seenInvalidKinds.has(kind)) {
+        errors.push(`Minimum coverage failed (volume >= 100): missing malformed kind ${kind}`);
+      }
+    }
+
+    for (const prefix of ['=HYPERLINK', '+1+1', '-2+3', '@SUM(1)']) {
+      if (!seenFormulaPrefixes.has(prefix)) {
+        errors.push(`Minimum coverage failed (volume >= 100): missing formula variant ${prefix}`);
+      }
     }
   }
 

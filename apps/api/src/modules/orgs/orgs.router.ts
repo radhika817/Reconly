@@ -8,6 +8,7 @@ import {
   requirePermission,
   requireSession,
 } from '../auth/auth.middleware.js';
+import { createJobsRouter } from '../jobs/jobs.router.js';
 import { organizationsRepo } from '../organizations/organizations.repo.js';
 
 const DEFAULT_LIMIT = 50;
@@ -174,6 +175,14 @@ export function createOrgsRouter(deps: {
         next(err);
       }
     },
+  );
+
+  router.use(
+    '/:orgId/jobs',
+    sessionMiddleware,
+    membershipMiddleware,
+    requirePermission('data.view'),
+    createJobsRouter({ pool: deps.pool }),
   );
 
   return router;

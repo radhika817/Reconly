@@ -100,6 +100,8 @@ There is no currency column on `bank-statement.csv`; the Phase 2 mapping profile
 
 ## Ground Truth & Determinism
 
+- **Minimum-coverage rule (`volume >= 100`):** Every scenario receives at least `1` case, `batch_settlement` receives at least `1` batch (`3` payments), and `malformed_rows` receives at least `9` cases covering all `5` invalid rejection kinds (`invalid_amount`, `excess_decimal_precision`, `unsupported_currency`, `invalid_date`, `missing_required_reference`) and all `4` valid formula-injection variants (`=HYPERLINK(...)`, `+1+1`, `-2+3`, `@SUM(1)`). Minimums are drawn from the `clean_exact_match` remainder pool so total gateway payment rows remain equal to `--volume`.
+- `manifest.json` records `realisedCounts` per scenario as well as `batchSettlement: { batches, payments }` so both batch count and total payments inside batches are explicit.
 - `ground-truth.json` records `{ caseId, scenario, expectedOutcome, expectedStage, gatewayRowIds, bankRowIds, expectedMinor, ageDays, expectedValidation, notes }` for every row in the dataset.
 - All PRNG draws use Mulberry32 (`packages/synth/src/prng.ts`); `Math.random`, `Date.now`, and zero-arg `new Date()` are never used.
 - All money uses `BigInt` minor units (`paise`) and integer basis-point arithmetic with half-up rounding.

@@ -72,6 +72,7 @@ function buildScenarioCounts(
 } {
   const sumRates = SCENARIO_NAMES.reduce((acc, name) => acc + rates[name], 0);
   const denom = Math.max(10000, sumRates);
+  const enforceMinimums = volume >= 100;
 
   const nonCleanPlan: Array<{
     scenario: Exclude<ScenarioName, 'clean_exact_match' | 'batch_settlement'>;
@@ -83,16 +84,27 @@ function buildScenarioCounts(
       continue;
     }
     const rawTarget = Math.floor((volume * rates[name]) / denom);
-    const targetCases =
+    let targetCases =
       name === 'duplicate_gateway' || name === 'ambiguous_pair'
         ? Math.floor(rawTarget / 2)
         : rawTarget;
+
+    if (enforceMinimums) {
+      const minCases = name === 'malformed_rows' ? 9 : 1;
+      if (targetCases < minCases) {
+        targetCases = minCases;
+      }
+    }
+
     if (targetCases > 0) {
       nonCleanPlan.push({ scenario: name, targetCases });
     }
   }
 
-  const batchPaymentTarget = Math.floor((volume * rates.batch_settlement) / denom);
+  let batchPaymentTarget = Math.floor((volume * rates.batch_settlement) / denom);
+  if (enforceMinimums && batchPaymentTarget < 3) {
+    batchPaymentTarget = 3;
+  }
   return { nonCleanPlan, batchPaymentTarget };
 }
 
@@ -100,6 +112,7 @@ function runSingleScenario(
   scenario: Exclude<ScenarioName, 'clean_exact_match' | 'batch_settlement'>,
   ctx: ScenarioContext,
   caseCounter: number,
+  malformedIndex: number,
 ): ScenarioOutput {
   switch (scenario) {
     case 'amount_date_match':
@@ -125,7 +138,7 @@ function runSingleScenario(
     case 'refund_missing':
       return generateRefundMissing(ctx, caseCounter);
     case 'malformed_rows':
-      return generateMalformedRows(ctx, caseCounter);
+      return generateMalformedRows(ctx, caseCounter, malformedIndex);
   }
 }
 
@@ -153,6 +166,7 @@ async function iterateScenarioOutputs(
 ): Promise<{
   rates: Record<ScenarioName, number>;
   realisedCounts: Record<ScenarioName, number>;
+  batchSettlementPayments: number;
 }> {
   const rates: Record<ScenarioName, number> = {
     ...DEFAULT_RATES_BPS,
@@ -182,6 +196,8 @@ async function iterateScenarioOutputs(
 
   let caseCounter = 0;
   let paymentCount = 0;
+  let batchSettlementPayments = 0;
+  let malformedIndex = 0;
 
   // 1. Batch settlements
   let batchPaymentsRemaining = batchPaymentTarget;
@@ -194,6 +210,7 @@ async function iterateScenarioOutputs(
       ctx.usedUniqueAmounts.add(bk.amountMinor);
     }
     realisedCounts.batch_settlement += 1;
+    batchSettlementPayments += out.paymentCount;
     paymentCount += out.paymentCount;
     batchPaymentsRemaining -= out.paymentCount;
     await onOutput(out, 'batch_settlement');
@@ -209,7 +226,12 @@ async function iterateScenarioOutputs(
   for (const item of orderedNonClean) {
     for (let i = 0; i < item.targetCases; i++) {
       caseCounter += 1;
-      const out = runSingleScenario(item.scenario, ctx, caseCounter);
+      const out = runSingleScenario(
+        item.scenario,
+        ctx,
+        caseCounter,
+        item.scenario === 'malformed_rows' ? malformedIndex++ : 0,
+      );
       if (item.scenario !== 'amount_date_match') {
         for (const bk of out.bankRows) {
           ctx.usedUniqueAmounts.add(bk.amountMinor);
@@ -231,7 +253,7 @@ async function iterateScenarioOutputs(
     await onOutput(out, 'clean_exact_match');
   }
 
-  return { rates, realisedCounts };
+  return { rates, realisedCounts, batchSettlementPayments };
 }
 
 /**
@@ -267,7 +289,9 @@ export async function generateDatasetToDir(options: GenerateOptions): Promise<Ma
   await writeChunk(bankStream, bankHash, formatCsvRow(BANK_HEADERS));
   await writeChunk(gtStream, gtHash, '[\n');
 
-  const { rates, realisedCounts } = await iterateScenarioOutputs(options, async (out) => {
+  const { rates, realisedCounts, batchSettlementPayments } = await iterateScenarioOutputs(
+    options,
+    async (out) => {
     for (const gw of out.gatewayRows) {
       await writeChunk(
         gatewayStream,
@@ -310,6 +334,10 @@ export async function generateDatasetToDir(options: GenerateOptions): Promise<Ma
     currency: 'INR',
     ratesBps: rates,
     realisedCounts,
+    batchSettlement: {
+      batches: realisedCounts.batch_settlement,
+      payments: batchSettlementPayments,
+    },
     rowCounts: {
       gateway: gatewayRowCount,
       bank: bankRowCount,
@@ -340,7 +368,7 @@ export async function generateDatasetInMemory(options: Omit<GenerateOptions, 'ou
   const bankChunks: string[] = [formatCsvRow(BANK_HEADERS)];
   const groundTruth: GroundTruthEntry[] = [];
 
-  const { rates, realisedCounts } = await iterateScenarioOutputs(
+  const { rates, realisedCounts, batchSettlementPayments } = await iterateScenarioOutputs(
     { ...options, outDir: '.' },
     async (out) => {
       for (const gw of out.gatewayRows) {
@@ -373,6 +401,10 @@ export async function generateDatasetInMemory(options: Omit<GenerateOptions, 'ou
     currency: 'INR',
     ratesBps: rates,
     realisedCounts,
+    batchSettlement: {
+      batches: realisedCounts.batch_settlement,
+      payments: batchSettlementPayments,
+    },
     rowCounts: {
       gateway: gatewayChunks.length - 1,
       bank: bankChunks.length - 1,

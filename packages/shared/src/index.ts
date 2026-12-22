@@ -12,6 +12,17 @@ export {
   type ProblemDetails,
 } from './auth.js';
 export { healthResponseSchema, type HealthResponse } from './health.js';
+export {
+  JOB_STATUSES,
+  jobErrorSchema,
+  jobProgressSchema,
+  jobResponseSchema,
+  jobStatusSchema,
+  jobsListResponseSchema,
+  type JobResponse,
+  type JobStatus,
+  type JobsListResponse,
+} from './jobs.js';
 export { formatMinorUnits, MoneyFormatError } from './money.js';
 export {
   ACTIONS,

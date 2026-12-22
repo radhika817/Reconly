@@ -195,9 +195,9 @@ describe('@reconly/synth', () => {
 
     // Golden sha256 hashes for seed=42, volume=300, gatewayFormat=a, asOf=2026-03-31
     expect(first.manifest.sha256).toEqual({
-      gatewayCsv: '2daa93123b4e7df1a1b9514b848934ded31bbb10cc9f172252cf481b7e3bd137',
-      bankCsv: 'd58addf99cdd9a9760e91c89dac97d5f3a7ec0c307b85881d58e0565f2cf89d6',
-      groundTruthJson: '56ab6a3a7300be56f9f435313600a388d8bec62aef6705eb8a863708642f16e0',
+      gatewayCsv: '71003723e6b17c8e3a07a8bf9bdda4cdfb134439cdb41792c1d38fb0a6fc8206',
+      bankCsv: '844ef5bb6263d15f3679b971bd46d1abc51f9d5547ffdef6abcb16504a5df419',
+      groundTruthJson: 'f7c7ad3411e80469be8992a189b011082ddb994f6cc84141b2a39367e18acc85',
     });
   });
 
