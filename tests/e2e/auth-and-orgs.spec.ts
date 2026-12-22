@@ -208,15 +208,16 @@ test.describe('Phase 1 Step 5: Auth, Org Switcher, Permissions & Audit Log', () 
     // Note: returnTo is carried in React Router location.state (and unit-tested in auth.test.tsx
     // against https://evil.test and //evil.test). Opening /sign-in with query params also never
     // leaves the app origin after sign-in.
+    const expectedOrigin = `http://localhost:${process.env.WEB_PORT ?? '5173'}`;
     await page.goto('/sign-in?returnTo=https://evil.test');
     await signIn(page, 'analyst@acme.test');
-    expect(new URL(page.url()).origin).toBe('http://localhost:5173');
+    expect(new URL(page.url()).origin).toBe(expectedOrigin);
 
     await signOut(page);
 
     await page.goto('/sign-in?returnTo=//evil.test');
     await signIn(page, 'analyst@acme.test');
-    expect(new URL(page.url()).origin).toBe('http://localhost:5173');
+    expect(new URL(page.url()).origin).toBe(expectedOrigin);
   });
 });
 

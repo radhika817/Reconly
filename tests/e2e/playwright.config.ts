@@ -8,6 +8,11 @@ const rootDir = path.resolve(__dirname, '../..');
 
 dotenv.config({ path: path.join(rootDir, '.env'), override: false });
 
+const webPort = Number(process.env.WEB_PORT ?? 5173);
+const apiPort = Number(process.env.API_PORT ?? process.env.PORT ?? 4000);
+const webOrigin = `http://localhost:${webPort}`;
+const apiHealthUrl = `http://localhost:${apiPort}/api/v1/health`;
+
 export default defineConfig({
   testDir: __dirname,
   outputDir: path.join(__dirname, '.artifacts'),
@@ -19,7 +24,7 @@ export default defineConfig({
     ['html', { outputFolder: path.join(__dirname, '.report'), open: 'never' }],
   ],
   use: {
-    baseURL: 'http://localhost:5173',
+    baseURL: webOrigin,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     viewport: { width: 1280, height: 800 },
@@ -34,21 +39,27 @@ export default defineConfig({
     {
       command: 'npm run dev:api',
       cwd: rootDir,
-      url: 'http://localhost:4000/api/v1/health',
-      reuseExistingServer: true,
+      url: apiHealthUrl,
+      reuseExistingServer: false,
       timeout: 30_000,
       env: {
         ...process.env,
+        PORT: String(apiPort),
+        WEB_ORIGIN: webOrigin,
         RATE_LIMIT_LOGIN_MAX: '200',
       },
     },
     {
       command: 'npm run dev:web',
       cwd: rootDir,
-      url: 'http://localhost:5173',
+      url: webOrigin,
       reuseExistingServer: true,
       timeout: 30_000,
+      env: {
+        ...process.env,
+        WEB_PORT: String(webPort),
+        API_PORT: String(apiPort),
+      },
     },
   ],
 });
-

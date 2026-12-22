@@ -292,30 +292,30 @@ export async function generateDatasetToDir(options: GenerateOptions): Promise<Ma
   const { rates, realisedCounts, batchSettlementPayments } = await iterateScenarioOutputs(
     options,
     async (out) => {
-    for (const gw of out.gatewayRows) {
-      await writeChunk(
-        gatewayStream,
-        gatewayHash,
-        formatGatewayCsvRow(gw, options.gatewayFormat, asOfDay.epochDay, asOfDay),
-      );
-      gatewayRowCount += 1;
-    }
+      for (const gw of out.gatewayRows) {
+        await writeChunk(
+          gatewayStream,
+          gatewayHash,
+          formatGatewayCsvRow(gw, options.gatewayFormat, asOfDay.epochDay, asOfDay),
+        );
+        gatewayRowCount += 1;
+      }
 
-    for (const bk of out.bankRows) {
-      await writeChunk(
-        bankStream,
-        bankHash,
-        formatBankCsvRow(bk, asOfDay.epochDay, asOfDay),
-      );
-      bankRowCount += 1;
-    }
+      for (const bk of out.bankRows) {
+        await writeChunk(
+          bankStream,
+          bankHash,
+          formatBankCsvRow(bk, asOfDay.epochDay, asOfDay),
+        );
+        bankRowCount += 1;
+      }
 
-    for (const gt of out.groundTruth) {
-      const prefix = gtRowCount === 0 ? '  ' : ',\n  ';
-      await writeChunk(gtStream, gtHash, `${prefix}${JSON.stringify(gt)}`);
-      gtRowCount += 1;
-    }
-  });
+      for (const gt of out.groundTruth) {
+        const prefix = gtRowCount === 0 ? '  ' : ',\n  ';
+        await writeChunk(gtStream, gtHash, `${prefix}${JSON.stringify(gt)}`);
+        gtRowCount += 1;
+      }
+    });
 
   await writeChunk(gtStream, gtHash, gtRowCount > 0 ? '\n]\n' : ']\n');
 

@@ -441,7 +441,7 @@ describe('Auth, CSRF, Lockout, Tenancy & RBAC integration (reconly_test)', () =>
       }
 
       const nonMemberRes = await request(app)
-        [endpoint.method](acmePath)
+      [endpoint.method](acmePath)
         .set('Cookie', nonMemberSession.cookie);
       expect(nonMemberRes.status).toBe(404);
       expect(nonMemberRes.body.code).toBe('not_found');
