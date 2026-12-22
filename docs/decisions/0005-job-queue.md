@@ -28,3 +28,4 @@ Reconly's system design (Section 2) specifies a PostgreSQL-backed job queue rath
   - No runtime DDL or superuser privileges required for the API or worker.
 - **Negative / Trade-offs:**
   - New job types must have their `pgboss.create_queue(...)` statement added in a forward-only SQL migration run as the owner.
+

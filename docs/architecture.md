@@ -30,3 +30,4 @@ sequenceDiagram
   API->>DB: SELECT jobs (RLS app.org_id)
   API-->>Client: 200 OK (status, progress, result/error)
 ```
+
