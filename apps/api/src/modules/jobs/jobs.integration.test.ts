@@ -68,7 +68,7 @@ describe('Jobs, pg-boss worker, and Idempotency-Key integration (reconly_test)',
 
   beforeEach(async () => {
     await ownerPool.query(
-      'TRUNCATE idempotency_keys, jobs, auth_events, sessions, audit_events, memberships, users, organizations',
+      'TRUNCATE import_batches, data_sources, idempotency_keys, jobs, auth_events, sessions, audit_events, memberships, users, organizations',
     );
     await ownerPool.query('DELETE FROM pgboss.job');
     await ownerPool.query('DELETE FROM pgboss.instance');

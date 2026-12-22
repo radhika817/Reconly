@@ -62,7 +62,16 @@ Pino is configured to redact `req.headers.cookie`, `req.headers.authorization`, 
 - **Worker least privilege:** The worker (`apps/api/src/worker.ts`) connects as `reconly_app` (same non-superuser, `NOBYPASSRLS` role as the API). Queue schemas and queues are created only by owner-run migrations (`005_pgboss_queue.sql`); the worker refuses to start if `pgboss.version` is missing.
 - **Tenant re-entry:** Every job payload carries `orgId` and `userId`, and handlers re-enter PostgreSQL RLS via `withTenant`. Handlers validate tenant boundaries and never trust unverified cross-tenant IDs.
 - **Error sanitization:** Job failures store only a machine `error_code` and a single-line, <=500-character `error_summary`. Stack traces are never written to `jobs.error_summary` or returned by `GET /jobs/:jobId`.
-- **Idempotency-Key:** `POST` routes using `idempotent()` scope keys by `(org_id, user_id, route, key)`, hash canonicalized JSON bodies with SHA-256, reject payload mismatches with `422 idempotency_key_reuse`, and never persist `5xx` responses. Keys are retained for 24 hours with privileged cleanup planned in a later phase.
+- **Idempotency-Key:** `POST` routes using `idempotent()` or `withIdempotency()` scope keys by `(org_id, user_id, route, key)`, hash canonicalized JSON bodies (or `sourceId:file_sha256` on uploads) with SHA-256, reject payload mismatches with `422 idempotency_key_reuse`, and never persist `5xx` responses. Keys are retained for 24 hours with privileged cleanup planned in a later phase.
+- **Queue payload rule:** Because `pgboss` tables are not covered by PostgreSQL RLS, job payloads carry identifiers only (`orgId`, `userId`, `batchId`), never raw file contents or financial rows.
+
+## CSV Upload Controls (Phase 2)
+
+- **Streaming & limits:** Multipart uploads stream via `busboy` to `STORAGE_DIR/tmp` with incremental SHA-256, `MAX_UPLOAD_BYTES` (`413`), and `MAX_UPLOAD_LINES_HARD` (`422`). Temp files are deleted on any validation error, size/line overflow, or client abort.
+- **Content sniffing:** First 4 KiB is checked for NUL bytes and binary magic signatures (PDF, ZIP/XLSX, PNG, JPEG, GZIP), returning `415 unsupported_file_type` while tolerating UTF-8 BOMs.
+- **Private storage & path safety:** Files are stored with mode `0600` under `0700` directories using random UUID keys (`imports/<orgId>/<uuid>`). Original filenames are sanitized for display metadata only and `storage_key` is never returned in API responses.
+- **Composite tenant FK:** `import_batches` references `data_sources(id, org_id)` via a composite foreign key so a batch can never reference another organization's source.
+- **Upload rate limit:** `POST /api/v1/orgs/:orgId/imports` enforces a per-`(userId, IP)` limit of 20 uploads per hour.
 
 ## Not Yet Implemented
 

@@ -101,3 +101,4 @@ COMMENT ON POLICY import_batches_update_org ON import_batches IS 'Allow updating
 
 REVOKE ALL ON import_batches FROM reconly_app;
 GRANT SELECT, INSERT, UPDATE ON import_batches TO reconly_app;
+

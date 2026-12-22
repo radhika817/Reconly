@@ -3,13 +3,17 @@ import { Router } from 'express';
 import type { Pool } from 'pg';
 import { withTenant } from '../../db/tenant.js';
 import { AppError } from '../../http/errors.js';
+import type { LocalFileStore } from '../../storage/file-store.js';
 import {
+  csrfProtection,
   requireOrgMembership,
   requirePermission,
   requireSession,
 } from '../auth/auth.middleware.js';
+import { createImportsRouter } from '../imports/imports.router.js';
 import { createJobsRouter } from '../jobs/jobs.router.js';
 import { organizationsRepo } from '../organizations/organizations.repo.js';
+import { createSourcesRouter } from '../sources/sources.router.js';
 
 const DEFAULT_LIMIT = 50;
 const MAX_LIMIT = 200;
@@ -67,6 +71,11 @@ function encodeCursor(createdAt: Date, id: string): string {
 export function createOrgsRouter(deps: {
   pool: Pool;
   idleMinutes: number;
+  webOrigin: string;
+  fileStore: LocalFileStore;
+  maxUploadBytes: number;
+  maxUploadLinesHard: number;
+  disableRateLimit?: boolean;
   now?: () => Date;
 }): Router {
   const router = Router();
@@ -76,6 +85,7 @@ export function createOrgsRouter(deps: {
     now: deps.now,
   });
   const membershipMiddleware = requireOrgMembership(deps.pool);
+  const csrfMiddleware = csrfProtection(deps.webOrigin);
 
   router.get(
     '/:orgId',
@@ -183,6 +193,27 @@ export function createOrgsRouter(deps: {
     membershipMiddleware,
     requirePermission('data.view'),
     createJobsRouter({ pool: deps.pool }),
+  );
+
+  router.use(
+    '/:orgId/sources',
+    sessionMiddleware,
+    membershipMiddleware,
+    createSourcesRouter({ pool: deps.pool, csrfMiddleware }),
+  );
+
+  router.use(
+    '/:orgId/imports',
+    sessionMiddleware,
+    membershipMiddleware,
+    createImportsRouter({
+      pool: deps.pool,
+      csrfMiddleware,
+      fileStore: deps.fileStore,
+      maxUploadBytes: deps.maxUploadBytes,
+      maxUploadLinesHard: deps.maxUploadLinesHard,
+      disableRateLimit: deps.disableRateLimit,
+    }),
   );
 
   return router;

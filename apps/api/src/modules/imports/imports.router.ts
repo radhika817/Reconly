@@ -1,0 +1,599 @@
+import { createHash, randomUUID } from 'node:crypto';
+import {
+  importBatchSchema,
+  importBatchesListResponseSchema,
+  uploadImportResponseSchema,
+  type TenantContext,
+  type UploadImportResponse,
+} from '@reconly/shared';
+import Busboy from 'busboy';
+import { Router, type Request, type RequestHandler } from 'express';
+import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
+import type { Pool } from 'pg';
+import { withTenant } from '../../db/tenant.js';
+import { AppError } from '../../http/errors.js';
+import {
+  ConcurrentIdempotencyConflictError,
+  resolveConcurrentIdempotencyReplay,
+  validateIdempotencyKey,
+  withIdempotency,
+} from '../../http/middleware/idempotency.js';
+import type { LocalFileStore } from '../../storage/file-store.js';
+import { writeAuditEvent } from '../audit/audit.repo.js';
+import { requirePermission } from '../auth/auth.middleware.js';
+import { sourcesRepo } from '../sources/sources.repo.js';
+import { importsRepo } from './imports.repo.js';
+import {
+  SNIFF_BYTES,
+  createIncrementalHasher,
+  sanitizeDisplayFilename,
+  sniffUploadHeader,
+  validateDeclaredFileType,
+} from './upload-validation.js';
+
+export const IMPORT_UPLOAD_RATE_LIMIT_MAX = 20;
+export const IMPORT_UPLOAD_RATE_LIMIT_WINDOW_MS = 60 * 60_000;
+
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+interface StreamedUploadResult {
+  sourceId: string;
+  tempPath: string;
+  filename: string;
+  sizeBytes: number;
+  sha256: string;
+}
+
+async function streamMultipartUpload(params: {
+  req: Request;
+  pool: Pool;
+  tenant: TenantContext;
+  fileStore: LocalFileStore;
+  maxUploadBytes: number;
+  maxUploadLinesHard: number;
+}): Promise<StreamedUploadResult> {
+  const { req, pool, tenant, fileStore, maxUploadBytes, maxUploadLinesHard } = params;
+
+  const contentType = req.header('content-type') ?? '';
+  if (!contentType.toLowerCase().includes('multipart/form-data')) {
+    throw new AppError({
+      status: 422,
+      code: 'validation_failed',
+      title: 'Validation Failed',
+      detail: 'Content-Type must be multipart/form-data',
+    });
+  }
+
+  let tempPath: string | null = null;
+  let aborted = false;
+
+  const cleanupTemp = async () => {
+    if (tempPath) {
+      const target = tempPath;
+      tempPath = null;
+      await fileStore.deletePath(target).catch(() => undefined);
+    }
+  };
+
+  return new Promise<StreamedUploadResult>((resolve, reject) => {
+    let settled = false;
+    const fail = (err: unknown) => {
+      if (settled) return;
+      settled = true;
+      aborted = true;
+      req.unpipe(bb);
+      void cleanupTemp().finally(() => {
+        reject(err);
+      });
+    };
+
+    const bb = Busboy({
+      headers: req.headers,
+      limits: {
+        files: 2,
+        fields: 10,
+        fieldSize: 1024,
+      },
+    });
+
+    let sourceId: string | null = null;
+    let fileCount = 0;
+    let fileDonePromise: Promise<Omit<StreamedUploadResult, 'sourceId'>> | null = null;
+
+    req.on('aborted', () => {
+      fail(
+        new AppError({
+          status: 400,
+          code: 'upload_aborted',
+          title: 'Bad Request',
+          detail: 'Upload stream was aborted by client',
+        }),
+      );
+    });
+
+    bb.on('field', (name, value) => {
+      if (name === 'sourceId') {
+        sourceId = value.trim();
+      }
+    });
+
+    bb.on('file', (fieldName, fileStream, info) => {
+      fileCount += 1;
+      if (fileCount > 1) {
+        fileStream.resume();
+        fail(
+          new AppError({
+            status: 422,
+            code: 'validation_failed',
+            title: 'Validation Failed',
+            detail: 'Only a single file part is allowed',
+          }),
+        );
+        return;
+      }
+
+      if (fieldName !== 'file') {
+        fileStream.resume();
+        fail(
+          new AppError({
+            status: 422,
+            code: 'validation_failed',
+            title: 'Validation Failed',
+            detail: 'File must be uploaded in the "file" field',
+          }),
+        );
+        return;
+      }
+
+      if (!sourceId) {
+        fileStream.resume();
+        fail(
+          new AppError({
+            status: 422,
+            code: 'validation_failed',
+            title: 'Validation Failed',
+            detail: 'sourceId field must precede the file part',
+          }),
+        );
+        return;
+      }
+
+      const currentSourceId = sourceId;
+      if (!UUID_REGEX.test(currentSourceId)) {
+        fileStream.resume();
+        fail(
+          new AppError({
+            status: 422,
+            code: 'validation_failed',
+            title: 'Validation Failed',
+            detail: 'sourceId must be a valid UUID',
+          }),
+        );
+        return;
+      }
+
+      const safeFilename = sanitizeDisplayFilename(info.filename);
+      try {
+        validateDeclaredFileType(info.mimeType, safeFilename);
+      } catch (err) {
+        fileStream.resume();
+        fail(err);
+        return;
+      }
+
+      // Pause file stream while verifying sourceId belongs to this organization
+      fileStream.pause();
+
+      fileDonePromise = (async () => {
+        const source = await sourcesRepo.findById(pool, tenant, currentSourceId);
+        if (!source) {
+          fileStream.resume();
+          throw new AppError({
+            status: 404,
+            code: 'not_found',
+            title: 'Not Found',
+            detail: 'Data source not found',
+          });
+        }
+
+        const temp = await fileStore.createTempFile();
+        tempPath = temp.tempPath;
+        const hasher = createIncrementalHasher();
+        const headerChunks: Buffer[] = [];
+        let headerLen = 0;
+        let headerSniffed = false;
+
+        return await new Promise<Omit<StreamedUploadResult, 'sourceId'>>(
+          (resFile, rejFile) => {
+            let fileSettled = false;
+            const rejectFile = (err: unknown) => {
+              if (fileSettled) return;
+              fileSettled = true;
+              fileStream.unpipe();
+              fileStream.destroy();
+              temp.writeStream.destroy();
+              rejFile(err);
+            };
+
+            temp.writeStream.on('error', rejectFile);
+            fileStream.on('error', rejectFile);
+
+            fileStream.on('data', (chunk: Buffer) => {
+              if (aborted || fileSettled) {
+                return;
+              }
+              hasher.update(chunk);
+
+              if (hasher.byteCount > maxUploadBytes) {
+                rejectFile(
+                  new AppError({
+                    status: 413,
+                    code: 'payload_too_large',
+                    title: 'Payload Too Large',
+                    detail: `Upload exceeds maximum size of ${maxUploadBytes} bytes`,
+                  }),
+                );
+                return;
+              }
+
+              if (hasher.lineCount > maxUploadLinesHard) {
+                rejectFile(
+                  new AppError({
+                    status: 422,
+                    code: 'too_many_lines',
+                    title: 'Unprocessable Content',
+                    detail: `Upload exceeds maximum hard bound of ${maxUploadLinesHard} lines`,
+                  }),
+                );
+                return;
+              }
+
+              if (!headerSniffed) {
+                headerChunks.push(chunk);
+                headerLen += chunk.length;
+                if (headerLen >= SNIFF_BYTES) {
+                  try {
+                    sniffUploadHeader(Buffer.concat(headerChunks, headerLen));
+                    headerSniffed = true;
+                  } catch (err) {
+                    rejectFile(err);
+                    return;
+                  }
+                }
+              }
+
+              if (!temp.writeStream.write(chunk)) {
+                fileStream.pause();
+                temp.writeStream.once('drain', () => {
+                  if (!aborted && !fileSettled) {
+                    fileStream.resume();
+                  }
+                });
+              }
+            });
+
+            fileStream.on('end', () => {
+              if (aborted || fileSettled) {
+                return;
+              }
+              if (hasher.byteCount === 0) {
+                rejectFile(
+                  new AppError({
+                    status: 422,
+                    code: 'empty_file',
+                    title: 'Unprocessable Content',
+                    detail: 'Uploaded file is empty',
+                  }),
+                );
+                return;
+              }
+
+              if (!headerSniffed && headerLen > 0) {
+                try {
+                  sniffUploadHeader(Buffer.concat(headerChunks, headerLen));
+                  headerSniffed = true;
+                } catch (err) {
+                  rejectFile(err);
+                  return;
+                }
+              }
+
+              temp.writeStream.end(() => {
+                if (fileSettled) return;
+                fileSettled = true;
+                resFile({
+                  tempPath: temp.tempPath,
+                  filename: safeFilename,
+                  sizeBytes: hasher.byteCount,
+                  sha256: hasher.digestHex(),
+                });
+              });
+            });
+
+            fileStream.resume();
+          },
+        );
+      })();
+
+      fileDonePromise.catch(fail);
+    });
+
+    bb.on('error', fail);
+
+    bb.on('finish', () => {
+      if (settled) return;
+      if (!sourceId) {
+        fail(
+          new AppError({
+            status: 422,
+            code: 'validation_failed',
+            title: 'Validation Failed',
+            detail: 'sourceId field is required',
+          }),
+        );
+        return;
+      }
+      if (!fileDonePromise) {
+        fail(
+          new AppError({
+            status: 422,
+            code: 'validation_failed',
+            title: 'Validation Failed',
+            detail: 'file part is required',
+          }),
+        );
+        return;
+      }
+
+      fileDonePromise
+        .then((fileRes) => {
+          if (settled) return;
+          settled = true;
+          resolve({
+            sourceId: sourceId!,
+            ...fileRes,
+          });
+        })
+        .catch(fail);
+    });
+
+    req.pipe(bb);
+  });
+}
+
+export function createImportsRouter(deps: {
+  pool: Pool;
+  csrfMiddleware: RequestHandler;
+  fileStore: LocalFileStore;
+  maxUploadBytes: number;
+  maxUploadLinesHard: number;
+  disableRateLimit?: boolean;
+}): Router {
+  const router = Router();
+
+  const uploadRateLimiter: RequestHandler = deps.disableRateLimit
+    ? (_req, _res, next) => next()
+    : rateLimit({
+        windowMs: IMPORT_UPLOAD_RATE_LIMIT_WINDOW_MS,
+        limit: IMPORT_UPLOAD_RATE_LIMIT_MAX,
+        standardHeaders: true,
+        legacyHeaders: false,
+        keyGenerator: (req) => `${req.tenant?.userId ?? 'anon'}:${ipKeyGenerator(req.ip ?? '127.0.0.1')}`,
+        handler: (_req, _res, next) => {
+          next(
+            new AppError({
+              status: 429,
+              code: 'too_many_attempts',
+              title: 'Too Many Requests',
+              detail: 'Upload rate limit exceeded. Please try again later.',
+            }),
+          );
+        },
+      });
+
+  router.get('/', requirePermission('data.view'), async (req, res, next) => {
+    try {
+      const tenant = req.tenant!;
+      const sourceId = typeof req.query.sourceId === 'string' ? req.query.sourceId : undefined;
+      const status = typeof req.query.status === 'string' ? req.query.status : undefined;
+
+      if (sourceId && !UUID_REGEX.test(sourceId)) {
+        throw new AppError({
+          status: 422,
+          code: 'validation_failed',
+          title: 'Validation Failed',
+          detail: 'sourceId filter must be a valid UUID',
+        });
+      }
+
+      const data = await importsRepo.list(deps.pool, tenant, {
+        sourceId,
+        status,
+        cursor: req.query.cursor,
+        limit: req.query.limit,
+      });
+      res.status(200).json(importBatchesListResponseSchema.parse(data));
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.get('/:batchId', requirePermission('data.view'), async (req, res, next) => {
+    try {
+      const tenant = req.tenant!;
+      const batchId = typeof req.params.batchId === 'string' ? req.params.batchId : '';
+      if (!UUID_REGEX.test(batchId)) {
+        throw new AppError({
+          status: 404,
+          code: 'not_found',
+          title: 'Not Found',
+          detail: 'Import batch not found',
+        });
+      }
+
+      const batch = await importsRepo.getById(deps.pool, tenant, batchId);
+      if (!batch) {
+        throw new AppError({
+          status: 404,
+          code: 'not_found',
+          title: 'Not Found',
+          detail: 'Import batch not found',
+        });
+      }
+
+      res.status(200).json(importBatchSchema.parse(batch));
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post(
+    '/',
+    deps.csrfMiddleware,
+    requirePermission('imports.upload_commit'),
+    uploadRateLimiter,
+    async (req, res, next) => {
+      const tenant = req.tenant!;
+      const rawIdempotencyKey = req.header('idempotency-key');
+      if (rawIdempotencyKey !== undefined) {
+        try {
+          validateIdempotencyKey(rawIdempotencyKey);
+        } catch (err) {
+          next(err);
+          return;
+        }
+      }
+
+      let storedKey: string | null = null;
+      try {
+        const uploaded = await streamMultipartUpload({
+          req,
+          pool: deps.pool,
+          tenant,
+          fileStore: deps.fileStore,
+          maxUploadBytes: deps.maxUploadBytes,
+          maxUploadLinesHard: deps.maxUploadLinesHard,
+        });
+
+        const candidateKey = `imports/${tenant.orgId}/${randomUUID()}`;
+        await deps.fileStore.promoteTempFile(uploaded.tempPath, candidateKey);
+        storedKey = candidateKey;
+
+        const runUploadTx = async (): Promise<{
+          status: number;
+          body: UploadImportResponse;
+          replayed: boolean;
+          duplicate: boolean;
+        }> => {
+          return withTenant(deps.pool, tenant, async (client) => {
+            const doInsert = async (): Promise<{
+              status: number;
+              body: UploadImportResponse;
+              duplicate: boolean;
+            }> => {
+              const { inserted, batch } = await importsRepo.insertOrGetBySha256(
+                client,
+                tenant,
+                {
+                  sourceId: uploaded.sourceId,
+                  fileSha256: uploaded.sha256,
+                  storageKey: candidateKey,
+                  originalFilename: uploaded.filename,
+                  sizeBytes: uploaded.sizeBytes,
+                },
+              );
+
+              if (inserted) {
+                await writeAuditEvent(client, tenant, {
+                  action: 'import.uploaded',
+                  entityType: 'import_batch',
+                  entityId: batch.id,
+                  after: {
+                    sourceId: uploaded.sourceId,
+                    sha256: uploaded.sha256,
+                    sizeBytes: uploaded.sizeBytes,
+                  },
+                  requestId: req.requestId,
+                });
+                return {
+                  status: 201,
+                  body: uploadImportResponseSchema.parse({ batch, duplicate: false }),
+                  duplicate: false,
+                };
+              }
+
+              return {
+                status: 200,
+                body: uploadImportResponseSchema.parse({ batch, duplicate: true }),
+                duplicate: true,
+              };
+            };
+
+            if (rawIdempotencyKey !== undefined) {
+              const requestHash = createHash('sha256')
+                .update(`${uploaded.sourceId}:${uploaded.sha256}`, 'utf8')
+                .digest('hex');
+
+              const outcome = await withIdempotency(
+                client,
+                tenant,
+                {
+                  route: 'POST /api/v1/orgs/:orgId/imports',
+                  key: rawIdempotencyKey,
+                  requestHash,
+                },
+                doInsert,
+              );
+              return {
+                status: outcome.status,
+                body: outcome.body,
+                replayed: outcome.replayed,
+                duplicate: outcome.body.duplicate,
+              };
+            }
+
+            const resInsert = await doInsert();
+            return {
+              ...resInsert,
+              replayed: resInsert.duplicate,
+            };
+          });
+        };
+
+        let txResult: Awaited<ReturnType<typeof runUploadTx>>;
+        try {
+          txResult = await runUploadTx();
+        } catch (err) {
+          if (err instanceof ConcurrentIdempotencyConflictError) {
+            await deps.fileStore.delete(candidateKey).catch(() => undefined);
+            storedKey = null;
+            const replay = await resolveConcurrentIdempotencyReplay(deps.pool, tenant, err);
+            if (replay) {
+              res.setHeader('Idempotent-Replayed', 'true');
+              res.status(replay.status).json(replay.body);
+              return;
+            }
+          }
+          throw err;
+        }
+
+        if (txResult.duplicate || txResult.replayed) {
+          // Existing batch keeps its original stored file; delete the newly promoted duplicate
+          await deps.fileStore.delete(candidateKey).catch(() => undefined);
+          storedKey = null;
+          res.setHeader('Idempotent-Replayed', 'true');
+        }
+
+        res.status(txResult.status).json(txResult.body);
+      } catch (err) {
+        if (storedKey) {
+          await deps.fileStore.delete(storedKey).catch(() => undefined);
+        }
+        next(err);
+      }
+    },
+  );
+
+  return router;
+}

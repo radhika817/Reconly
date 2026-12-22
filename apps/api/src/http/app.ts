@@ -9,6 +9,7 @@ import type { DbHealthCheck } from '../db/pool.js';
 import { createAuthRouter } from '../modules/auth/auth.router.js';
 import { createHealthRouter } from '../modules/health/health.router.js';
 import { createOrgsRouter } from '../modules/orgs/orgs.router.js';
+import { LocalFileStore } from '../storage/file-store.js';
 import { AppError, errorHandler, notFoundHandler } from './errors.js';
 import { createLogger } from './logger.js';
 import { requestIdMiddleware } from './middleware/request-id.js';
@@ -28,7 +29,12 @@ export interface AppDependencies {
     | 'SESSION_IDLE_MINUTES'
     | 'SESSION_ABSOLUTE_HOURS'
     | 'TRUST_PROXY'
-  > & { RATE_LIMIT_LOGIN_MAX?: number };
+  > & {
+    RATE_LIMIT_LOGIN_MAX?: number;
+    STORAGE_DIR?: string;
+    MAX_UPLOAD_BYTES?: number;
+    MAX_UPLOAD_LINES_HARD?: number;
+  };
   logger?: Logger;
   version?: string;
   disableIpRateLimit?: boolean;
@@ -53,6 +59,9 @@ export function createApp(deps: AppDependencies): Express {
     RATE_LIMIT_LOGIN_MAX: LOGIN_RATE_LIMIT_MAX,
   };
   const loginRateLimitMax = env.RATE_LIMIT_LOGIN_MAX ?? LOGIN_RATE_LIMIT_MAX;
+  const fileStore = new LocalFileStore(env.STORAGE_DIR ?? './.storage');
+  const maxUploadBytes = env.MAX_UPLOAD_BYTES ?? 52_428_800;
+  const maxUploadLinesHard = env.MAX_UPLOAD_LINES_HARD ?? 400_000;
 
   app.disable('x-powered-by');
   app.set('trust proxy', env.TRUST_PROXY);
@@ -121,6 +130,11 @@ export function createApp(deps: AppDependencies): Express {
       createOrgsRouter({
         pool: deps.pool,
         idleMinutes: env.SESSION_IDLE_MINUTES,
+        webOrigin: env.WEB_ORIGIN,
+        fileStore,
+        maxUploadBytes,
+        maxUploadLinesHard,
+        disableRateLimit: deps.disableIpRateLimit,
         now: deps.now,
       }),
     );

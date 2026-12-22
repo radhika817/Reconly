@@ -31,3 +31,28 @@ sequenceDiagram
   API-->>Client: 200 OK (status, progress, result/error)
 ```
 
+## Upload Flow
+
+`POST /api/v1/orgs/:orgId/imports` verifies the session, CSRF token, `imports.upload_commit` permission, and `sourceId` ownership before writing any file bytes. It streams the multipart CSV to `STORAGE_DIR/tmp` while computing SHA-256, byte size, line count, and 4 KiB header sniffing, promotes the file to a random UUID key (`0600`), and inserts into `import_batches` inside a `withTenant` transaction with `ON CONFLICT (org_id, source_id, file_sha256) DO NOTHING`. Duplicates return `200` with `Idempotent-Replayed: true` and delete the redundant file.
+
+```mermaid
+sequenceDiagram
+  participant Client
+  participant API
+  participant Store as LocalFileStore (0600)
+  participant DB as PostgreSQL (RLS)
+
+  Client->>API: POST /orgs/:orgId/imports (sourceId + file)
+  API->>DB: Verify sourceId in orgId
+  API->>Store: Stream to tmp + SHA-256 + 4 KiB sniff
+  API->>Store: Promote to imports/orgId/uuid
+  API->>DB: BEGIN + INSERT import_batches ON CONFLICT DO NOTHING
+  alt New batch
+    API->>DB: INSERT audit_events (import.uploaded) + COMMIT
+    API-->>Client: 201 Created (duplicate: false)
+  else Duplicate checksum
+    API->>Store: Delete redundant file
+    API-->>Client: 200 OK (duplicate: true, Idempotent-Replayed: true)
+  end
+```
+

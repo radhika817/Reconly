@@ -34,6 +34,8 @@ npm run db:status      # Shows applied and pending migrations
 | `jobs` | Tenant-scoped | User-facing background job status, progress, sanitized error summary, and result (`Migration 004`) |
 | `idempotency_keys` | Tenant-scoped, 24h retention | Stores `Idempotency-Key` responses per `(org_id, user_id, route, key)` (`Migration 004`) |
 | `pgboss.*` | Internal queue schema | `pg-boss` v12 queue/job tables and functions created as owner (`Migration 005`) |
+| `data_sources` | Tenant-scoped | Gateway or bank CSV source configurations (`kind`, `name`, `mapping_profile`, `Migration 006`) |
+| `import_batches` | Tenant-scoped | Uploaded CSV batches (`uploaded`, `previewed`, `mapped`, `validated`, `committed`, `failed`, `cancelled`), deduped by `(org_id, source_id, file_sha256)` (`Migration 006`) |
 
 > **Note on `users`:** `users` is intentionally global (one user can belong to multiple organizations). Email lookups during sign-in are the only cross-tenant read in the system; keep this boundary isolated to the auth module in the next step.
 
@@ -51,8 +53,9 @@ RLS is **enabled and forced** on `organizations`, `memberships`, and `audit_even
 - **`jobs`:** Forced RLS by `app.org_id`. `SELECT`, `INSERT`, `UPDATE` granted to `reconly_app` (`DELETE` and `TRUNCATE` revoked).
 - **`idempotency_keys`:** Forced RLS by `app.org_id`. `SELECT` and `INSERT` only granted to `reconly_app` (`UPDATE`, `DELETE`, `TRUNCATE` revoked). Keys are valid for 24 hours; expired key cleanup will run in a later phase through a dedicated privileged retention job/role.
 - **`pgboss` schema:** Created and owned by `POSTGRES_USER` in `005_pgboss_queue.sql` (including pre-created queues). `reconly_app` has `USAGE` on schema `pgboss`, `SELECT, INSERT, UPDATE, DELETE` on tables, `USAGE, SELECT` on sequences, and `EXECUTE` on functions — no `CREATE` or owner privileges.
+- **`data_sources` & `import_batches`:** Forced RLS by `app.org_id`. `SELECT`, `INSERT`, `UPDATE` granted to `reconly_app` (`DELETE` and `TRUNCATE` revoked). `import_batches` enforces `UNIQUE (org_id, source_id, file_sha256)` for checksum deduplication and a composite FK `(source_id, org_id) REFERENCES data_sources(id, org_id)` to guarantee same-organization ownership.
 
-## Checklist: Adding a Tenant Table Safely
+## Checklist: Adding a Tenant Table Safely (Examples: `data_sources`, `import_batches`)
 
 Every new tenant-scoped table must follow this checklist:
 

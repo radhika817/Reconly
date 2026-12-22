@@ -17,6 +17,7 @@ interface MatrixEndpoint {
   pathTemplate: string;
   action: Action;
   expectedSuccessStatus?: number;
+  body?: (role: Role) => Record<string, unknown>;
 }
 
 function extractSidFromSetCookie(setCookieHeader: string[] | undefined): string {
@@ -46,7 +47,7 @@ describe('Auth, CSRF, Lockout, Tenancy & RBAC integration (reconly_test)', () =>
 
   beforeEach(async () => {
     await ownerPool.query(
-      'TRUNCATE idempotency_keys, jobs, auth_events, sessions, audit_events, memberships, users, organizations',
+      'TRUNCATE import_batches, data_sources, idempotency_keys, jobs, auth_events, sessions, audit_events, memberships, users, organizations',
     );
 
     acmeId = '10000000-0000-4000-8000-000000000001';
@@ -422,6 +423,27 @@ describe('Auth, CSRF, Lockout, Tenancy & RBAC integration (reconly_test)', () =>
         action: 'data.view',
         expectedSuccessStatus: 404,
       },
+      { method: 'get', pathTemplate: '/api/v1/orgs/:orgId/sources', action: 'data.view' },
+      {
+        method: 'post',
+        pathTemplate: '/api/v1/orgs/:orgId/sources',
+        action: 'mappings.edit',
+        expectedSuccessStatus: 201,
+        body: (role) => ({ kind: 'gateway', name: `Matrix Source ${role}` }),
+      },
+      { method: 'get', pathTemplate: '/api/v1/orgs/:orgId/imports', action: 'data.view' },
+      {
+        method: 'get',
+        pathTemplate: '/api/v1/orgs/:orgId/imports/00000000-0000-4000-8000-000000000099',
+        action: 'data.view',
+        expectedSuccessStatus: 404,
+      },
+      {
+        method: 'post',
+        pathTemplate: '/api/v1/orgs/:orgId/imports',
+        action: 'imports.upload_commit',
+        expectedSuccessStatus: 422,
+      },
     ];
 
     for (const endpoint of endpoints) {
@@ -429,7 +451,14 @@ describe('Auth, CSRF, Lockout, Tenancy & RBAC integration (reconly_test)', () =>
 
       for (const role of ROLES) {
         const session = acmeSessions[role];
-        const res = await request(app)[endpoint.method](acmePath).set('Cookie', session.cookie);
+        let req = request(app)[endpoint.method](acmePath).set('Cookie', session.cookie);
+        if (endpoint.method === 'post') {
+          req = req.set('Origin', WEB_ORIGIN).set('X-CSRF-Token', session.csrfToken);
+          if (endpoint.body) {
+            req = req.send(endpoint.body(role));
+          }
+        }
+        const res = await req;
         if (can(role, endpoint.action)) {
           expect(res.status, `Expected ${role} to pass ${endpoint.action}`).toBe(
             endpoint.expectedSuccessStatus ?? 200,
@@ -440,9 +469,18 @@ describe('Auth, CSRF, Lockout, Tenancy & RBAC integration (reconly_test)', () =>
         }
       }
 
-      const nonMemberRes = await request(app)
-      [endpoint.method](acmePath)
+      let nonMemberReq = request(app)
+        [endpoint.method](acmePath)
         .set('Cookie', nonMemberSession.cookie);
+      if (endpoint.method === 'post') {
+        nonMemberReq = nonMemberReq
+          .set('Origin', WEB_ORIGIN)
+          .set('X-CSRF-Token', nonMemberSession.csrfToken);
+        if (endpoint.body) {
+          nonMemberReq = nonMemberReq.send(endpoint.body('admin'));
+        }
+      }
+      const nonMemberRes = await nonMemberReq;
       expect(nonMemberRes.status).toBe(404);
       expect(nonMemberRes.body.code).toBe('not_found');
     }
