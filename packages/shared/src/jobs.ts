@@ -42,3 +42,4 @@ export const jobsListResponseSchema = z.object({
 });
 
 export type JobsListResponse = z.infer<typeof jobsListResponseSchema>;
+

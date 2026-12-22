@@ -92,3 +92,4 @@ COMMENT ON POLICY idempotency_keys_insert_org ON idempotency_keys IS 'Allow inse
 
 REVOKE ALL ON idempotency_keys FROM reconly_app;
 GRANT SELECT, INSERT ON idempotency_keys TO reconly_app;
+

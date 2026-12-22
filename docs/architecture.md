@@ -1,0 +1,32 @@
+# Reconly Architecture
+
+## Request and Job Flow
+
+1. **Authenticated API request:** The client sends a request with the `reconly_sid` session cookie (and `X-CSRF-Token` + matching `Origin` on mutating routes). Middleware validates the session, resolves organization membership and RBAC role, and opens a `withTenant` transaction (`SET LOCAL app.org_id`).
+2. **Idempotent transactional enqueue:** For `POST` routes using `idempotent(routeTemplate)`, the middleware hashes the canonicalized JSON body and checks `idempotency_keys` inside the same `withTenant` transaction. On a new key, the handler inserts a `jobs` row (`status = 'queued'`), enqueues the work into `pgboss` using the **same** transaction client, records `job.enqueued` in `audit_events`, and stores the `2xx`/`4xx` response in `idempotency_keys` on commit.
+3. **Worker execution and tenant re-entry:** The separate worker process (`apps/api/src/worker.ts`) connects as `reconly_app`, verifies `pgboss` migrations exist, and polls `pgboss` for queued work. For each job, it re-enters `withTenant` using the payload's `orgId` and `userId`, marks `jobs.status = 'running'`, runs the idempotent handler with rate-limited progress updates, and records `succeeded` (with `result`) or `failed` (with sanitized `error_code` and `error_summary` — never stack traces).
+4. **Status polling:** The client polls `GET /api/v1/orgs/:orgId/jobs/:jobId` (permission-checked with `data.view` and RLS-scoped by `app.org_id`) to observe `queued`, `running`, `succeeded`, or `failed` state.
+
+```mermaid
+sequenceDiagram
+  participant Client
+  participant API
+  participant DB as PostgreSQL (RLS + pgboss)
+  participant Worker
+
+  Client->>API: POST /orgs/:orgId/... (Idempotency-Key)
+  API->>DB: BEGIN + SET LOCAL app.org_id
+  API->>DB: Check idempotency_keys
+  API->>DB: INSERT jobs (queued) + pgboss.send + audit_events
+  API->>DB: INSERT idempotency_keys + COMMIT
+  API-->>Client: 202 Accepted (jobId)
+
+  Worker->>DB: Claim job from pgboss
+  Worker->>DB: BEGIN + SET LOCAL app.org_id + UPDATE jobs (running)
+  Worker->>DB: Rate-limited progress updates
+  Worker->>DB: UPDATE jobs (succeeded/failed) + COMMIT
+
+  Client->>API: GET /orgs/:orgId/jobs/:jobId
+  API->>DB: SELECT jobs (RLS app.org_id)
+  API-->>Client: 200 OK (status, progress, result/error)
+```

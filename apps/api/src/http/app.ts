@@ -33,6 +33,7 @@ export interface AppDependencies {
   version?: string;
   disableIpRateLimit?: boolean;
   now?: () => Date;
+  mountTestRoutes?: (app: Express) => void;
 }
 
 const noopMiddleware = (_req: Request, _res: Response, next: NextFunction): void => {
@@ -123,6 +124,10 @@ export function createApp(deps: AppDependencies): Express {
         now: deps.now,
       }),
     );
+  }
+
+  if (env.NODE_ENV === 'test' && deps.mountTestRoutes) {
+    deps.mountTestRoutes(app);
   }
 
   app.use(notFoundHandler);

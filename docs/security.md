@@ -57,6 +57,13 @@ All tenant routes live under `/api/v1/orgs/:orgId/*`. `requireOrgMembership` val
 
 Pino is configured to redact `req.headers.cookie`, `req.headers.authorization`, `req.body`, `res.headers["set-cookie"]`, `set-cookie`, and any `password`, `token`, `csrfToken`, or `csrf_token` fields. Failed-login audit rows in `auth_events` store `email_hash` (SHA-256) rather than plaintext emails.
 
+## Background Worker, Idempotency & Error Sanitization (Phase 2)
+
+- **Worker least privilege:** The worker (`apps/api/src/worker.ts`) connects as `reconly_app` (same non-superuser, `NOBYPASSRLS` role as the API). Queue schemas and queues are created only by owner-run migrations (`005_pgboss_queue.sql`); the worker refuses to start if `pgboss.version` is missing.
+- **Tenant re-entry:** Every job payload carries `orgId` and `userId`, and handlers re-enter PostgreSQL RLS via `withTenant`. Handlers validate tenant boundaries and never trust unverified cross-tenant IDs.
+- **Error sanitization:** Job failures store only a machine `error_code` and a single-line, <=500-character `error_summary`. Stack traces are never written to `jobs.error_summary` or returned by `GET /jobs/:jobId`.
+- **Idempotency-Key:** `POST` routes using `idempotent()` scope keys by `(org_id, user_id, route, key)`, hash canonicalized JSON bodies with SHA-256, reject payload mismatches with `422 idempotency_key_reuse`, and never persist `5xx` responses. Keys are retained for 24 hours with privileged cleanup planned in a later phase.
+
 ## Not Yet Implemented
 
 - Multi-factor authentication (MFA)

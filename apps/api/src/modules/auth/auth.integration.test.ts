@@ -16,6 +16,7 @@ interface MatrixEndpoint {
   method: 'get' | 'post';
   pathTemplate: string;
   action: Action;
+  expectedSuccessStatus?: number;
 }
 
 function extractSidFromSetCookie(setCookieHeader: string[] | undefined): string {
@@ -45,7 +46,7 @@ describe('Auth, CSRF, Lockout, Tenancy & RBAC integration (reconly_test)', () =>
 
   beforeEach(async () => {
     await ownerPool.query(
-      'TRUNCATE auth_events, sessions, audit_events, memberships, users, organizations',
+      'TRUNCATE idempotency_keys, jobs, auth_events, sessions, audit_events, memberships, users, organizations',
     );
 
     acmeId = '10000000-0000-4000-8000-000000000001';
@@ -414,6 +415,13 @@ describe('Auth, CSRF, Lockout, Tenancy & RBAC integration (reconly_test)', () =>
     const endpoints: MatrixEndpoint[] = [
       { method: 'get', pathTemplate: '/api/v1/orgs/:orgId', action: 'data.view' },
       { method: 'get', pathTemplate: '/api/v1/orgs/:orgId/audit-events', action: 'audit.view' },
+      { method: 'get', pathTemplate: '/api/v1/orgs/:orgId/jobs', action: 'data.view' },
+      {
+        method: 'get',
+        pathTemplate: '/api/v1/orgs/:orgId/jobs/00000000-0000-4000-8000-000000000099',
+        action: 'data.view',
+        expectedSuccessStatus: 404,
+      },
     ];
 
     for (const endpoint of endpoints) {
@@ -423,7 +431,9 @@ describe('Auth, CSRF, Lockout, Tenancy & RBAC integration (reconly_test)', () =>
         const session = acmeSessions[role];
         const res = await request(app)[endpoint.method](acmePath).set('Cookie', session.cookie);
         if (can(role, endpoint.action)) {
-          expect(res.status, `Expected ${role} to pass ${endpoint.action}`).toBeLessThan(400);
+          expect(res.status, `Expected ${role} to pass ${endpoint.action}`).toBe(
+            endpoint.expectedSuccessStatus ?? 200,
+          );
         } else {
           expect(res.status, `Expected ${role} to be forbidden on ${endpoint.action}`).toBe(403);
           expect(res.body.code).toBe('forbidden');

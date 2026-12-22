@@ -32,3 +32,4 @@ export function decodeJobCursor(raw: unknown): JobCursor | null {
     return null;
   }
 }
+

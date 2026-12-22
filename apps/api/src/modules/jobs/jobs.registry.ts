@@ -86,15 +86,17 @@ export function createJobRegistry(options: { includeSystemTestJobs: boolean }): 
         if (payload.targetOrgId) {
           assertSameTenant(jobCtx.ctx, payload.targetOrgId);
         }
-        const stepMs = Math.floor(payload.durationMs / payload.steps);
-        for (let step = 1; step <= payload.steps; step++) {
+        const durationMs = payload.durationMs ?? 100;
+        const steps = payload.steps ?? 3;
+        const stepMs = Math.floor(durationMs / steps);
+        for (let step = 1; step <= steps; step++) {
           if (await jobCtx.isCancelled()) {
             return { cancelled: true, completedSteps: step - 1 };
           }
           if (stepMs > 0) {
             await sleep(stepMs);
           }
-          await jobCtx.setProgress(step, payload.steps);
+          await jobCtx.setProgress(step, steps);
         }
         return {
           payloadBytes: Buffer.byteLength(JSON.stringify(payload), 'utf8'),
@@ -116,7 +118,8 @@ export function createJobRegistry(options: { includeSystemTestJobs: boolean }): 
             'Non-retryable test failure',
           );
         }
-        if (jobCtx.job.attempts <= payload.failTimes) {
+        const failTimes = payload.failTimes ?? 1;
+        if (jobCtx.job.attempts <= failTimes) {
           throw new Error(`Retryable failure on attempt ${jobCtx.job.attempts}`);
         }
         return {
@@ -128,3 +131,4 @@ export function createJobRegistry(options: { includeSystemTestJobs: boolean }): 
 
   return registry;
 }
+

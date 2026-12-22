@@ -31,6 +31,9 @@ npm run db:status      # Shows applied and pending migrations
 | `auth_events` | **Global, append-only** | Sign-in/lockout/logout audit log (`event_type`, `user_id`, `email_hash`, `ip`, `request_id`, `reason`) |
 | `memberships` | User + Org | Maps users to organizations with a role (`admin`, `analyst`, `reviewer`, `auditor`) |
 | `audit_events` | Tenant-scoped, append-only | Immutable audit trail (`org_id`, `actor_id`, `action`, `entity_type`, `entity_id`, `before`, `after`, `request_id`, `created_at`) |
+| `jobs` | Tenant-scoped | User-facing background job status, progress, sanitized error summary, and result (`Migration 004`) |
+| `idempotency_keys` | Tenant-scoped, 24h retention | Stores `Idempotency-Key` responses per `(org_id, user_id, route, key)` (`Migration 004`) |
+| `pgboss.*` | Internal queue schema | `pg-boss` v12 queue/job tables and functions created as owner (`Migration 005`) |
 
 > **Note on `users`:** `users` is intentionally global (one user can belong to multiple organizations). Email lookups during sign-in are the only cross-tenant read in the system; keep this boundary isolated to the auth module in the next step.
 
@@ -45,6 +48,9 @@ RLS is **enabled and forced** on `organizations`, `memberships`, and `audit_even
 - **`organizations`:** `SELECT` allowed when `id = app.org_id` OR `id` is in the caller's memberships (`user_id = app.user_id`). No writes from `reconly_app` in Phase 1.
 - **`users`:** `SELECT`, `INSERT`, `UPDATE` granted to `reconly_app` for authentication.
 - **`sessions` & `auth_events`:** Intentionally global (not tenant-scoped). RLS is enabled and forced with explicit permissive policies for `reconly_app`; `auth_events` grants only `SELECT` and `INSERT` (`UPDATE`, `DELETE`, `TRUNCATE` revoked).
+- **`jobs`:** Forced RLS by `app.org_id`. `SELECT`, `INSERT`, `UPDATE` granted to `reconly_app` (`DELETE` and `TRUNCATE` revoked).
+- **`idempotency_keys`:** Forced RLS by `app.org_id`. `SELECT` and `INSERT` only granted to `reconly_app` (`UPDATE`, `DELETE`, `TRUNCATE` revoked). Keys are valid for 24 hours; expired key cleanup will run in a later phase through a dedicated privileged retention job/role.
+- **`pgboss` schema:** Created and owned by `POSTGRES_USER` in `005_pgboss_queue.sql` (including pre-created queues). `reconly_app` has `USAGE` on schema `pgboss`, `SELECT, INSERT, UPDATE, DELETE` on tables, `USAGE, SELECT` on sequences, and `EXECUTE` on functions — no `CREATE` or owner privileges.
 
 ## Checklist: Adding a Tenant Table Safely
 
