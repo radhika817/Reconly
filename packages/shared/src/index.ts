@@ -13,6 +13,26 @@ export {
 } from './auth.js';
 export { healthResponseSchema, type HealthResponse } from './health.js';
 export {
+  DATA_SOURCE_KINDS,
+  IMPORT_BATCH_STATUSES,
+  createSourceRequestSchema,
+  dataSourceKindSchema,
+  dataSourceSchema,
+  importBatchSchema,
+  importBatchStatusSchema,
+  importBatchesListResponseSchema,
+  sourcesListResponseSchema,
+  uploadImportResponseSchema,
+  type CreateSourceRequest,
+  type DataSource,
+  type DataSourceKind,
+  type ImportBatch,
+  type ImportBatchStatus,
+  type ImportBatchesListResponse,
+  type SourcesListResponse,
+  type UploadImportResponse,
+} from './imports.js';
+export {
   JOB_STATUSES,
   jobErrorSchema,
   jobProgressSchema,

@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parseEnv } from './env.js';
 
@@ -20,7 +21,29 @@ describe('parseEnv', () => {
       WORKER_CONCURRENCY: 2,
       WORKER_SHUTDOWN_SECONDS: 30,
       ENABLE_SYSTEM_TEST_JOBS: false,
+      STORAGE_DIR: path.resolve('./.storage'),
+      MAX_UPLOAD_BYTES: 52_428_800,
+      MAX_UPLOAD_LINES_HARD: 400_000,
     });
+  });
+
+  it('parses upload limits and resolves STORAGE_DIR to an absolute path', () => {
+    const env = parseEnv({
+      DATABASE_URL: 'postgresql://reconly:password@localhost:5432/reconly',
+      STORAGE_DIR: './tmp-test-storage',
+      MAX_UPLOAD_BYTES: '1024',
+      MAX_UPLOAD_LINES_HARD: '50',
+    });
+    expect(path.isAbsolute(env.STORAGE_DIR)).toBe(true);
+    expect(env.MAX_UPLOAD_BYTES).toBe(1024);
+    expect(env.MAX_UPLOAD_LINES_HARD).toBe(50);
+
+    expect(() =>
+      parseEnv({
+        DATABASE_URL: 'postgresql://reconly:password@localhost:5432/reconly',
+        MAX_UPLOAD_BYTES: '0',
+      }),
+    ).toThrow(/MAX_UPLOAD_BYTES/);
   });
 
   it('parses worker env variables and rejects out-of-range values', () => {

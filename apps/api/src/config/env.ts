@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { z } from 'zod';
 
 export const envSchema = z.object({
@@ -32,6 +33,14 @@ export const envSchema = z.object({
     .enum(['true', 'false'])
     .default('false')
     .transform((val) => val === 'true'),
+  STORAGE_DIR: z
+    .string()
+    .trim()
+    .min(1)
+    .default('./.storage')
+    .transform((val) => path.resolve(val)),
+  MAX_UPLOAD_BYTES: z.coerce.number().int().min(1).max(524_288_000).default(52_428_800),
+  MAX_UPLOAD_LINES_HARD: z.coerce.number().int().min(1).max(5_000_000).default(400_000),
 });
 
 export type Env = z.infer<typeof envSchema>;
