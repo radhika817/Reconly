@@ -11,6 +11,15 @@ export {
   type MeResponse,
   type ProblemDetails,
 } from './auth.js';
+export { canonicalJson } from './canonical-json.js';
+export {
+  DEFAULT_RULE_SET,
+  EXACT_REFERENCE_FIELDS,
+  hashRuleSet,
+  ruleSetSchema,
+  type ExactReferenceField,
+  type RuleSet,
+} from './rules.js';
 export { healthResponseSchema, type HealthResponse } from './health.js';
 export {
   computeHeaderFingerprint,

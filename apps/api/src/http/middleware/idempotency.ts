@@ -1,3 +1,4 @@
+import { canonicalJson } from '@reconly/shared';
 import { createHash } from 'node:crypto';
 import type { TenantContext } from '@reconly/shared';
 import type { NextFunction, Request, RequestHandler, Response } from 'express';
@@ -13,20 +14,7 @@ declare module 'express-serve-static-core' {
 
 const KEY_REGEX = /^[!-~ ]{1,255}$/;
 
-export function canonicalJson(value: unknown): string {
-  if (value === null || typeof value !== 'object') {
-    return JSON.stringify(value);
-  }
-  if (Array.isArray(value)) {
-    return `[${value.map((item) => canonicalJson(item)).join(',')}]`;
-  }
-  const obj = value as Record<string, unknown>;
-  const keys = Object.keys(obj)
-    .filter((k) => obj[k] !== undefined)
-    .sort();
-  const entries = keys.map((k) => `${JSON.stringify(k)}:${canonicalJson(obj[k])}`);
-  return `{${entries.join(',')}}`;
-}
+export { canonicalJson };
 
 export function hashRequestBody(body: unknown): string {
   return createHash('sha256')

@@ -14,9 +14,9 @@
     "dev:api": "npm run dev --workspace=@reconly/api",
     "dev:worker": "npm run dev:worker --workspace=@reconly/api",
     "dev:web": "npm run dev --workspace=@reconly/web",
-    "build": "npm run build --workspace=@reconly/shared && npm run build --workspace=@reconly/synth && npm run build --workspace=@reconly/api && npm run build --workspace=@reconly/web",
+    "build": "npm run build --workspace=@reconly/shared && npm run build --workspace=@reconly/synth && npm run build --workspace=@reconly/engine && npm run build --workspace=@reconly/api && npm run build --workspace=@reconly/web",
     "lint": "eslint .",
-    "typecheck": "npm run typecheck --workspace=@reconly/shared && npm run typecheck --workspace=@reconly/synth && npm run typecheck --workspace=@reconly/api && npm run typecheck --workspace=@reconly/web",
+    "typecheck": "npm run typecheck --workspace=@reconly/shared && npm run typecheck --workspace=@reconly/synth && npm run typecheck --workspace=@reconly/engine && npm run typecheck --workspace=@reconly/api && npm run typecheck --workspace=@reconly/web",
     "test": "npm run test --workspaces --if-present",
     "test:e2e": "playwright test --config=tests/e2e/playwright.config.ts",
     "test:e2e:ui": "playwright test --config=tests/e2e/playwright.config.ts --ui",
@@ -27,7 +27,8 @@
     "db:migrate": "node --env-file-if-exists=.env ./node_modules/.bin/node-pg-migrate up --migrations-dir database/migrations --database-url-var MIGRATION_DATABASE_URL",
     "db:status": "tsx scripts/db-status.ts",
     "db:seed": "tsx scripts/db-seed.ts",
-    "demo:load": "tsx scripts/dev-load-demo-data.ts"
+    "demo:load": "tsx scripts/dev-load-demo-data.ts",
+    "engine:bench": "tsx packages/engine/src/bench.ts"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",

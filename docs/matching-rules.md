@@ -1,0 +1,35 @@
+# Reconly Matching Rules
+
+This document specifies the deterministic reconciliation engine (`@reconly/engine`) and the immutable version-1 rule set (`@reconly/shared`).
+
+## Rule Set Schema (`version: 1`)
+
+Rule sets are immutable JSON documents validated by `ruleSetSchema` and hashed canonically via `hashRuleSet(ruleSet)` (SHA-256 of canonical JSON):
+
+| Field | Type / Constraint | Default (`DEFAULT_RULE_SET`) | Meaning |
+| :--- | :--- | :--- | :--- |
+| `version` | `1` | `1` | Schema version |
+| `exactReference.fields` | Non-empty unique subset of `["reference", "reference_alt"]` | `["reference", "reference_alt"]` | Ordered reference fields for Stage 1 |
+| `amountDate.windowDays` | Integer `0..30` | `3` | Date window for Stage 2 |
+| `amountDate.sameDirection` | Boolean | `true` | Require matching direction in Stage 2 |
+| `feeAware.toleranceMinor` | Non-negative minor-unit integer string | `"0"` | Allowed tolerance in minor units for fee/tax matching |
+| `feeAware.groupBySettlementId` | Boolean | `true` | Enable many-to-one settlement grouping in Stage 3 |
+| `delay.expectedDays` | Integer `0..30` (`<= maxDays`) | `3` | Expected settlement window |
+| `delay.maxDays` | Integer `0..60` | `7` | Threshold beyond which unmatched items become `MISSING_IN_BANK` |
+| `candidates.maxPerRecord` | Integer `1..10` | `3` | Maximum candidate suggestions per record |
+| `candidates.minScore` | Integer basis points `0..10000` (`6000` = `0.60`) | `6000` | Minimum candidate score |
+| `approval.reviewerRequiredAboveMinor` | Non-negative minor-unit integer string | `"5000000"` | Threshold requiring reviewer approval |
+
+## Stage 1: Exact Reference (`stage1.exact_reference`)
+
+1. **Eligibility:** `settlement` rows (`kind === 'settlement'`) and rows with `null` or empty references never participate in Stage 1.
+2. **Hash Join & Passes:** Inputs are sorted deterministically by `(occurredAt, id)`. Stage 1 runs in order of `ruleSet.exactReference.fields` (`reference` first, then `reference_alt`), joining gateway-side and bank-side records on exact `(currency, direction, normalizedReference)` without re-case-folding.
+3. **Direction Rule:** Gateway and bank records must share the same `direction` (`credit` with `credit`, `debit` with `debit`, so a gateway refund pairs with a bank debit).
+4. **1-to-1 Classification:**
+   - `observedMinor === expectedMinor` -> `MATCHED` (`diffMinor = 0n`, `confidenceClass = 'high'`).
+   - Otherwise, if the gateway record has `grossMinor` and `feeMinor`/`taxMinor` such that `observedMinor` matches `gross - fee - tax`, `gross - fee`, or `gross - tax` within `toleranceMinor` -> `FEE_OR_TAX_DIFFERENCE` (the explaining components are recorded in `evidence.components`).
+   - Otherwise -> `AMOUNT_MISMATCH` with `expectedMinor = gateway.grossMinor ?? gateway.amountMinor`, `observedMinor = bank.amountMinor`, and signed `diffMinor = observedMinor - expectedMinor`.
+5. **Claiming & Ambiguity:**
+   - `MATCHED`, `FEE_OR_TAX_DIFFERENCE`, and `AMOUNT_MISMATCH` claim their participating records (mismatch groups still claim because the exact reference proves the relationship).
+   - If more than one candidate exists on either side of a key, Stage 1 emits one `AMBIGUOUS` group with all involved records as role `"candidate"`, claims nothing, and withholds all involved IDs (`ambiguousIds`) from all later passes and stages.
+
