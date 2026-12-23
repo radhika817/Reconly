@@ -3,6 +3,7 @@ import express, { type Express, type NextFunction, type Request, type Response }
 import { rateLimit } from 'express-rate-limit';
 import helmet from 'helmet';
 import type { Pool } from 'pg';
+import type { PgBoss } from 'pg-boss';
 import type { Logger } from 'pino';
 import type { Env } from '../config/env.js';
 import type { DbHealthCheck } from '../db/pool.js';
@@ -22,6 +23,7 @@ export const LOGIN_RATE_LIMIT_WINDOW_MS = 15 * 60_000;
 export interface AppDependencies {
   checkDb: DbHealthCheck;
   pool?: Pool;
+  boss?: PgBoss;
   env?: Pick<
     Env,
     | 'NODE_ENV'
@@ -134,6 +136,7 @@ export function createApp(deps: AppDependencies): Express {
         fileStore,
         maxUploadBytes,
         maxUploadLinesHard,
+        boss: deps.boss,
         disableRateLimit: deps.disableIpRateLimit,
         now: deps.now,
       }),

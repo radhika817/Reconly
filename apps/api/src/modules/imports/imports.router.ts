@@ -1,15 +1,19 @@
 import { createHash, randomUUID } from 'node:crypto';
 import {
+  getImportPreviewResponseSchema,
   importBatchSchema,
   importBatchesListResponseSchema,
+  triggerImportPreviewResponseSchema,
   uploadImportResponseSchema,
   type TenantContext,
+  type TriggerImportPreviewResponse,
   type UploadImportResponse,
 } from '@reconly/shared';
 import Busboy from 'busboy';
 import { Router, type Request, type RequestHandler } from 'express';
 import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
 import type { Pool } from 'pg';
+import type { PgBoss } from 'pg-boss';
 import { withTenant } from '../../db/tenant.js';
 import { AppError } from '../../http/errors.js';
 import {
@@ -21,6 +25,8 @@ import {
 import type { LocalFileStore } from '../../storage/file-store.js';
 import { writeAuditEvent } from '../audit/audit.repo.js';
 import { requirePermission } from '../auth/auth.middleware.js';
+import { createJobRegistry } from '../jobs/jobs.registry.js';
+import { enqueueJob } from '../jobs/jobs.service.js';
 import { sourcesRepo } from '../sources/sources.repo.js';
 import { importsRepo } from './imports.repo.js';
 import {
@@ -368,9 +374,11 @@ export function createImportsRouter(deps: {
   fileStore: LocalFileStore;
   maxUploadBytes: number;
   maxUploadLinesHard: number;
+  boss?: PgBoss;
   disableRateLimit?: boolean;
 }): Router {
   const router = Router();
+  const jobRegistry = createJobRegistry({ includeSystemTestJobs: false });
 
   const uploadRateLimiter: RequestHandler = deps.disableRateLimit
     ? (_req, _res, next) => next()
@@ -448,6 +456,160 @@ export function createImportsRouter(deps: {
     }
   });
 
+  router.get('/:batchId/preview', requirePermission('data.view'), async (req, res, next) => {
+    try {
+      const tenant = req.tenant!;
+      const batchId = typeof req.params.batchId === 'string' ? req.params.batchId : '';
+      if (!UUID_REGEX.test(batchId)) {
+        throw new AppError({
+          status: 404,
+          code: 'not_found',
+          title: 'Not Found',
+          detail: 'Import batch not found',
+        });
+      }
+
+      const previewRes = await importsRepo.getPreviewById(deps.pool, tenant, batchId);
+      if (!previewRes) {
+        throw new AppError({
+          status: 404,
+          code: 'not_found',
+          title: 'Not Found',
+          detail: 'Import batch not found',
+        });
+      }
+
+      res.status(200).json(getImportPreviewResponseSchema.parse(previewRes));
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post(
+    '/:batchId/preview',
+    deps.csrfMiddleware,
+    requirePermission('imports.upload_commit'),
+    async (req, res, next) => {
+      const tenant = req.tenant!;
+      const rawIdempotencyKey = req.header('idempotency-key');
+      if (rawIdempotencyKey !== undefined) {
+        try {
+          validateIdempotencyKey(rawIdempotencyKey);
+        } catch (err) {
+          next(err);
+          return;
+        }
+      }
+
+      const batchId = typeof req.params.batchId === 'string' ? req.params.batchId : '';
+      if (!UUID_REGEX.test(batchId)) {
+        next(
+          new AppError({
+            status: 404,
+            code: 'not_found',
+            title: 'Not Found',
+            detail: 'Import batch not found',
+          }),
+        );
+        return;
+      }
+
+      const runTrigger = async (): Promise<{
+        status: number;
+        body: TriggerImportPreviewResponse;
+        replayed: boolean;
+      }> => {
+        return withTenant(deps.pool, tenant, async (client) => {
+          const doEnqueue = async (): Promise<{
+            status: number;
+            body: TriggerImportPreviewResponse;
+          }> => {
+            const batch = await importsRepo.getForPreviewEnqueue(client, batchId);
+            if (!batch) {
+              throw new AppError({
+                status: 404,
+                code: 'not_found',
+                title: 'Not Found',
+                detail: 'Import batch not found',
+              });
+            }
+
+            if (
+              batch.status !== 'uploaded' &&
+              batch.status !== 'previewed' &&
+              batch.status !== 'failed'
+            ) {
+              throw new AppError({
+                status: 409,
+                code: 'import_state_invalid',
+                title: 'Conflict',
+                detail: `Cannot preview import batch in status "${batch.status}"`,
+              });
+            }
+
+            if (!deps.boss) {
+              throw new Error('Job queue client is not configured');
+            }
+
+            const job = await enqueueJob(client, tenant, {
+              type: 'imports.preview',
+              payload: { batchId },
+              requestId: req.requestId,
+              boss: deps.boss,
+              registry: jobRegistry,
+            });
+
+            return {
+              status: 202,
+              body: triggerImportPreviewResponseSchema.parse({ jobId: job.id }),
+            };
+          };
+
+          if (rawIdempotencyKey !== undefined) {
+            const requestHash = createHash('sha256').update(batchId, 'utf8').digest('hex');
+            return withIdempotency(
+              client,
+              tenant,
+              {
+                route: 'POST /api/v1/orgs/:orgId/imports/:batchId/preview',
+                key: rawIdempotencyKey,
+                requestHash,
+              },
+              doEnqueue,
+            );
+          }
+
+          const result = await doEnqueue();
+          return { ...result, replayed: false };
+        });
+      };
+
+      try {
+        let outcome: Awaited<ReturnType<typeof runTrigger>>;
+        try {
+          outcome = await runTrigger();
+        } catch (err) {
+          if (err instanceof ConcurrentIdempotencyConflictError) {
+            const replay = await resolveConcurrentIdempotencyReplay(deps.pool, tenant, err);
+            if (replay) {
+              res.setHeader('Idempotent-Replayed', 'true');
+              res.status(replay.status).json(replay.body);
+              return;
+            }
+          }
+          throw err;
+        }
+
+        if (outcome.replayed) {
+          res.setHeader('Idempotent-Replayed', 'true');
+        }
+        res.status(outcome.status).json(outcome.body);
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
+
   router.post(
     '/',
     deps.csrfMiddleware,
@@ -516,16 +678,37 @@ export function createImportsRouter(deps: {
                   },
                   requestId: req.requestId,
                 });
+
+                if (!deps.boss) {
+                  throw new Error('Job queue client is not configured');
+                }
+
+                const job = await enqueueJob(client, tenant, {
+                  type: 'imports.preview',
+                  payload: { batchId: batch.id },
+                  requestId: req.requestId,
+                  boss: deps.boss,
+                  registry: jobRegistry,
+                });
+
                 return {
                   status: 201,
-                  body: uploadImportResponseSchema.parse({ batch, duplicate: false }),
+                  body: uploadImportResponseSchema.parse({
+                    batch,
+                    duplicate: false,
+                    jobId: job.id,
+                  }),
                   duplicate: false,
                 };
               }
 
               return {
                 status: 200,
-                body: uploadImportResponseSchema.parse({ batch, duplicate: true }),
+                body: uploadImportResponseSchema.parse({
+                  batch,
+                  duplicate: true,
+                  jobId: null,
+                }),
                 duplicate: true,
               };
             };

@@ -1,8 +1,10 @@
 import type {
   DataSourceKind,
+  GetImportPreviewResponse,
   ImportBatch,
   ImportBatchesListResponse,
   ImportBatchStatus,
+  ImportPreview,
   TenantContext,
 } from '@reconly/shared';
 import type { Pool, PoolClient } from 'pg';
@@ -19,6 +21,8 @@ interface ImportBatchJoinRow {
   status: ImportBatchStatus;
   row_count: string | number | null;
   error_count: string | number | null;
+  failure_code: string | null;
+  failure_message: string | null;
   uploaded_by: string;
   uploader_email: string;
   uploader_display_name: string;
@@ -39,6 +43,13 @@ function mapBatchRow(row: ImportBatchJoinRow): ImportBatch {
     status: row.status,
     rowCount: row.row_count === null ? null : Number(row.row_count),
     errorCount: row.error_count === null ? null : Number(row.error_count),
+    failure:
+      row.failure_code !== null || row.failure_message !== null
+        ? {
+            code: row.failure_code ?? 'import_failed',
+            message: row.failure_message ?? 'Import processing failed',
+          }
+        : null,
     uploadedBy: {
       id: row.uploaded_by,
       email: row.uploader_email,
@@ -83,8 +94,8 @@ function decodeCursor(raw: unknown): { createdAt: string; id: string } | null {
 const SELECT_JOIN_SQL = `
   SELECT ib.id, ib.source_id, ds.name AS source_name, ds.kind AS source_kind,
          ib.original_filename, ib.size_bytes, ib.file_sha256, ib.status,
-         ib.row_count, ib.error_count, ib.uploaded_by,
-         u.email AS uploader_email, u.display_name AS uploader_display_name,
+         ib.row_count, ib.error_count, ib.failure_code, ib.failure_message,
+         ib.uploaded_by, u.email AS uploader_email, u.display_name AS uploader_display_name,
          ib.created_at, ib.updated_at, ib.version
   FROM import_batches ib
   INNER JOIN data_sources ds ON ds.id = ib.source_id AND ds.org_id = ib.org_id
@@ -155,6 +166,42 @@ export const importsRepo = {
       const row = res.rows[0];
       return row ? mapBatchRow(row) : null;
     });
+  },
+
+  async getPreviewById(
+    pool: Pool,
+    ctx: TenantContext,
+    batchId: string,
+  ): Promise<GetImportPreviewResponse | null> {
+    return withTenant(pool, ctx, async (client) => {
+      const res = await client.query<{
+        status: ImportBatchStatus;
+        preview: ImportPreview | null;
+      }>(
+        `SELECT status, preview
+         FROM import_batches
+         WHERE id = $1`,
+        [batchId],
+      );
+      const row = res.rows[0];
+      return row ? { status: row.status, preview: row.preview } : null;
+    });
+  },
+
+  async getForPreviewEnqueue(
+    client: PoolClient,
+    batchId: string,
+  ): Promise<{ id: string; status: ImportBatchStatus } | null> {
+    const res = await client.query<{
+      id: string;
+      status: ImportBatchStatus;
+    }>(
+      `SELECT id, status
+       FROM import_batches
+       WHERE id = $1`,
+      [batchId],
+    );
+    return res.rows[0] ?? null;
   },
 
   async list(

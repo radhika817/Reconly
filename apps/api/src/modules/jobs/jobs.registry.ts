@@ -1,6 +1,9 @@
 import type { TenantContext } from '@reconly/shared';
+import type { Pool } from 'pg';
 import type { Logger } from 'pino';
 import { z, type ZodType } from 'zod';
+import type { FileStore } from '../../storage/file-store.js';
+import { handleImportPreviewJob } from '../imports/preview/preview-job.js';
 import { NonRetryableError } from './jobs.errors.js';
 
 export interface JobMetadata {
@@ -55,6 +58,10 @@ export const systemFailPayloadSchema = baseJobPayloadSchema.extend({
   failTimes: z.number().int().min(1).max(5).default(1),
 });
 
+export const importsPreviewPayloadSchema = baseJobPayloadSchema.extend({
+  batchId: z.string().uuid(),
+});
+
 export function assertSameTenant(ctx: TenantContext, targetOrgId: string): void {
   if (targetOrgId !== ctx.orgId) {
     throw new NonRetryableError(
@@ -68,12 +75,39 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-export function createJobRegistry(options: { includeSystemTestJobs: boolean }): Map<string, JobDefinition<never>> {
+export function createJobRegistry(options: {
+  includeSystemTestJobs: boolean;
+  pool?: Pool;
+  fileStore?: FileStore;
+  previewMaxBytes?: number;
+}): Map<string, JobDefinition<never>> {
   const registry = new Map<string, JobDefinition<never>>();
 
   function register<TPayload>(def: JobDefinition<TPayload>): void {
     registry.set(def.type, def as unknown as JobDefinition<never>);
   }
+
+  register({
+    type: 'imports.preview',
+    payloadSchema: importsPreviewPayloadSchema,
+    retryLimit: 3,
+    retryDelaySeconds: 1,
+    expireInSeconds: 60,
+    handler: async (jobCtx, payload) => {
+      if (!options.pool || !options.fileStore) {
+        throw new Error('imports.preview handler requires pool and fileStore');
+      }
+      return handleImportPreviewJob(
+        {
+          pool: options.pool,
+          fileStore: options.fileStore,
+          previewMaxBytes: options.previewMaxBytes ?? 1_048_576,
+        },
+        jobCtx,
+        payload,
+      );
+    },
+  });
 
   if (options.includeSystemTestJobs) {
     register({

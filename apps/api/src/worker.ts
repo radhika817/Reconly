@@ -15,6 +15,7 @@ import {
   createJobRegistry,
   type JobDefinition,
 } from './modules/jobs/jobs.registry.js';
+import { LocalFileStore, type FileStore } from './storage/file-store.js';
 
 export interface WorkerHandle {
   boss: PgBoss;
@@ -28,11 +29,16 @@ export async function startWorker(deps: {
   concurrency: number;
   shutdownSeconds: number;
   includeSystemTestJobs: boolean;
+  fileStore?: FileStore;
+  previewMaxBytes?: number;
 }): Promise<WorkerHandle> {
   await assertQueueSchemaMigrated(deps.pool);
 
   const registry = createJobRegistry({
     includeSystemTestJobs: deps.includeSystemTestJobs,
+    pool: deps.pool,
+    fileStore: deps.fileStore ?? new LocalFileStore('./.storage'),
+    previewMaxBytes: deps.previewMaxBytes ?? 1_048_576,
   });
 
   const boss = createQueueClient(deps.databaseUrl);
@@ -224,6 +230,8 @@ if (isMain) {
   const logger = createLogger(env.LOG_LEVEL);
   const pool = createPool(env.DATABASE_URL);
 
+  const fileStore = new LocalFileStore(env.STORAGE_DIR);
+
   startWorker({
     pool,
     databaseUrl: env.DATABASE_URL,
@@ -231,6 +239,8 @@ if (isMain) {
     concurrency: env.WORKER_CONCURRENCY,
     shutdownSeconds: env.WORKER_SHUTDOWN_SECONDS,
     includeSystemTestJobs: env.NODE_ENV === 'test' || env.ENABLE_SYSTEM_TEST_JOBS,
+    fileStore,
+    previewMaxBytes: env.PREVIEW_MAX_BYTES,
   })
     .then((handle) => {
       logger.info(

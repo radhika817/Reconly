@@ -24,6 +24,7 @@ describe('parseEnv', () => {
       STORAGE_DIR: path.resolve('./.storage'),
       MAX_UPLOAD_BYTES: 52_428_800,
       MAX_UPLOAD_LINES_HARD: 400_000,
+      PREVIEW_MAX_BYTES: 1_048_576,
     });
   });
 
@@ -33,10 +34,19 @@ describe('parseEnv', () => {
       STORAGE_DIR: './tmp-test-storage',
       MAX_UPLOAD_BYTES: '1024',
       MAX_UPLOAD_LINES_HARD: '50',
+      PREVIEW_MAX_BYTES: '2048',
     });
     expect(path.isAbsolute(env.STORAGE_DIR)).toBe(true);
     expect(env.MAX_UPLOAD_BYTES).toBe(1024);
     expect(env.MAX_UPLOAD_LINES_HARD).toBe(50);
+    expect(env.PREVIEW_MAX_BYTES).toBe(2048);
+
+    expect(() =>
+      parseEnv({
+        DATABASE_URL: 'postgresql://reconly:password@localhost:5432/reconly',
+        PREVIEW_MAX_BYTES: '10',
+      }),
+    ).toThrow(/PREVIEW_MAX_BYTES/);
 
     expect(() =>
       parseEnv({

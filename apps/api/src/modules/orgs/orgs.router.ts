@@ -1,6 +1,7 @@
 import { auditEventsResponseSchema, orgCurrentResponseSchema } from '@reconly/shared';
 import { Router } from 'express';
 import type { Pool } from 'pg';
+import type { PgBoss } from 'pg-boss';
 import { withTenant } from '../../db/tenant.js';
 import { AppError } from '../../http/errors.js';
 import type { LocalFileStore } from '../../storage/file-store.js';
@@ -75,6 +76,7 @@ export function createOrgsRouter(deps: {
   fileStore: LocalFileStore;
   maxUploadBytes: number;
   maxUploadLinesHard: number;
+  boss?: PgBoss;
   disableRateLimit?: boolean;
   now?: () => Date;
 }): Router {
@@ -212,6 +214,7 @@ export function createOrgsRouter(deps: {
       fileStore: deps.fileStore,
       maxUploadBytes: deps.maxUploadBytes,
       maxUploadLinesHard: deps.maxUploadLinesHard,
+      boss: deps.boss,
       disableRateLimit: deps.disableRateLimit,
     }),
   );

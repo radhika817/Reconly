@@ -12,6 +12,7 @@ import { withTenant } from '../../db/tenant.js';
 import { createApp } from '../../http/app.js';
 import { getTestDbConfig } from '../../test/test-db.js';
 import * as passwordService from '../auth/password.service.js';
+import { createQueueClient } from '../jobs/jobs.queue.js';
 
 const WEB_ORIGIN = 'http://localhost:5173';
 const TEST_PASSWORD = 'TestPassword123!';
@@ -48,6 +49,7 @@ async function listAllFiles(dir: string): Promise<string[]> {
 describe('Data sources and import upload integration (reconly_test)', () => {
   let ownerPool: Pool;
   let appPool: Pool;
+  let boss: ReturnType<typeof createQueueClient>;
   let acmeId: string;
   let northwindId: string;
   let passwordHash: string;
@@ -58,6 +60,8 @@ describe('Data sources and import upload integration (reconly_test)', () => {
     const cfg = getTestDbConfig();
     ownerPool = new Pool({ connectionString: cfg.ownerTestUrl });
     appPool = new Pool({ connectionString: cfg.appTestUrl });
+    boss = createQueueClient(cfg.appTestUrl);
+    await boss.start();
     passwordHash = await passwordService.hashPassword(TEST_PASSWORD);
   });
 
@@ -66,6 +70,8 @@ describe('Data sources and import upload integration (reconly_test)', () => {
     await ownerPool.query(
       'TRUNCATE import_batches, data_sources, idempotency_keys, jobs, auth_events, sessions, audit_events, memberships, users, organizations',
     );
+    await ownerPool.query('DELETE FROM pgboss.job');
+    await ownerPool.query('DELETE FROM pgboss.instance');
 
     acmeId = '10000000-0000-4000-8000-000000000001';
     northwindId = '10000000-0000-4000-8000-000000000002';
@@ -107,6 +113,7 @@ describe('Data sources and import upload integration (reconly_test)', () => {
   });
 
   afterAll(async () => {
+    await boss.stop({ timeout: 2_000 }).catch(() => undefined);
     await appPool.end();
     await ownerPool.end();
   });
@@ -115,6 +122,7 @@ describe('Data sources and import upload integration (reconly_test)', () => {
     return createApp({
       checkDb: async () => true,
       pool: appPool,
+      boss,
       disableIpRateLimit: true,
       env: {
         NODE_ENV: 'test',
