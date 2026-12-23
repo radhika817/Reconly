@@ -70,6 +70,14 @@ Note: `MAX_UPLOAD_LINES_HARD` is an early streaming abuse bound; exact 200k-row 
 - **Direction & date rules:** Gateway direction derives from `kind` (`payment`/`settlement` → `credit`, `refund`/`chargeback` → `debit`). Bank direction derives from `debit_credit`. Dates use integer calendar checks and IANA timezone resolution via `Intl.DateTimeFormat` (DST gap → `nonexistent_local_time`; DST overlap → earlier instant with `ambiguous_local_time` warning).
 - **Issue codes:** `missing_required_field`, `invalid_amount`, `amount_precision_loss`, `amount_not_positive`, `amount_out_of_range`, `invalid_currency`, `invalid_date`, `nonexistent_local_time`, `ambiguous_local_time`, `unknown_kind`, `invalid_direction`, `debit_and_credit_both`, `debit_and_credit_neither`, `ragged_row`, `net_mismatch`.
 
+## Validation Contract
+
+- **Trigger validation:** `POST /api/v1/orgs/:orgId/imports/:id/validate` (`imports.upload_commit`, supports `Idempotency-Key`) requires status `mapped` or `validated` (`409 import_state_invalid` otherwise) and returns `202 Accepted` `{ jobId }`.
+- **Get validation report:** `GET /api/v1/orgs/:orgId/imports/:id/validation` (`data.view`) returns `200 OK` `{ status, report }` (`report` is `null` until validated; `404` for unknown or cross-org IDs). The report is also included on `GET /imports/:id` (`validationReport`).
+- **Remapping reset:** Calling `PUT /imports/:id/mapping` on a `validated` batch resets status to `mapped`, clears `validation_report` and validation counts, and writes an `import.validation_reset` audit event.
+- **Limits & rules:** `imports.validate` streams the whole file via `csv-parse` using `detected_encoding`, `detected_delimiter`, and `mapping_snapshot`. Byte-identical duplicate records within the file are counted as `duplicate_row` warnings (not rejected). Exceeding `MAX_IMPORT_ROWS` (default `200000`) fails the batch with `too_many_rows`. Rejected rows do not fail the batch.
+- **Report shape (`validationReport`):** `{ totalRecords, validRecords, rejectedRecords, warningRecords, duplicateRecords, issueCounts: [{ code, severity, count }], samples: [{ recordNumber, issues: [{ code, field? }], cells }], samplesTruncated, allRecordsRejected }`. Samples are capped at 10 per issue code and 100 overall, with cells truncated to 100 characters.
+
 ## Deduplication & Storage Layout
 
 - Files stream to `STORAGE_DIR/tmp/<uuid>.tmp` and are promoted (`0600`) to `STORAGE_DIR/imports/<orgId>/<uuid>`.
@@ -82,7 +90,6 @@ Because `pgboss` schema tables are not covered by PostgreSQL RLS, any background
 
 ## Intentionally Deferred (Later Phase 2 Steps)
 
-- Row-level full-file validation (`validated`)
 - `raw_records` and `transactions` tables + idempotent commit (`committed`)
-- Imports & Mapping Web UI
+- Imports, Mapping & Validation Web UI
 - Authenticated file download endpoint

@@ -132,6 +132,71 @@ export const importBatchFailureSchema = z.object({
 
 export type ImportBatchFailure = z.infer<typeof importBatchFailureSchema>;
 
+export const ROW_ISSUE_CODES_FOR_VALIDATION = [
+  'missing_required_field',
+  'invalid_amount',
+  'amount_precision_loss',
+  'amount_not_positive',
+  'amount_out_of_range',
+  'invalid_currency',
+  'invalid_date',
+  'nonexistent_local_time',
+  'ambiguous_local_time',
+  'unknown_kind',
+  'invalid_direction',
+  'debit_and_credit_both',
+  'debit_and_credit_neither',
+  'ragged_row',
+  'net_mismatch',
+  'duplicate_row',
+] as const;
+
+export const validationIssueCodeSchema = z.enum(ROW_ISSUE_CODES_FOR_VALIDATION);
+
+export const validationReportSchema = z.object({
+  totalRecords: z.number().int().nonnegative(),
+  validRecords: z.number().int().nonnegative(),
+  rejectedRecords: z.number().int().nonnegative(),
+  warningRecords: z.number().int().nonnegative(),
+  duplicateRecords: z.number().int().nonnegative(),
+  issueCounts: z.array(
+    z.object({
+      code: validationIssueCodeSchema,
+      severity: z.enum(['error', 'warning']),
+      count: z.number().int().positive(),
+    }),
+  ),
+  samples: z.array(
+    z.object({
+      recordNumber: z.number().int().positive(),
+      issues: z.array(
+        z.object({
+          code: validationIssueCodeSchema,
+          field: z.string().optional(),
+        }),
+      ),
+      cells: z.array(z.string()),
+    }),
+  ),
+  samplesTruncated: z.boolean(),
+  allRecordsRejected: z.boolean(),
+});
+
+export type ValidationReport = z.infer<typeof validationReportSchema>;
+
+export const getImportValidationResponseSchema = z.object({
+  status: importBatchStatusSchema,
+  report: validationReportSchema.nullable(),
+});
+
+export type GetImportValidationResponse = z.infer<typeof getImportValidationResponseSchema>;
+
+export const triggerImportValidationResponseSchema = z.object({
+  jobId: z.string().uuid(),
+});
+
+export type TriggerImportValidationResponse = z.infer<typeof triggerImportValidationResponseSchema>;
+
 export const importBatchSchema = z.object({
   id: z.string().uuid(),
   sourceId: z.string().uuid(),
@@ -146,6 +211,10 @@ export const importBatchSchema = z.object({
   failure: importBatchFailureSchema.nullable(),
   mappingProfileId: z.string().uuid().nullable(),
   mappedAt: z.string().nullable(),
+  validationReport: validationReportSchema.nullable(),
+  validatedAt: z.string().nullable(),
+  validRowCount: z.number().int().nonnegative().nullable(),
+  duplicateRowCount: z.number().int().nonnegative().nullable(),
   uploadedBy: z.object({
     id: z.string().uuid(),
     email: z.string().email(),

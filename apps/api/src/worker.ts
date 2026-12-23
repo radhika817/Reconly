@@ -31,6 +31,7 @@ export async function startWorker(deps: {
   includeSystemTestJobs: boolean;
   fileStore?: FileStore;
   previewMaxBytes?: number;
+  maxImportRows?: number;
 }): Promise<WorkerHandle> {
   await assertQueueSchemaMigrated(deps.pool);
 
@@ -39,6 +40,7 @@ export async function startWorker(deps: {
     pool: deps.pool,
     fileStore: deps.fileStore ?? new LocalFileStore('./.storage'),
     previewMaxBytes: deps.previewMaxBytes ?? 1_048_576,
+    maxImportRows: deps.maxImportRows ?? 200_000,
   });
 
   const boss = createQueueClient(deps.databaseUrl);
@@ -241,6 +243,7 @@ if (isMain) {
     includeSystemTestJobs: env.NODE_ENV === 'test' || env.ENABLE_SYSTEM_TEST_JOBS,
     fileStore,
     previewMaxBytes: env.PREVIEW_MAX_BYTES,
+    maxImportRows: env.MAX_IMPORT_ROWS,
   })
     .then((handle) => {
       logger.info(

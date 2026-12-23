@@ -74,6 +74,7 @@ Pino is configured to redact `req.headers.cookie`, `req.headers.authorization`, 
 - **Upload rate limit:** `POST /api/v1/orgs/:orgId/imports` enforces a per-`(userId, IP)` limit of 20 uploads per hour.
 - **Preview data containment & parser limits:** CSV preview samples are bounded to `PREVIEW_MAX_BYTES` (1 MiB), 50 rows, 200 columns, 200 chars per cell, and 512 KiB JSON. Preview data is stored only in `import_batches.preview` (RLS-protected), returned only to `data.view` callers, and never written to `pgboss` payloads, `jobs.result`, `jobs.error_summary`, `audit_events`, or logs. Parser errors are sanitized to a code and optional record number.
 - **Mapping profiles & normalization safety:** `mapping_profiles` is append-only (`SELECT`, `INSERT` only) with forced RLS and a composite FK to `data_sources(id, org_id)`. Profiles contain only column names and normalization options (never cell values), and dry-run `RowIssue` messages never echo raw cell contents.
+- **Validation sample containment:** `validation_report.samples` contains truncated file cells (at most 100 chars per cell, 100 samples overall). It is stored solely in `import_batches.validation_report` (RLS-protected), returned only to `data.view` roles, and never written to `pgboss`, `jobs.result`, `jobs.error_summary`, `audit_events`, or logs.
 
 ## Not Yet Implemented
 

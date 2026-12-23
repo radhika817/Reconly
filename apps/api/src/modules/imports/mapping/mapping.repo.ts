@@ -282,7 +282,7 @@ export const mappingRepo = {
       });
     }
 
-    if (batch.status !== 'previewed' && batch.status !== 'mapped') {
+    if (batch.status !== 'previewed' && batch.status !== 'mapped' && batch.status !== 'validated') {
       throw new AppError({
         status: 409,
         code: 'import_state_invalid',
@@ -440,6 +440,12 @@ export const mappingRepo = {
            mapping_profile_id = $3,
            mapping_snapshot = $4::jsonb,
            mapped_at = now(),
+           validation_report = NULL,
+           validated_at = NULL,
+           valid_row_count = NULL,
+           duplicate_row_count = NULL,
+           row_count = NULL,
+           error_count = NULL,
            version = version + 1,
            updated_at = now()
        WHERE id = $1 AND version = $2
@@ -453,6 +459,16 @@ export const mappingRepo = {
         code: 'version_conflict',
         title: 'Conflict',
         detail: 'Batch version changed concurrently',
+      });
+    }
+
+    if (batch.status === 'validated') {
+      await writeAuditEvent(client, ctx, {
+        action: 'import.validation_reset',
+        entityType: 'import_batch',
+        entityId: batch.id,
+        after: { reason: 'remapped' },
+        requestId: params.requestId,
       });
     }
 

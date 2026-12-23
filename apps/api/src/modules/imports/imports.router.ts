@@ -3,15 +3,18 @@ import {
   canonicalFieldCatalogue,
   getImportMappingResponseSchema,
   getImportPreviewResponseSchema,
+  getImportValidationResponseSchema,
   importBatchSchema,
   importBatchesListResponseSchema,
   putImportMappingRequestSchema,
   putImportMappingResponseSchema,
   triggerImportPreviewResponseSchema,
+  triggerImportValidationResponseSchema,
   uploadImportResponseSchema,
   type PutImportMappingResponse,
   type TenantContext,
   type TriggerImportPreviewResponse,
+  type TriggerImportValidationResponse,
   type UploadImportResponse,
 } from '@reconly/shared';
 import Busboy from 'busboy';
@@ -852,6 +855,10 @@ export function createImportsRouter(deps: {
                   : null,
               mappingProfileId: r.mapping_profile_id,
               mappedAt: r.mapped_at ? r.mapped_at.toISOString() : null,
+              validationReport: null,
+              validatedAt: null,
+              validRowCount: null,
+              duplicateRowCount: null,
               uploadedBy: {
                 id: r.uploaded_by,
                 email: r.uploader_email,
@@ -904,6 +911,156 @@ export function createImportsRouter(deps: {
         let outcome: Awaited<ReturnType<typeof runPut>>;
         try {
           outcome = await runPut();
+        } catch (err) {
+          if (err instanceof ConcurrentIdempotencyConflictError) {
+            const replay = await resolveConcurrentIdempotencyReplay(deps.pool, tenant, err);
+            if (replay) {
+              res.setHeader('Idempotent-Replayed', 'true');
+              res.status(replay.status).json(replay.body);
+              return;
+            }
+          }
+          throw err;
+        }
+
+        if (outcome.replayed) {
+          res.setHeader('Idempotent-Replayed', 'true');
+        }
+        res.status(outcome.status).json(outcome.body);
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
+
+  router.get('/:batchId/validation', requirePermission('data.view'), async (req, res, next) => {
+    try {
+      const tenant = req.tenant!;
+      const batchId = typeof req.params.batchId === 'string' ? req.params.batchId : '';
+      if (!UUID_REGEX.test(batchId)) {
+        throw new AppError({
+          status: 404,
+          code: 'not_found',
+          title: 'Not Found',
+          detail: 'Import batch not found',
+        });
+      }
+
+      const validationRes = await importsRepo.getValidationById(deps.pool, tenant, batchId);
+      if (!validationRes) {
+        throw new AppError({
+          status: 404,
+          code: 'not_found',
+          title: 'Not Found',
+          detail: 'Import batch not found',
+        });
+      }
+
+      res.status(200).json(getImportValidationResponseSchema.parse(validationRes));
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post(
+    '/:batchId/validate',
+    deps.csrfMiddleware,
+    requirePermission('imports.upload_commit'),
+    async (req, res, next) => {
+      const tenant = req.tenant!;
+      const rawIdempotencyKey = req.header('idempotency-key');
+      if (rawIdempotencyKey !== undefined) {
+        try {
+          validateIdempotencyKey(rawIdempotencyKey);
+        } catch (err) {
+          next(err);
+          return;
+        }
+      }
+
+      const batchId = typeof req.params.batchId === 'string' ? req.params.batchId : '';
+      if (!UUID_REGEX.test(batchId)) {
+        next(
+          new AppError({
+            status: 404,
+            code: 'not_found',
+            title: 'Not Found',
+            detail: 'Import batch not found',
+          }),
+        );
+        return;
+      }
+
+      const runTrigger = async (): Promise<{
+        status: number;
+        body: TriggerImportValidationResponse;
+        replayed: boolean;
+      }> => {
+        return withTenant(deps.pool, tenant, async (client) => {
+          const doEnqueue = async (): Promise<{
+            status: number;
+            body: TriggerImportValidationResponse;
+          }> => {
+            const batch = await importsRepo.getForPreviewEnqueue(client, batchId);
+            if (!batch) {
+              throw new AppError({
+                status: 404,
+                code: 'not_found',
+                title: 'Not Found',
+                detail: 'Import batch not found',
+              });
+            }
+
+            if (batch.status !== 'mapped' && batch.status !== 'validated') {
+              throw new AppError({
+                status: 409,
+                code: 'import_state_invalid',
+                title: 'Conflict',
+                detail: `Cannot validate import batch in status "${batch.status}"`,
+              });
+            }
+
+            if (!deps.boss) {
+              throw new Error('Job queue client is not configured');
+            }
+
+            const job = await enqueueJob(client, tenant, {
+              type: 'imports.validate',
+              payload: { batchId },
+              requestId: req.requestId,
+              boss: deps.boss,
+              registry: jobRegistry,
+            });
+
+            return {
+              status: 202,
+              body: triggerImportValidationResponseSchema.parse({ jobId: job.id }),
+            };
+          };
+
+          if (rawIdempotencyKey !== undefined) {
+            const requestHash = createHash('sha256').update(batchId, 'utf8').digest('hex');
+            return withIdempotency(
+              client,
+              tenant,
+              {
+                route: 'POST /api/v1/orgs/:orgId/imports/:batchId/validate',
+                key: rawIdempotencyKey,
+                requestHash,
+              },
+              doEnqueue,
+            );
+          }
+
+          const result = await doEnqueue();
+          return { ...result, replayed: false };
+        });
+      };
+
+      try {
+        let outcome: Awaited<ReturnType<typeof runTrigger>>;
+        try {
+          outcome = await runTrigger();
         } catch (err) {
           if (err instanceof ConcurrentIdempotencyConflictError) {
             const replay = await resolveConcurrentIdempotencyReplay(deps.pool, tenant, err);

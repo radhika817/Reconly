@@ -4,6 +4,7 @@ import type { Logger } from 'pino';
 import { z, type ZodType } from 'zod';
 import type { FileStore } from '../../storage/file-store.js';
 import { handleImportPreviewJob } from '../imports/preview/preview-job.js';
+import { handleImportValidateJob } from '../imports/validate/validate-job.js';
 import { NonRetryableError } from './jobs.errors.js';
 
 export interface JobMetadata {
@@ -62,6 +63,10 @@ export const importsPreviewPayloadSchema = baseJobPayloadSchema.extend({
   batchId: z.string().uuid(),
 });
 
+export const importsValidatePayloadSchema = baseJobPayloadSchema.extend({
+  batchId: z.string().uuid(),
+});
+
 export function assertSameTenant(ctx: TenantContext, targetOrgId: string): void {
   if (targetOrgId !== ctx.orgId) {
     throw new NonRetryableError(
@@ -80,6 +85,7 @@ export function createJobRegistry(options: {
   pool?: Pool;
   fileStore?: FileStore;
   previewMaxBytes?: number;
+  maxImportRows?: number;
 }): Map<string, JobDefinition<never>> {
   const registry = new Map<string, JobDefinition<never>>();
 
@@ -102,6 +108,28 @@ export function createJobRegistry(options: {
           pool: options.pool,
           fileStore: options.fileStore,
           previewMaxBytes: options.previewMaxBytes ?? 1_048_576,
+        },
+        jobCtx,
+        payload,
+      );
+    },
+  });
+
+  register({
+    type: 'imports.validate',
+    payloadSchema: importsValidatePayloadSchema,
+    retryLimit: 3,
+    retryDelaySeconds: 1,
+    expireInSeconds: 600,
+    handler: async (jobCtx, payload) => {
+      if (!options.pool || !options.fileStore) {
+        throw new Error('imports.validate handler requires pool and fileStore');
+      }
+      return handleImportValidateJob(
+        {
+          pool: options.pool,
+          fileStore: options.fileStore,
+          maxImportRows: options.maxImportRows ?? 200_000,
         },
         jobCtx,
         payload,

@@ -25,6 +25,7 @@ describe('parseEnv', () => {
       MAX_UPLOAD_BYTES: 52_428_800,
       MAX_UPLOAD_LINES_HARD: 400_000,
       PREVIEW_MAX_BYTES: 1_048_576,
+      MAX_IMPORT_ROWS: 200_000,
     });
   });
 
@@ -35,11 +36,13 @@ describe('parseEnv', () => {
       MAX_UPLOAD_BYTES: '1024',
       MAX_UPLOAD_LINES_HARD: '50',
       PREVIEW_MAX_BYTES: '2048',
+      MAX_IMPORT_ROWS: '500',
     });
     expect(path.isAbsolute(env.STORAGE_DIR)).toBe(true);
     expect(env.MAX_UPLOAD_BYTES).toBe(1024);
     expect(env.MAX_UPLOAD_LINES_HARD).toBe(50);
     expect(env.PREVIEW_MAX_BYTES).toBe(2048);
+    expect(env.MAX_IMPORT_ROWS).toBe(500);
 
     expect(() =>
       parseEnv({

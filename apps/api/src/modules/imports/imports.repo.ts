@@ -1,11 +1,13 @@
 import type {
   DataSourceKind,
   GetImportPreviewResponse,
+  GetImportValidationResponse,
   ImportBatch,
   ImportBatchesListResponse,
   ImportBatchStatus,
   ImportPreview,
   TenantContext,
+  ValidationReport,
 } from '@reconly/shared';
 import type { Pool, PoolClient } from 'pg';
 import { withTenant } from '../../db/tenant.js';
@@ -25,6 +27,10 @@ interface ImportBatchJoinRow {
   failure_message: string | null;
   mapping_profile_id: string | null;
   mapped_at: Date | null;
+  validation_report: ValidationReport | null;
+  validated_at: Date | null;
+  valid_row_count: string | number | null;
+  duplicate_row_count: string | number | null;
   uploaded_by: string;
   uploader_email: string;
   uploader_display_name: string;
@@ -54,6 +60,10 @@ function mapBatchRow(row: ImportBatchJoinRow): ImportBatch {
         : null,
     mappingProfileId: row.mapping_profile_id,
     mappedAt: row.mapped_at ? row.mapped_at.toISOString() : null,
+    validationReport: row.validation_report,
+    validatedAt: row.validated_at ? row.validated_at.toISOString() : null,
+    validRowCount: row.valid_row_count === null ? null : Number(row.valid_row_count),
+    duplicateRowCount: row.duplicate_row_count === null ? null : Number(row.duplicate_row_count),
     uploadedBy: {
       id: row.uploaded_by,
       email: row.uploader_email,
@@ -100,6 +110,7 @@ const SELECT_JOIN_SQL = `
          ib.original_filename, ib.size_bytes, ib.file_sha256, ib.status,
          ib.row_count, ib.error_count, ib.failure_code, ib.failure_message,
          ib.mapping_profile_id, ib.mapped_at,
+         ib.validation_report, ib.validated_at, ib.valid_row_count, ib.duplicate_row_count,
          ib.uploaded_by, u.email AS uploader_email, u.display_name AS uploader_display_name,
          ib.created_at, ib.updated_at, ib.version
   FROM import_batches ib
@@ -207,6 +218,26 @@ export const importsRepo = {
       [batchId],
     );
     return res.rows[0] ?? null;
+  },
+
+  async getValidationById(
+    pool: Pool,
+    ctx: TenantContext,
+    batchId: string,
+  ): Promise<GetImportValidationResponse | null> {
+    return withTenant(pool, ctx, async (client) => {
+      const res = await client.query<{
+        status: ImportBatchStatus;
+        validation_report: ValidationReport | null;
+      }>(
+        `SELECT status, validation_report
+         FROM import_batches
+         WHERE id = $1`,
+        [batchId],
+      );
+      const row = res.rows[0];
+      return row ? { status: row.status, report: row.validation_report } : null;
+    });
   },
 
   async list(
