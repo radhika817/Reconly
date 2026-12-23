@@ -125,6 +125,59 @@ test.describe('Phase 1 Step 5 Screenshots', () => {
         path: path.join(screenshotsDir, 'import-mapping-375.png'),
       });
     }
+
+    // 8. Phase 2 Step 7c: Mapping flags (previewed batch) & Validation/Commit (validated batch)
+    await page.setViewportSize({ width: 1280, height: 800 });
+    let previewedBatchId: string | null = null;
+    for (const b of listBody.items.filter((x) => x.status === 'previewed')) {
+      const mRes = await page.request.get(`/api/v1/orgs/${acmeId}/imports/${b.id}/mapping`);
+      if (mRes.ok()) {
+        const mBody = (await mRes.json()) as { current: { needsConfirmation: string[] } };
+        if (mBody.current.needsConfirmation.length > 0) {
+          previewedBatchId = b.id;
+          break;
+        }
+      }
+    }
+    if (previewedBatchId) {
+      await page.goto(`/orgs/${acmeId}/imports/${previewedBatchId}`);
+      await expect(page.getByRole('button', { name: 'Save mapping' })).toBeVisible();
+      await expect(page.getByText('Needs your confirmation').first()).toBeVisible();
+      await page
+        .getByRole('heading', { name: 'Column mapping' })
+        .scrollIntoViewIfNeeded();
+      await page.screenshot({
+        path: path.join(screenshotsDir, 'import-mapping-flags.png'),
+      });
+    }
+
+    const validatedBatch = listBody.items.find((b) => b.status === 'validated');
+    if (validatedBatch) {
+      await page.goto(`/orgs/${acmeId}/imports/${validatedBatch.id}`);
+      const reportHeading = page.getByRole('heading', {
+        name: 'Validation report',
+      });
+      await expect(reportHeading).toBeVisible();
+      await reportHeading.scrollIntoViewIfNeeded();
+      await page.screenshot({
+        path: path.join(screenshotsDir, 'import-validation-report.png'),
+      });
+
+      await page.getByRole('button', { name: 'Commit import' }).click();
+      await expect(
+        page.getByRole('dialog', { name: 'Commit import batch?' }),
+      ).toBeVisible();
+      await page.screenshot({
+        path: path.join(screenshotsDir, 'import-commit-dialog.png'),
+      });
+      await page.getByRole('button', { name: 'Cancel' }).click();
+
+      await page.setViewportSize({ width: 375, height: 812 });
+      await reportHeading.scrollIntoViewIfNeeded();
+      await page.screenshot({
+        path: path.join(screenshotsDir, 'import-validation-375.png'),
+      });
+    }
   });
 });
 

@@ -9,10 +9,9 @@ import {
   ArrowLeft,
   Check,
   Copy,
-  FileSpreadsheet,
   RefreshCw,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   Badge,
@@ -34,6 +33,8 @@ import {
   getImportPreview,
   triggerImportPreview,
 } from '../features/imports/api';
+import { CommitSection } from '../features/imports/CommitSection';
+import { ValidationSection } from '../features/imports/ValidationSection';
 import { MappingForm } from '../features/imports/mapping/MappingForm';
 import { ReadOnlyMappingSummary } from '../features/imports/mapping/ReadOnlyMappingSummary';
 import {
@@ -83,6 +84,7 @@ export function ImportDetailPage() {
   const [activeJobId, setActiveJobId] = useState<string | null>(initialJobId);
   const [hasUnsavedMappingChanges, setHasUnsavedMappingChanges] = useState(false);
   const [confirmLeaveOpen, setConfirmLeaveOpen] = useState(false);
+  const mappingSectionRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!hasUnsavedMappingChanges) return;
@@ -382,11 +384,51 @@ export function ImportDetailPage() {
         </Panel>
       )}
 
+      {/* Validation & Commit */}
+      {(batch.status === 'mapped' ||
+        batch.status === 'validated' ||
+        batch.status === 'committed' ||
+        batch.validationReport !== null) && (
+        <ValidationSection
+          orgId={orgId}
+          batch={batch}
+          onBatchUpdated={() => {
+            void queryClient.invalidateQueries({
+              queryKey: queryKeys.importDetail(orgId, importId),
+            });
+            void queryClient.invalidateQueries({
+              queryKey: ['org', orgId, 'imports'],
+            });
+          }}
+          onJumpToMapping={() => {
+            mappingSectionRef.current?.scrollIntoView({ behavior: 'smooth' });
+          }}
+        />
+      )}
+
+      <CommitSection
+        orgId={orgId}
+        batch={batch}
+        timeZone={timeZone}
+        onBatchUpdated={() => {
+          void queryClient.invalidateQueries({
+            queryKey: queryKeys.importDetail(orgId, importId),
+          });
+          void queryClient.invalidateQueries({
+            queryKey: ['org', orgId, 'imports'],
+          });
+        }}
+        onReload={() => {
+          void batchQuery.refetch();
+          void mappingQuery.refetch();
+        }}
+      />
+
       {/* Column mapping */}
       {(batch.status === 'previewed' ||
         batch.status === 'mapped' ||
         batch.status === 'validated') && (
-        <>
+        <div ref={mappingSectionRef}>
           {(mappingQuery.isLoading || previewQuery.isLoading) && (
             <Panel title="Column mapping">
               <div className="flex flex-col gap-3">
@@ -440,42 +482,12 @@ export function ImportDetailPage() {
               <ReadOnlyMappingSummary mapping={mappingQuery.data} />
             )
           )}
-        </>
+        </div>
       )}
 
-      {/* Later states summary */}
-      {batch.status === 'committed' && (
-        <>
-          {mappingQuery.data && (
-            <ReadOnlyMappingSummary mapping={mappingQuery.data} />
-          )}
-          <Panel>
-            <EmptyState
-              icon={<FileSpreadsheet className="h-4 w-4" strokeWidth={1.5} />}
-              title="Batch committed"
-              description="All valid rows have been committed."
-              action={
-                batch.rowCount !== null ||
-                batch.committedRowCount !== null ? (
-                  <div className="flex flex-wrap justify-center gap-4 text-[12px] text-text-secondary tabular-nums">
-                    {batch.rowCount !== null && (
-                      <span>Total rows: {batch.rowCount.toLocaleString()}</span>
-                    )}
-                    {batch.validRowCount !== null && (
-                      <span>Valid: {batch.validRowCount.toLocaleString()}</span>
-                    )}
-                    {batch.errorCount !== null && (
-                      <span>Rejected: {batch.errorCount.toLocaleString()}</span>
-                    )}
-                    {batch.committedRowCount !== null && (
-                      <span>Committed: {batch.committedRowCount.toLocaleString()}</span>
-                    )}
-                  </div>
-                ) : undefined
-              }
-            />
-          </Panel>
-        </>
+      {/* Read-only mapping snapshot for committed batches */}
+      {batch.status === 'committed' && mappingQuery.data && (
+        <ReadOnlyMappingSummary mapping={mappingQuery.data} />
       )}
 
       <Dialog

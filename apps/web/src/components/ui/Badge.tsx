@@ -13,7 +13,7 @@ export interface BadgeProps {
 
 const badgeStyles: Record<BadgeVariant, string> = {
   success: 'bg-success-bg text-success',
-  warning: 'bg-warning-bg text-warning',
+  warning: 'bg-warning-bg text-text-primary',
   danger: 'bg-danger-bg text-danger',
   info: 'bg-info-bg text-info',
   neutral: 'bg-neutral-bg text-neutral',

@@ -7,7 +7,9 @@ import {
   mappingCheckSchema,
   putImportMappingResponseSchema,
   sourcesListResponseSchema,
+  triggerImportCommitResponseSchema,
   triggerImportPreviewResponseSchema,
+  triggerImportValidationResponseSchema,
   uploadImportResponseSchema,
   type GetImportMappingResponse,
   type GetImportPreviewResponse,
@@ -18,7 +20,9 @@ import {
   type MappingProfile,
   type PutImportMappingResponse,
   type SourcesListResponse,
+  type TriggerImportCommitResponse,
   type TriggerImportPreviewResponse,
+  type TriggerImportValidationResponse,
   type UploadImportResponse,
 } from '@reconly/shared';
 import { apiFetch } from '../../lib/api';
@@ -144,6 +148,33 @@ export async function putImportMapping(
       saveAsProfile: params.saveAsProfile,
     },
     schema: putImportMappingResponseSchema,
+  });
+}
+
+export async function triggerImportValidation(
+  orgId: string,
+  importId: string,
+  idempotencyKey?: string,
+): Promise<TriggerImportValidationResponse> {
+  return apiFetch(`/orgs/${orgId}/imports/${importId}/validate`, {
+    method: 'POST',
+    headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined,
+    schema: triggerImportValidationResponseSchema,
+  });
+}
+
+export async function triggerImportCommit(
+  orgId: string,
+  importId: string,
+  params: { version: number; idempotencyKey?: string },
+): Promise<TriggerImportCommitResponse> {
+  return apiFetch(`/orgs/${orgId}/imports/${importId}/commit`, {
+    method: 'POST',
+    headers: {
+      'If-Match': String(params.version),
+      ...(params.idempotencyKey ? { 'Idempotency-Key': params.idempotencyKey } : {}),
+    },
+    schema: triggerImportCommitResponseSchema,
   });
 }
 

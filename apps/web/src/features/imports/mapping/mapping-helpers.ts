@@ -5,6 +5,7 @@ import {
   type ImportPreviewColumn,
   type MappingProfile,
   type RowIssueCode,
+  type ValidationReport,
 } from '@reconly/shared';
 import type { SelectOption } from '../../../components/ui';
 
@@ -46,6 +47,13 @@ export const ISSUE_CODE_LABELS: Record<RowIssueCode, string> = {
   debit_and_credit_neither: 'Neither debit nor credit is filled',
   ragged_row: 'Row column count differs from header',
   net_mismatch: 'Mapped net differs from gross minus fee and tax',
+};
+
+type ValidationIssueCode = ValidationReport['issueCounts'][number]['code'];
+
+export const VALIDATION_ISSUE_LABELS: Record<ValidationIssueCode, string> = {
+  ...ISSUE_CODE_LABELS,
+  duplicate_row: 'Byte-identical duplicate row in file',
 };
 
 export function formatMappingOrigin(

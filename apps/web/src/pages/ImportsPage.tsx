@@ -125,11 +125,19 @@ export function ImportsPage() {
         key: 'rows',
         header: 'Rows',
         align: 'right',
-        render: (row) => (
-          <span className="tabular-nums text-text-secondary">
-            {row.rowCount !== null ? row.rowCount.toLocaleString() : '—'}
-          </span>
-        ),
+        render: (row) => {
+          const count =
+            row.status === 'committed'
+              ? row.committedRowCount
+              : row.status === 'validated'
+                ? row.validRowCount
+                : null;
+          return (
+            <span className="tabular-nums text-text-secondary">
+              {count !== null ? count.toLocaleString() : '—'}
+            </span>
+          );
+        },
       },
       {
         key: 'uploadedBy',
