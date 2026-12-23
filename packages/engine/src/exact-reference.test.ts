@@ -121,101 +121,101 @@ describe('Stage 1: exact_reference', () => {
       expectedComponents?: string[];
       expectedDiff: bigint;
     }> = [
-      {
-        name: 'clean exact match',
-        gw: makeTx({ id: 'gw-1', reference: 'R1', amountMinor: 50000n, grossMinor: 50000n }),
-        bk: makeBankTx({ id: 'bk-1', reference: 'R1', amountMinor: 50000n }),
-        expectedOutcome: 'MATCHED',
-        expectedDiff: 0n,
-      },
-      {
-        name: 'fee + tax difference',
-        gw: makeTx({
-          id: 'gw-2',
-          reference: 'R2',
-          amountMinor: 10000n,
-          grossMinor: 10000n,
-          feeMinor: 200n,
-          taxMinor: 36n,
-        }),
-        bk: makeBankTx({ id: 'bk-2', reference: 'R2', amountMinor: 9764n }),
-        expectedOutcome: 'FEE_OR_TAX_DIFFERENCE',
-        expectedComponents: ['fee', 'tax'],
-        expectedDiff: -236n,
-      },
-      {
-        name: 'fee only difference',
-        gw: makeTx({
-          id: 'gw-3',
-          reference: 'R3',
-          amountMinor: 10000n,
-          grossMinor: 10000n,
-          feeMinor: 200n,
-          taxMinor: 36n,
-        }),
-        bk: makeBankTx({ id: 'bk-3', reference: 'R3', amountMinor: 9800n }),
-        expectedOutcome: 'FEE_OR_TAX_DIFFERENCE',
-        expectedComponents: ['fee'],
-        expectedDiff: -200n,
-      },
-      {
-        name: 'tax only difference',
-        gw: makeTx({
-          id: 'gw-4',
-          reference: 'R4',
-          amountMinor: 10000n,
-          grossMinor: 10000n,
-          feeMinor: 200n,
-          taxMinor: 36n,
-        }),
-        bk: makeBankTx({ id: 'bk-4', reference: 'R4', amountMinor: 9964n }),
-        expectedOutcome: 'FEE_OR_TAX_DIFFERENCE',
-        expectedComponents: ['tax'],
-        expectedDiff: -36n,
-      },
-      {
-        name: 'fee + tax within toleranceMinor',
-        gw: makeTx({
-          id: 'gw-5',
-          reference: 'R5',
-          amountMinor: 10000n,
-          grossMinor: 10000n,
-          feeMinor: 200n,
-          taxMinor: 36n,
-        }),
-        bk: makeBankTx({ id: 'bk-5', reference: 'R5', amountMinor: 9766n }),
-        toleranceMinor: '2',
-        expectedOutcome: 'FEE_OR_TAX_DIFFERENCE',
-        expectedComponents: ['fee', 'tax'],
-        expectedDiff: -234n,
-      },
-      {
-        name: 'amount mismatch with negative diff',
-        gw: makeTx({
-          id: 'gw-6',
-          reference: 'R6',
-          amountMinor: 10000n,
-          grossMinor: 10000n,
-          feeMinor: 200n,
-          taxMinor: 36n,
-        }),
-        bk: makeBankTx({ id: 'bk-6', reference: 'R6', amountMinor: 9000n }),
-        expectedOutcome: 'AMOUNT_MISMATCH',
-        expectedDiff: -1000n,
-      },
-      {
-        name: 'amount mismatch with positive diff',
-        gw: makeTx({
-          id: 'gw-7',
-          reference: 'R7',
-          amountMinor: 10000n,
-          grossMinor: 10000n,
-        }),
-        bk: makeBankTx({ id: 'bk-7', reference: 'R7', amountMinor: 10500n }),
-        expectedOutcome: 'AMOUNT_MISMATCH',
-        expectedDiff: 500n,
-      },
-    ];
+        {
+          name: 'clean exact match',
+          gw: makeTx({ id: 'gw-1', reference: 'R1', amountMinor: 50000n, grossMinor: 50000n }),
+          bk: makeBankTx({ id: 'bk-1', reference: 'R1', amountMinor: 50000n }),
+          expectedOutcome: 'MATCHED',
+          expectedDiff: 0n,
+        },
+        {
+          name: 'fee + tax difference',
+          gw: makeTx({
+            id: 'gw-2',
+            reference: 'R2',
+            amountMinor: 10000n,
+            grossMinor: 10000n,
+            feeMinor: 200n,
+            taxMinor: 36n,
+          }),
+          bk: makeBankTx({ id: 'bk-2', reference: 'R2', amountMinor: 9764n }),
+          expectedOutcome: 'FEE_OR_TAX_DIFFERENCE',
+          expectedComponents: ['fee', 'tax'],
+          expectedDiff: -236n,
+        },
+        {
+          name: 'fee only difference',
+          gw: makeTx({
+            id: 'gw-3',
+            reference: 'R3',
+            amountMinor: 10000n,
+            grossMinor: 10000n,
+            feeMinor: 200n,
+            taxMinor: 36n,
+          }),
+          bk: makeBankTx({ id: 'bk-3', reference: 'R3', amountMinor: 9800n }),
+          expectedOutcome: 'FEE_OR_TAX_DIFFERENCE',
+          expectedComponents: ['fee'],
+          expectedDiff: -200n,
+        },
+        {
+          name: 'tax only difference',
+          gw: makeTx({
+            id: 'gw-4',
+            reference: 'R4',
+            amountMinor: 10000n,
+            grossMinor: 10000n,
+            feeMinor: 200n,
+            taxMinor: 36n,
+          }),
+          bk: makeBankTx({ id: 'bk-4', reference: 'R4', amountMinor: 9964n }),
+          expectedOutcome: 'FEE_OR_TAX_DIFFERENCE',
+          expectedComponents: ['tax'],
+          expectedDiff: -36n,
+        },
+        {
+          name: 'fee + tax within toleranceMinor',
+          gw: makeTx({
+            id: 'gw-5',
+            reference: 'R5',
+            amountMinor: 10000n,
+            grossMinor: 10000n,
+            feeMinor: 200n,
+            taxMinor: 36n,
+          }),
+          bk: makeBankTx({ id: 'bk-5', reference: 'R5', amountMinor: 9766n }),
+          toleranceMinor: '2',
+          expectedOutcome: 'FEE_OR_TAX_DIFFERENCE',
+          expectedComponents: ['fee', 'tax'],
+          expectedDiff: -234n,
+        },
+        {
+          name: 'amount mismatch with negative diff',
+          gw: makeTx({
+            id: 'gw-6',
+            reference: 'R6',
+            amountMinor: 10000n,
+            grossMinor: 10000n,
+            feeMinor: 200n,
+            taxMinor: 36n,
+          }),
+          bk: makeBankTx({ id: 'bk-6', reference: 'R6', amountMinor: 9000n }),
+          expectedOutcome: 'AMOUNT_MISMATCH',
+          expectedDiff: -1000n,
+        },
+        {
+          name: 'amount mismatch with positive diff',
+          gw: makeTx({
+            id: 'gw-7',
+            reference: 'R7',
+            amountMinor: 10000n,
+            grossMinor: 10000n,
+          }),
+          bk: makeBankTx({ id: 'bk-7', reference: 'R7', amountMinor: 10500n }),
+          expectedOutcome: 'AMOUNT_MISMATCH',
+          expectedDiff: 500n,
+        },
+      ];
 
     for (const tc of cases) {
       const rules: RuleSet = {
@@ -247,12 +247,12 @@ describe('Stage 1: exact_reference', () => {
       // Currency mismatch
       makeTx({ id: 'gw-cur', reference: 'REF-CUR', currency: 'INR' }),
       makeBankTx({ id: 'bk-cur', reference: 'REF-CUR', currency: 'USD' }),
-      // Null references
-      makeTx({ id: 'gw-null', reference: null }),
-      makeBankTx({ id: 'bk-null', reference: null }),
+      // Null references (distinct amounts so Stage 2 also leaves them unclaimed)
+      makeTx({ id: 'gw-null', reference: null, amountMinor: 300_00n, grossMinor: 300_00n }),
+      makeBankTx({ id: 'bk-null', reference: null, amountMinor: 301_00n }),
       // Settlement row
-      makeTx({ id: 'gw-set', kind: 'settlement', reference: 'SET-1' }),
-      makeBankTx({ id: 'bk-set', reference: 'SET-1' }),
+      makeTx({ id: 'gw-set', kind: 'settlement', reference: 'SET-1', amountMinor: 400_00n, grossMinor: 400_00n }),
+      makeBankTx({ id: 'bk-set', reference: 'SET-1', amountMinor: 400_00n }),
     ];
 
     const res = runEngine(txs, DEFAULT_RULE_SET, '2026-03-31');

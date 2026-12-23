@@ -33,3 +33,20 @@ Rule sets are immutable JSON documents validated by `ruleSetSchema` and hashed c
    - `MATCHED`, `FEE_OR_TAX_DIFFERENCE`, and `AMOUNT_MISMATCH` claim their participating records (mismatch groups still claim because the exact reference proves the relationship).
    - If more than one candidate exists on either side of a key, Stage 1 emits one `AMBIGUOUS` group with all involved records as role `"candidate"`, claims nothing, and withholds all involved IDs (`ambiguousIds`) from all later passes and stages.
 
+## Stage 2: Amount & Date Window (`stage2.amount_date_window`)
+
+1. **Eligibility & Exclusions:**
+   - Pool consists of all records NOT in Stage 1 `claimedIds` and NOT in Stage 1 `ambiguousIds`.
+   - Gateway side: `payment`, `refund`, and `chargeback` rows only (`settlement` rows are excluded and handled by Stage 3).
+   - Bank side: all bank rows.
+   - Records with a non-null `reference` that went unclaimed in Stage 1 remain eligible in Stage 2.
+2. **Bucketing & Symmetric Date Window:**
+   - Bucket by `(currency, direction, amountMinor)` when `amountDate.sameDirection` is `true`, or `(currency, amountMinor)` when `false`.
+   - Within each bucket, a gateway record and bank record are candidates when `|days(gateway.valueDate) - days(bank.valueDate)| <= amountDate.windowDays`. Day differences use pure integer civil-calendar arithmetic (`civilDateToDays`), symmetric around the gateway date (a bank date may be before or after the gateway date).
+3. **Connected-Component Rule (No Greedy Pairing):**
+   - Stage 2 computes connected components of the bipartite candidate graph per bucket using interval-based union-find in `O(n log n)` time without materializing quadratic pairs:
+     - **1 gateway + 1 bank:** `MATCHED` (`stage: 2`, `ruleId: "stage2.amount_date_window"`, `diffMinor: 0n`, `confidenceClass: "medium"`). Evidence includes `bucketKey`, `gatewayValueDate`, `bankValueDate`, `dayDifference`, and `windowDays`. Both records are claimed.
+     - **>= 2 on either side (with >= 1 on the other):** One `AMBIGUOUS` group with all component members as role `"candidate"`. Nothing is claimed, and all member IDs are added to `ambiguousIds` (withheld from later stages).
+     - **One-sided components:** Stay unclaimed.
+   - **Worked example:** Suppose `windowDays = 3` and `g1` (`2026-03-10`), `g2` (`2026-03-12`), `b1` (`2026-03-11`), and `g3` (`2026-03-16`) all share `(INR, credit, 25000)`. `b1` is within 3 days of both `g1` and `g2`, forming one connected component `{g1, g2, b1}` -> emitted as `AMBIGUOUS` (no greedy closest-date pick). `g3` is 5 days from `b1` (`> 3`), so `g3` is a separate one-sided component and stays `unclaimed`.
+

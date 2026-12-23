@@ -77,8 +77,8 @@ interface GroundTruthEntry {
   expectedValidation: 'valid' | 'rejected';
 }
 
-describe('Engine Stage 1 vs sample ground truth', () => {
-  it('reproduces all expectedStage=1 ground-truth cases identically for Format A and Format B', async () => {
+describe('Engine Stages 1 & 2 vs sample ground truth', () => {
+  it('reproduces all expectedStage 1 & 2 and ambiguous_pair ground-truth cases identically for Format A and Format B', async () => {
     const profileA = loadProfile('gateway-a.json');
     const profileB = loadProfile('gateway-b.json');
     const profileBank = loadProfile('bank.json');
@@ -118,6 +118,7 @@ describe('Engine Stage 1 vs sample ground truth', () => {
       }
     }
 
+    // Stage 1 cases
     const stage1Cases = groundTruth.filter(
       (c) => c.expectedValidation === 'valid' && c.expectedStage === 1,
     );
@@ -130,24 +131,76 @@ describe('Engine Stage 1 vs sample ground truth', () => {
       const bkId = gt.bankRowIds[0]!;
       const group = groupByGatewayId.get(gwId);
       expect(group, `Missing stage 1 group for ${gt.caseId}`).toBeDefined();
+      expect(group!.stage).toBe(1);
       expect(group!.outcome).toBe(gt.expectedOutcome);
       expect(group!.members.map((m) => m.transactionId).sort()).toEqual([gwId, bkId].sort());
       expect(group!.expectedMinor.toString()).toBe(gt.expectedMinor.expected);
       expect(group!.observedMinor.toString()).toBe(gt.expectedMinor.observed);
-      // Note: ground-truth.json stores unsigned |expected - observed| in diff; stage 1 computes signed (observed - expected).
       expect(group!.diffMinor).toBe(group!.observedMinor - group!.expectedMinor);
       const absDiff = group!.diffMinor < 0n ? -group!.diffMinor : group!.diffMinor;
       expect(absDiff.toString()).toBe(gt.expectedMinor.diff);
     }
 
-    // No record belonging to a non-Stage-1 case may be claimed by Stage 1
-    const nonStage1Cases = groundTruth.filter(
-      (c) => c.expectedValidation === 'valid' && c.expectedStage !== 1,
+    // Stage 2 amount_date_match cases
+    const stage2MatchCases = groundTruth.filter(
+      (c) => c.expectedValidation === 'valid' && c.scenario === 'amount_date_match',
     );
-    for (const gt of nonStage1Cases) {
+    expect(stage2MatchCases.length).toBeGreaterThan(0);
+
+    for (const gt of stage2MatchCases) {
+      expect(gt.gatewayRowIds).toHaveLength(1);
+      expect(gt.bankRowIds).toHaveLength(1);
+      const gwId = gt.gatewayRowIds[0]!;
+      const bkId = gt.bankRowIds[0]!;
+      const group = groupByGatewayId.get(gwId);
+      expect(group, `Missing stage 2 group for ${gt.caseId}`).toBeDefined();
+      expect(group!.stage).toBe(2);
+      expect(group!.outcome).toBe('MATCHED');
+      expect(group!.members.map((m) => m.transactionId).sort()).toEqual([gwId, bkId].sort());
+    }
+
+    // ambiguous_pair cases
+    const ambiguousCases = groundTruth.filter(
+      (c) => c.expectedValidation === 'valid' && c.scenario === 'ambiguous_pair',
+    );
+    expect(ambiguousCases.length).toBeGreaterThan(0);
+
+    const ambiguousGroups = resA.groups.filter((g) => g.outcome === 'AMBIGUOUS');
+    for (const gt of ambiguousCases) {
+      const expectedMembers = [...gt.gatewayRowIds, ...gt.bankRowIds].sort();
+      const matchingGroup = ambiguousGroups.find(
+        (g) =>
+          JSON.stringify(g.members.map((m) => m.transactionId).sort()) ===
+          JSON.stringify(expectedMembers),
+      );
+      expect(matchingGroup, `Missing AMBIGUOUS group for ${gt.caseId}`).toBeDefined();
+    }
+
+    // Complete claimedIds and ambiguousIds sets must equal the union of expected ones
+    const expectedClaimedIds = new Set<string>();
+    for (const gt of [...stage1Cases, ...stage2MatchCases]) {
       for (const id of [...gt.gatewayRowIds, ...gt.bankRowIds]) {
-        expect(resA.claimedIds.has(id), `Non-stage-1 record ${id} (${gt.scenario}) was claimed by stage 1`).toBe(false);
+        expectedClaimedIds.add(id);
       }
     }
+    const expectedAmbiguousIds = new Set<string>();
+    for (const gt of ambiguousCases) {
+      for (const id of [...gt.gatewayRowIds, ...gt.bankRowIds]) {
+        expectedAmbiguousIds.add(id);
+      }
+    }
+    // Note: duplicate_gateway (expectedStage 5) has 2 gateway rows + 1 bank row on the same reference,
+    // so Stage 1's >1-candidate rule withholds them as AMBIGUOUS until Stage 4 (DUPLICATE) is implemented.
+    const duplicateGatewayCases = groundTruth.filter(
+      (c) => c.expectedValidation === 'valid' && c.scenario === 'duplicate_gateway',
+    );
+    for (const gt of duplicateGatewayCases) {
+      for (const id of [...gt.gatewayRowIds, ...gt.bankRowIds]) {
+        expectedAmbiguousIds.add(id);
+      }
+    }
+
+    expect(Array.from(resA.claimedIds).sort()).toEqual(Array.from(expectedClaimedIds).sort());
+    expect(Array.from(resA.ambiguousIds).sort()).toEqual(Array.from(expectedAmbiguousIds).sort());
   });
 });

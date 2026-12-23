@@ -16,11 +16,16 @@ const rng = createMulberry32(2026);
 const transactions: EngineTransaction[] = [];
 
 for (let i = 0; i < PER_SIDE; i++) {
-  const ref = `REF-${String(i).padStart(7, '0')}`;
-  const amount = BigInt(10_000 + Math.floor(rng() * 500_000));
+  const isStage2 = i % 10 === 0;
+  const ref = isStage2 ? null : `REF-${String(i).padStart(7, '0')}`;
+  const amount = isStage2
+    ? BigInt(10_000_000 + i)
+    : BigInt(10_000 + Math.floor(rng() * 500_000));
   const fee = 200n;
   const tax = 36n;
-  const day = String(1 + (i % 28)).padStart(2, '0');
+  const dayNum = 1 + (i % 25);
+  const day = String(dayNum).padStart(2, '0');
+  const bkDay = String(isStage2 ? dayNum + 1 : dayNum).padStart(2, '0');
   const occurredAt = `2026-03-${day}T10:00:00.000Z`;
   const valueDate = `2026-03-${day}`;
 
@@ -42,7 +47,7 @@ for (let i = 0; i < PER_SIDE; i++) {
     valueDate,
   });
 
-  const bankAmount = i % 20 === 0 ? amount - fee - tax : amount;
+  const bankAmount = !isStage2 && i % 20 === 1 ? amount - fee - tax : amount;
   transactions.push({
     id: `bk-${i}`,
     sourceKind: 'bank',
@@ -57,8 +62,8 @@ for (let i = 0; i < PER_SIDE; i++) {
     feeMinor: null,
     taxMinor: null,
     netMinor: null,
-    occurredAt,
-    valueDate,
+    occurredAt: `2026-03-${bkDay}T10:00:00.000Z`,
+    valueDate: `2026-03-${bkDay}`,
   });
 }
 

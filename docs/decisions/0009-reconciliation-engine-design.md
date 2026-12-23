@@ -26,3 +26,7 @@
 6. **Placeholder Defaults (`DEFAULT_RULE_SET`):**
    - The default numeric values (`windowDays: 3`, `expectedDays: 3`, `maxDays: 7`, `toleranceMinor: "0"`, `maxPerRecord: 3`, `minScore: 6000`, `reviewerRequiredAboveMinor: "5000000"`) are placeholders taken from the system design document and can be overridden per versioned org rule set.
 
+7. **Stage 2 Symmetric Date Window & No-Greedy Component Rule:**
+   - Stage 2's date-window comparison `|days(bank.valueDate) - days(gateway.valueDate)| <= windowDays` is symmetric (a bank entry may be dated before or after the gateway date) using pure integer civil-date arithmetic (`civilDateToDays`).
+   - Stage 2 never greedily picks the closest date among competing candidates; any connected component with more than one record on either side (and at least one on the other) is emitted as `AMBIGUOUS` and withheld in `ambiguousIds`. Connected components are computed via interval-based union-find (`O(n log n)`) to avoid quadratic blowup on dense amount buckets.
+
