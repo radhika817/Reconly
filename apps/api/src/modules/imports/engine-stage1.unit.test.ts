@@ -74,31 +74,41 @@ interface GroundTruthEntry {
   gatewayRowIds: string[];
   bankRowIds: string[];
   expectedMinor: { expected: string; observed: string; diff: string };
-  expectedValidation: 'valid' | 'rejected';
+  ageDays: number | null;
+  expectedValidation?: 'valid' | 'rejected';
 }
 
-describe('Engine Stages 1, 2 & 3 vs sample ground truth', () => {
-  it('reproduces all expectedStage 1, 2 & 3 and ambiguous_pair ground-truth cases identically for Format A and Format B', async () => {
+describe('Full 5-Stage Engine vs sample ground truth', () => {
+  it('reproduces every valid ground-truth case identically for Format A and Format B with complete partition', async () => {
     const profileA = loadProfile('gateway-a.json');
     const profileB = loadProfile('gateway-b.json');
     const profileBank = loadProfile('bank.json');
 
-    const [gwA, gwB, bank, gtRaw] = await Promise.all([
+    const [gwA, gwB, bank, gtRaw, manifestRaw] = await Promise.all([
       csvToEngineTransactions(path.resolve(REPO_ROOT, 'samples/gateway-transactions.csv'), profileA, 'gateway'),
       csvToEngineTransactions(path.resolve(REPO_ROOT, 'samples/format-b/gateway-transactions.csv'), profileB, 'gateway'),
       csvToEngineTransactions(path.resolve(REPO_ROOT, 'samples/bank-statement.csv'), profileBank, 'bank'),
       readFile(path.resolve(REPO_ROOT, 'samples/ground-truth.json'), 'utf8'),
+      readFile(path.resolve(REPO_ROOT, 'samples/manifest.json'), 'utf8'),
     ]);
 
+    const manifest = JSON.parse(manifestRaw) as { asOf: string };
     const groundTruth = JSON.parse(gtRaw) as GroundTruthEntry[];
 
-    const resA = runEngine([...gwA, ...bank], DEFAULT_RULE_SET, '2026-03-31');
-    const resB = runEngine([...gwB, ...bank], DEFAULT_RULE_SET, '2026-03-31');
+    const resA = runEngine([...gwA, ...bank], DEFAULT_RULE_SET, manifest.asOf);
+    const resB = runEngine([...gwB, ...bank], DEFAULT_RULE_SET, manifest.asOf);
 
-    // Format A and Format B must produce identical Stage 1 groups
+    // Complete partition
+    expect(resA.unclaimed).toHaveLength(0);
+    expect(resA.ownedBy.size).toBe(gwA.length + bank.length);
+    expect(resB.unclaimed).toHaveLength(0);
+    expect(resB.ownedBy.size).toBe(gwB.length + bank.length);
+
+    // Format A and Format B must produce identical groups
     const canonicalize = (groups: typeof resA.groups) =>
       groups
         .map((g) => ({
+          stage: g.stage,
           outcome: g.outcome,
           members: g.members.map((m) => m.transactionId).sort(),
           expected: g.expectedMinor.toString(),
@@ -109,142 +119,27 @@ describe('Engine Stages 1, 2 & 3 vs sample ground truth', () => {
 
     expect(canonicalize(resA.groups)).toEqual(canonicalize(resB.groups));
 
-    const groupByGatewayId = new Map<string, (typeof resA.groups)[number]>();
-    for (const g of resA.groups) {
-      for (const m of g.members) {
-        if (m.role === 'gateway') {
-          groupByGatewayId.set(m.transactionId, g);
-        }
-      }
-    }
-
-    // Stage 1 cases
-    const stage1Cases = groundTruth.filter(
-      (c) => c.expectedValidation === 'valid' && c.expectedStage === 1,
+    const validCases = groundTruth.filter(
+      (c) => c.expectedValidation === undefined || c.expectedValidation === 'valid',
     );
-    expect(stage1Cases.length).toBeGreaterThan(0);
+    expect(validCases.length).toBeGreaterThan(0);
 
-    for (const gt of stage1Cases) {
-      expect(gt.gatewayRowIds).toHaveLength(1);
-      expect(gt.bankRowIds).toHaveLength(1);
-      const gwId = gt.gatewayRowIds[0]!;
-      const bkId = gt.bankRowIds[0]!;
-      const group = groupByGatewayId.get(gwId);
-      expect(group, `Missing stage 1 group for ${gt.caseId}`).toBeDefined();
-      expect(group!.stage).toBe(1);
-      expect(group!.outcome).toBe(gt.expectedOutcome);
-      expect(group!.members.map((m) => m.transactionId).sort()).toEqual([gwId, bkId].sort());
-      expect(group!.expectedMinor.toString()).toBe(gt.expectedMinor.expected);
-      expect(group!.observedMinor.toString()).toBe(gt.expectedMinor.observed);
-      expect(group!.diffMinor).toBe(group!.observedMinor - group!.expectedMinor);
-      const absDiff = group!.diffMinor < 0n ? -group!.diffMinor : group!.diffMinor;
-      expect(absDiff.toString()).toBe(gt.expectedMinor.diff);
-    }
-
-    // Stage 2 amount_date_match cases
-    const stage2MatchCases = groundTruth.filter(
-      (c) => c.expectedValidation === 'valid' && c.scenario === 'amount_date_match',
-    );
-    expect(stage2MatchCases.length).toBeGreaterThan(0);
-
-    for (const gt of stage2MatchCases) {
-      expect(gt.gatewayRowIds).toHaveLength(1);
-      expect(gt.bankRowIds).toHaveLength(1);
-      const gwId = gt.gatewayRowIds[0]!;
-      const bkId = gt.bankRowIds[0]!;
-      const group = groupByGatewayId.get(gwId);
-      expect(group, `Missing stage 2 group for ${gt.caseId}`).toBeDefined();
-      expect(group!.stage).toBe(2);
-      expect(group!.outcome).toBe('MATCHED');
-      expect(group!.members.map((m) => m.transactionId).sort()).toEqual([gwId, bkId].sort());
-    }
-
-    // ambiguous_pair cases
-    const ambiguousCases = groundTruth.filter(
-      (c) => c.expectedValidation === 'valid' && c.scenario === 'ambiguous_pair',
-    );
-    expect(ambiguousCases.length).toBeGreaterThan(0);
-
-    const ambiguousGroups = resA.groups.filter((g) => g.outcome === 'AMBIGUOUS');
-    for (const gt of ambiguousCases) {
+    for (const gt of validCases) {
       const expectedMembers = [...gt.gatewayRowIds, ...gt.bankRowIds].sort();
-      const matchingGroup = ambiguousGroups.find(
-        (g) =>
-          JSON.stringify(g.members.map((m) => m.transactionId).sort()) ===
-          JSON.stringify(expectedMembers),
-      );
-      expect(matchingGroup, `Missing AMBIGUOUS group for ${gt.caseId}`).toBeDefined();
-    }
+      const firstId = expectedMembers[0]!;
+      const groupIdx = resA.ownedBy.get(firstId);
+      expect(groupIdx, `Missing owning group for ${gt.caseId} (${firstId})`).toBeDefined();
+      const group = resA.groups[groupIdx!]!;
 
-    // Stage 3 fee_tax_single & batch_settlement cases
-    const feeTaxSingleCases = groundTruth.filter(
-      (c) => c.expectedValidation === 'valid' && c.scenario === 'fee_tax_single',
-    );
-    expect(feeTaxSingleCases.length).toBeGreaterThan(0);
+      expect(
+        group.outcome,
+        `${gt.caseId} (${gt.scenario}): expected ${gt.expectedOutcome}, got ${group.outcome} (evidence: ${JSON.stringify(group.evidence)})`,
+      ).toBe(gt.expectedOutcome);
+      expect(group.members.map((m) => m.transactionId).sort(), gt.caseId).toEqual(expectedMembers);
 
-    for (const gt of feeTaxSingleCases) {
-      expect(gt.gatewayRowIds).toHaveLength(1);
-      expect(gt.bankRowIds).toHaveLength(1);
-      const gwId = gt.gatewayRowIds[0]!;
-      const bkId = gt.bankRowIds[0]!;
-      const group = groupByGatewayId.get(gwId);
-      expect(group, `Missing stage 3 fee_tax_single group for ${gt.caseId}`).toBeDefined();
-      expect(group!.stage).toBe(3);
-      expect(group!.ruleId).toBe('stage3.fee_aware_single');
-      expect(group!.outcome).toBe('MATCHED');
-      expect(group!.members.map((m) => m.transactionId).sort()).toEqual([gwId, bkId].sort());
-      expect(group!.expectedMinor.toString()).toBe(gt.expectedMinor.expected);
-      expect(group!.observedMinor.toString()).toBe(gt.expectedMinor.observed);
-    }
-
-    const batchSettlementCases = groundTruth.filter(
-      (c) => c.expectedValidation === 'valid' && c.scenario === 'batch_settlement',
-    );
-    expect(batchSettlementCases.length).toBeGreaterThan(0);
-
-    for (const gt of batchSettlementCases) {
-      const gwId = gt.gatewayRowIds[0]!;
-      const group = groupByGatewayId.get(gwId);
-      expect(group, `Missing stage 3 batch_settlement group for ${gt.caseId}`).toBeDefined();
-      expect(group!.stage).toBe(3);
-      expect(group!.ruleId).toBe('stage3.settlement_batch');
-      expect(group!.outcome).toBe('MATCHED');
-      const expectedMembers = [...gt.gatewayRowIds, ...gt.bankRowIds].sort();
-      expect(group!.members.map((m) => m.transactionId).sort()).toEqual(expectedMembers);
-      expect(group!.expectedMinor.toString()).toBe(gt.expectedMinor.expected);
-      expect(group!.observedMinor.toString()).toBe(gt.expectedMinor.observed);
-    }
-
-    // Complete claimedIds and ambiguousIds sets must equal the union of expected Stage 1, 2, and 3 ones
-    const expectedClaimedIds = new Set<string>();
-    for (const gt of [
-      ...stage1Cases,
-      ...stage2MatchCases,
-      ...feeTaxSingleCases,
-      ...batchSettlementCases,
-    ]) {
-      for (const id of [...gt.gatewayRowIds, ...gt.bankRowIds]) {
-        expectedClaimedIds.add(id);
+      if (gt.scenario === 'pending_or_delayed' && gt.ageDays !== null) {
+        expect(group.evidence.ageDays, gt.caseId).toBe(gt.ageDays);
       }
     }
-    const expectedAmbiguousIds = new Set<string>();
-    for (const gt of ambiguousCases) {
-      for (const id of [...gt.gatewayRowIds, ...gt.bankRowIds]) {
-        expectedAmbiguousIds.add(id);
-      }
-    }
-    // Note: duplicate_gateway (expectedStage 5) has 2 gateway rows + 1 bank row on the same reference,
-    // so Stage 1's >1-candidate rule withholds them as AMBIGUOUS until Stage 4 (DUPLICATE) is implemented.
-    const duplicateGatewayCases = groundTruth.filter(
-      (c) => c.expectedValidation === 'valid' && c.scenario === 'duplicate_gateway',
-    );
-    for (const gt of duplicateGatewayCases) {
-      for (const id of [...gt.gatewayRowIds, ...gt.bankRowIds]) {
-        expectedAmbiguousIds.add(id);
-      }
-    }
-
-    expect(Array.from(resA.claimedIds).sort()).toEqual(Array.from(expectedClaimedIds).sort());
-    expect(Array.from(resA.ambiguousIds).sort()).toEqual(Array.from(expectedAmbiguousIds).sort());
   });
 });

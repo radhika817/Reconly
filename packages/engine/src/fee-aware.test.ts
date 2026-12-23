@@ -357,7 +357,8 @@ describe('Stage 3 property & brute-force tests', () => {
       const full1 = runEngine(txs, rules, '2026-03-31');
       const full2 = runEngine([...txs].reverse(), rules, '2026-03-31');
       expect(serializeResult(full1)).toBe(serializeResult(full2));
-      expect(full1.claimedIds.size + full1.ambiguousIds.size + full1.unclaimed.length).toBe(txs.length);
+      expect(full1.ownedBy.size).toBe(txs.length);
+      expect(full1.unclaimed).toHaveLength(0);
       for (const g of full1.groups) {
         expect(g.observedMinor - g.expectedMinor).toBe(g.diffMinor);
       }

@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DEFAULT_RULE_SET, hashRuleSet, ruleSetSchema, type RuleSet } from '@reconly/shared';
 import { describe, expect, it } from 'vitest';
-import { runEngine, type EngineTransaction } from './index.js';
+import { runEngine, runExactReferenceStage, type EngineTransaction } from './index.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -255,10 +255,10 @@ describe('Stage 1: exact_reference', () => {
       makeBankTx({ id: 'bk-set', reference: 'SET-1', amountMinor: 400_00n }),
     ];
 
-    const res = runEngine(txs, DEFAULT_RULE_SET, '2026-03-31');
+    const res = runExactReferenceStage(txs, DEFAULT_RULE_SET);
     expect(res.groups).toHaveLength(0);
     expect(res.claimedIds.size).toBe(0);
-    expect(res.unclaimed).toHaveLength(txs.length);
+    expect(res.ambiguousIds.size).toBe(0);
   });
 
   it('pairs via referenceAlt after reference-to-reference pass', () => {
@@ -285,7 +285,7 @@ describe('Stage 1: exact_reference', () => {
       makeBankTx({ id: 'bk-alt', reference: 'ALT-UNIQ' }),
     ];
 
-    const res = runEngine(txs, DEFAULT_RULE_SET, '2026-03-31');
+    const res = runExactReferenceStage(txs, DEFAULT_RULE_SET);
     expect(res.groups).toHaveLength(1);
     const grp = res.groups[0]!;
     expect(grp.outcome).toBe('AMBIGUOUS');
@@ -293,7 +293,6 @@ describe('Stage 1: exact_reference', () => {
     expect(grp.members.every((m) => m.role === 'candidate')).toBe(true);
     expect(res.claimedIds.size).toBe(0);
     expect(Array.from(res.ambiguousIds).sort()).toEqual(['bk-1', 'gw-dup-1', 'gw-dup-2']);
-    expect(res.unclaimed.map((u) => u.id)).toEqual(['bk-alt']);
   });
 
   it('produces identical output regardless of input order', () => {
@@ -357,8 +356,9 @@ describe('Stage 1 property tests (seeded PRNG)', () => {
       const resShuffled = runEngine(shuffled, DEFAULT_RULE_SET, '2026-03-31');
       expect(serializeResult(resShuffled)).toBe(serializeResult(res1));
 
-      // Partition invariant
-      expect(res1.claimedIds.size + res1.ambiguousIds.size + res1.unclaimed.length).toBe(txs.length);
+      // Partition invariant: every input ID is owned by exactly one group
+      expect(res1.ownedBy.size).toBe(txs.length);
+      expect(res1.unclaimed).toHaveLength(0);
       for (const id of res1.claimedIds) {
         expect(res1.ambiguousIds.has(id)).toBe(false);
       }

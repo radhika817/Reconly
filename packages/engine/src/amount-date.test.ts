@@ -191,10 +191,11 @@ describe('Stage 2: amount_date_window', () => {
         ...DEFAULT_RULE_SET,
         amountDate: { ...DEFAULT_RULE_SET.amountDate, windowDays: tc.windowDays },
       };
-      const res = runEngine(
+      const res = runAmountDateStage(
         [makeGw({ id: 'gw-1', valueDate: tc.gwDate }), makeBk({ id: 'bk-1', valueDate: tc.bkDate })],
         rules,
-        '2026-03-31',
+        new Set(),
+        new Set(),
       );
       if (tc.shouldMatch) {
         expect(res.groups, tc.name).toHaveLength(1);
@@ -204,7 +205,7 @@ describe('Stage 2: amount_date_window', () => {
         expect(res.groups[0]!.evidence.dayDifference, tc.name).toBe(tc.expectedDiff);
       } else {
         expect(res.groups, tc.name).toHaveLength(0);
-        expect(res.unclaimed, tc.name).toHaveLength(2);
+        expect(res.claimedIds.size, tc.name).toBe(0);
       }
     }
   });
@@ -218,14 +219,13 @@ describe('Stage 2: amount_date_window', () => {
       makeGw({ id: 'g3', valueDate: '2026-03-16' }),
     ];
 
-    const res = runEngine(txs, DEFAULT_RULE_SET, '2026-03-31');
+    const res = runAmountDateStage(txs, DEFAULT_RULE_SET, new Set(), new Set());
     expect(res.groups).toHaveLength(1);
     const grp = res.groups[0]!;
     expect(grp.outcome).toBe('AMBIGUOUS');
     expect(grp.members.map((m) => m.transactionId)).toEqual(['b1', 'g1', 'g2']);
     expect(res.claimedIds.size).toBe(0);
     expect(Array.from(res.ambiguousIds).sort()).toEqual(['b1', 'g1', 'g2']);
-    expect(res.unclaimed.map((u) => u.id)).toEqual(['g3']);
   });
 
   it('respects currency, direction, sameDirection=false, stage 1 exclusions, settlement rows, and one-sided buckets', () => {
@@ -247,17 +247,18 @@ describe('Stage 2: amount_date_window', () => {
     ];
 
     const resStrict = runEngine(txs, DEFAULT_RULE_SET, '2026-03-31');
-    expect(resStrict.groups).toHaveLength(1);
-    expect(resStrict.groups[0]!.stage).toBe(1);
+    expect(resStrict.groups.filter((g) => g.stage <= 2)).toHaveLength(1);
+    expect(resStrict.groups.find((g) => g.stage <= 2)!.stage).toBe(1);
 
     const rulesLooseDir: RuleSet = {
       ...DEFAULT_RULE_SET,
       amountDate: { ...DEFAULT_RULE_SET.amountDate, sameDirection: false },
     };
     const resLoose = runEngine(txs, rulesLooseDir, '2026-03-31');
-    expect(resLoose.groups).toHaveLength(2);
-    expect(resLoose.groups[1]!.stage).toBe(2);
-    expect(resLoose.groups[1]!.members.map((m) => m.transactionId).sort()).toEqual([
+    const stage12 = resLoose.groups.filter((g) => g.stage <= 2);
+    expect(stage12).toHaveLength(2);
+    expect(stage12[1]!.stage).toBe(2);
+    expect(stage12[1]!.members.map((m) => m.transactionId).sort()).toEqual([
       'dir-bk',
       'dir-gw',
     ]);
@@ -321,7 +322,8 @@ describe('Stage 2: amount_date_window', () => {
       expect(gotAmbiguous).toEqual(ref.ambiguousSets);
 
       // Partition & shuffle-invariance
-      expect(res.claimedIds.size + res.ambiguousIds.size + res.unclaimed.length).toBe(txs.length);
+      expect(res.ownedBy.size).toBe(txs.length);
+      expect(res.unclaimed).toHaveLength(0);
       const shuffled = [...txs].reverse();
       expect(serializeResult(runEngine(shuffled, rules, '2026-03-31'))).toBe(serializeResult(res));
     }

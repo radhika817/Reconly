@@ -35,3 +35,9 @@
    - Stage 3 Step B skips zero-fee/tax payments (`expected_net === gross`) so Stages 2 and 3 remain disjoint.
    - Many-to-one matching without a `settlementId` (subset-sum) and partial settlements are intentionally out of scope for Stage 3 and remain unclaimed to fall through to Stage 4 as candidates.
 
+9. **Stage 4 Scoring Constants, 20% Range, 200-Candidate Cap, Ownership, and `ENGINE_VERSION`:**
+   - Stage 4 scores pairs in integer basis points using weights `amount: 5000`, `date: 2500`, `reference: 2500` (dropping the reference weight when either side has no reference).
+   - To avoid all-pairs `O(n^2)` work, the bank pool is sorted by `amountMinor`, binary-searched within the 20% relative amount range, and capped at the 200 nearest bank records by amount before date filtering (`dayDiff <= 2 * delay.maxDays`).
+   - Stage 4 `REQUIRES_REVIEW` and Stage 5 `DUPLICATE` / `PENDING_OR_DELAYED` / `MISSING_IN_BANK` / `MISSING_IN_GATEWAY` groups **own** their members (`ownedBy` map), guaranteeing a complete partition of all input records with zero `unclaimed` records at the end of Stage 5.
+   - `ENGINE_VERSION` (`"1.0.0"`) is exported from `@reconly/engine`; any change to matching, scoring, or classification behaviour must bump `ENGINE_VERSION`.
+

@@ -151,6 +151,84 @@ while (i < PER_SIDE) {
       valueDate: `2026-03-${day}`,
     });
     i += 5;
+  } else if (mod === 7) {
+    // Stage 4 candidate suggestion (approx 5%, ~1% amount diff, 5 days apart)
+    const gross = BigInt(30_000_000 + i * 100);
+    const dayNum = 1 + (i % 15);
+    const day = String(dayNum).padStart(2, '0');
+    const bkDay = String(dayNum + 5).padStart(2, '0');
+    transactions.push({
+      id: `gw-${i}`,
+      sourceKind: 'gateway',
+      kind: 'payment',
+      direction: 'credit',
+      reference: `CAND-${i}`,
+      referenceAlt: null,
+      settlementId: null,
+      currency: 'INR',
+      amountMinor: gross,
+      grossMinor: gross,
+      feeMinor: 0n,
+      taxMinor: 0n,
+      netMinor: gross,
+      occurredAt: `2026-03-${day}T10:00:00.000Z`,
+      valueDate: `2026-03-${day}`,
+    });
+    transactions.push({
+      id: `bk-${i}`,
+      sourceKind: 'bank',
+      kind: 'bank_credit',
+      direction: 'credit',
+      reference: `CAND-${i}X`,
+      referenceAlt: null,
+      settlementId: null,
+      currency: 'INR',
+      amountMinor: (gross * 99n) / 100n,
+      grossMinor: null,
+      feeMinor: null,
+      taxMinor: null,
+      netMinor: null,
+      occurredAt: `2026-03-${bkDay}T10:00:00.000Z`,
+      valueDate: `2026-03-${bkDay}`,
+    });
+    i++;
+  } else if (mod === 8) {
+    // Stage 5 unmatched (missing in bank + missing in gateway)
+    transactions.push({
+      id: `gw-${i}`,
+      sourceKind: 'gateway',
+      kind: 'payment',
+      direction: 'credit',
+      reference: `MISS-GW-${i}`,
+      referenceAlt: null,
+      settlementId: null,
+      currency: 'INR',
+      amountMinor: BigInt(40_000_000 + i * 1000),
+      grossMinor: BigInt(40_000_000 + i * 1000),
+      feeMinor: 0n,
+      taxMinor: 0n,
+      netMinor: BigInt(40_000_000 + i * 1000),
+      occurredAt: '2026-03-05T10:00:00.000Z',
+      valueDate: '2026-03-05',
+    });
+    transactions.push({
+      id: `bk-${i}`,
+      sourceKind: 'bank',
+      kind: 'bank_credit',
+      direction: 'credit',
+      reference: `MISS-BK-${i}`,
+      referenceAlt: null,
+      settlementId: null,
+      currency: 'INR',
+      amountMinor: BigInt(50_000_000 + i * 1000),
+      grossMinor: null,
+      feeMinor: null,
+      taxMinor: null,
+      netMinor: null,
+      occurredAt: '2026-03-05T10:00:00.000Z',
+      valueDate: '2026-03-05',
+    });
+    i++;
   } else {
     // Stage 1 exact reference
     const ref = `REF-${String(i).padStart(7, '0')}`;
@@ -207,7 +285,10 @@ console.log(
       groups: result.groups.length,
       claimed: result.claimedIds.size,
       ambiguous: result.ambiguousIds.size,
+      duplicates: result.duplicateIds.size,
+      requiresReview: result.reviewIds.size,
       unclaimed: result.unclaimed.length,
+      summary: result.summary,
       elapsedMs: Number(elapsedMs.toFixed(2)),
       rssMb: Number((mem.rss / (1024 * 1024)).toFixed(1)),
       heapUsedMb: Number((mem.heapUsed / (1024 * 1024)).toFixed(1)),

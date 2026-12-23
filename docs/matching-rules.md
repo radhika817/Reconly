@@ -71,3 +71,32 @@ Pool consists of records NOT claimed by Stages 1 and 2 and NOT in `ambiguousIds`
 1. Remaining unclaimed gateway payments whose `expected_net !== gross` (zero-fee/tax payments are skipped because Stage 2 covers them) are matched against remaining unclaimed bank credits by `(currency, expected_net)` within `toleranceMinor` and symmetric date window `delay.maxDays`.
 2. Reuses Stage 2's connected-component logic: 1-to-1 gives `MATCHED` (`stage: 3`, `ruleId: "stage3.fee_aware_single"`), `>= 2` on a side gives `AMBIGUOUS` (withheld in `ambiguousIds`), and one-sided components stay unclaimed.
 
+## Duplicate Detection (`stage5.duplicate`)
+
+- **Duplicate key:** `(sourceKind, currency, direction, reference, amountMinor)` with a non-null, non-empty `reference` and two or more records with distinct IDs.
+- **Stage 1 post-pass:** Any Stage 1 `AMBIGUOUS` group containing a duplicate set on either side is converted to ONE `DUPLICATE` group (`stage: 5`, `ruleId: "stage5.duplicate"`), keeping all members of that group.
+- **Post-Stage 3 pass:** Any remaining unclaimed records forming a duplicate set emit ONE `DUPLICATE` group (`stage: 5`, `ruleId: "stage5.duplicate"`).
+- Duplicate groups are withheld from Stages 4 and 5 classification.
+
+## Stage 4: Candidate Suggestions (`stage4.candidate_suggestion`)
+
+- **Pool:** Unclaimed, non-ambiguous, non-duplicate records (`payment`, `refund`, `chargeback` on gateway; all bank rows), matching `currency` (and `direction` when `amountDate.sameDirection` is `true`).
+- **Scoring (basis points `0..10000`):**
+  - `amountScore` (weight `5000`): `max(0, 10000 - relativeDiffBps * 5)` where `relativeDiffBps = floor(|a - b| * 10000 / max(a, b))`.
+  - `dateScore` (weight `2500`): `max(0, 10000 - floor(dayDiff * 10000 / (2 * delay.maxDays)))`.
+  - `referenceScore` (weight `2500`): `10000 - floor(editDistance * 10000 / maxLength)` using integer Levenshtein on Unicode code points over the best match among `(reference, referenceAlt)` of both sides; dropped if either side has no reference.
+  - `totalScore = floor(sum(weight * score) / sum(weightsUsed))`.
+- **Worked example:** Gateway `PAY-1000` (`1000.00`, `2026-03-10`) vs Bank `PAY-1009` (`980.00`, `2026-03-17`, `maxDays = 7`): `amountScore = 9000`, `dateScore = 5000`, `referenceScore = 8750` -> `floor((5000*9000 + 2500*5000 + 2500*8750) / 10000) = 7937` (`medium` confidence).
+- **Search & Grouping:** Bank pool sorted by `amountMinor`, binary-searched within the 20% relative amount range, capped at the 200 nearest by amount, filtered by `dayDiff <= 2 * delay.maxDays`, kept when `totalScore >= candidates.minScore` (top `candidates.maxPerRecord` per gateway). Connected components of kept pairs emit ONE `REQUIRES_REVIEW` group owning all its members (`confidenceClass`: `high >= 9000`, `medium >= 7500`, else `low`).
+
+## Stage 5: Classify Remainder (`stage5.pending_or_delayed`, `stage5.missing_in_bank`, `stage5.missing_in_gateway`)
+
+| Remainder Side | Rule / Condition | Outcome | `ruleId` |
+| :--- | :--- | :--- | :--- |
+| Gateway (`settlementId` group or standalone) | `age <= delay.maxDays` (`age = max(0, asOf - valueDate)`, `future_dated` flag if `valueDate > asOf`) | `PENDING_OR_DELAYED` | `stage5.pending_or_delayed` |
+| Gateway (`settlementId` group or standalone) | `age > delay.maxDays` | `MISSING_IN_BANK` | `stage5.missing_in_bank` |
+| Bank | Any remaining unclaimed bank row | `MISSING_IN_GATEWAY` | `stage5.missing_in_gateway` |
+
+- `IGNORED_OR_EXCLUDED` is never produced by the engine.
+- **Final partition guarantee:** After Stage 5, `unclaimed` is empty (`[]`) and every input transaction ID is owned by exactly one group (`ownedBy.size === transactions.length`).
+
