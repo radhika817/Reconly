@@ -63,6 +63,29 @@ test.describe('Phase 1 Step 5 Screenshots', () => {
     await page.getByRole('button', { name: /Switch organization/i }).click();
     await expect(page.getByRole('menuitem', { name: /Northwind Retail/i })).toBeVisible();
     await page.screenshot({ path: path.join(screenshotsDir, 'org-switcher-open.png') });
+    await page.keyboard.press('Escape');
+    await signOut(page);
+
+    // 6. Phase 2 Step 7a: Imports list, upload dialog, and import detail preview (1280x800 & 375x812)
+    await signIn(page, 'analyst@acme.test');
+    await page.goto(`/orgs/${acmeId}/imports`);
+    await expect(page.getByRole('heading', { name: 'Imports' })).toBeVisible();
+    await expect(page.locator('tbody tr').first()).toBeVisible();
+    await page.screenshot({ path: path.join(screenshotsDir, 'imports-list.png') });
+
+    await page.getByRole('button', { name: /Upload file/i }).click();
+    await expect(page.getByRole('dialog', { name: 'Upload CSV file' })).toBeVisible();
+    await page.screenshot({ path: path.join(screenshotsDir, 'imports-upload-dialog.png') });
+    await page.getByRole('button', { name: 'Cancel' }).click();
+
+    // Open an existing previewed/mapped batch from the list
+    await page.locator('tbody tr').first().click();
+    await page.waitForURL(/\/orgs\/[^/]+\/imports\/[^/]+$/);
+    await expect(page.getByRole('heading', { name: 'File preview' })).toBeVisible();
+    await page.screenshot({ path: path.join(screenshotsDir, 'import-detail-preview.png') });
+
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.screenshot({ path: path.join(screenshotsDir, 'import-detail-375.png') });
   });
 });
 

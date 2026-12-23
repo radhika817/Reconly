@@ -74,6 +74,7 @@ function parseRetryAfter(headerValue: string | null): number | undefined {
 export interface ApiFetchOptions<T> {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: unknown;
+  headers?: Record<string, string>;
   schema?: ZodType<T>;
   skipUnauthorizedHandler?: boolean;
   signal?: AbortSignal;
@@ -84,11 +85,13 @@ export async function apiFetch<T = void>(
   options: ApiFetchOptions<T> = {},
 ): Promise<T> {
   const method = options.method ?? 'GET';
+  const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData;
   const headers: Record<string, string> = {
     Accept: 'application/json',
+    ...options.headers,
   };
 
-  if (options.body !== undefined) {
+  if (options.body !== undefined && !isFormData) {
     headers['Content-Type'] = 'application/json';
   }
 
@@ -102,7 +105,12 @@ export async function apiFetch<T = void>(
       method,
       credentials: 'same-origin',
       headers,
-      body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+      body:
+        options.body === undefined
+          ? undefined
+          : isFormData
+            ? (options.body as FormData)
+            : JSON.stringify(options.body),
       signal: options.signal,
     });
   } catch {

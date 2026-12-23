@@ -2,7 +2,6 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   AlertTriangle,
   ArrowLeftRight,
-  FileSpreadsheet,
   GitCompareArrows,
   Scale,
 } from 'lucide-react';
@@ -13,6 +12,8 @@ import { AuthProvider, hadActiveSession, useAuth } from './features/auth/AuthPro
 import { OrgProvider, useCurrentOrgMembership } from './features/orgs/OrgContext';
 import { AuditLogPage } from './pages/AuditLogPage';
 import { DesignSystemPage } from './pages/DesignSystemPage';
+import { ImportDetailPage } from './pages/ImportDetailPage';
+import { ImportsPage } from './pages/ImportsPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { OverviewPage } from './pages/OverviewPage';
 import { PhasePlaceholderPage } from './pages/PhasePlaceholderPage';
@@ -115,18 +116,8 @@ export function AppRoutes() {
         <Route path="/orgs/:orgId" element={<OrgScopeLayout />}>
           <Route index element={<Navigate to="overview" replace />} />
           <Route path="overview" element={<OverviewPage />} />
-          <Route
-            path="imports"
-            element={
-              <PhasePlaceholderPage
-                title="Imports"
-                description="Upload, preview, map, and validate gateway and bank CSV files."
-                phaseLabel="Arrives in Phase 2"
-                emptyDescription="Multi-source CSV ingestion, header fingerprinting, and idempotent batch commits will be available in Phase 2."
-                icon={<FileSpreadsheet className="h-4 w-4" strokeWidth={1.5} />}
-              />
-            }
-          />
+          <Route path="imports" element={<ImportsPage />} />
+          <Route path="imports/:importId" element={<ImportDetailPage />} />
           <Route
             path="transactions"
             element={
