@@ -327,6 +327,44 @@ describe('Mapping profiles, dry-run check, and versioning integration (reconly_t
       expect(getSug.body.current.origin).toBe('suggested');
       expect(getSug.body.check).not.toBeNull();
 
+      // POST /mapping/check valid -> 200 without modifying batch version or audit_events
+      const checkValid = await request(app)
+        .post(`/api/v1/orgs/${acmeId}/imports/${batchId}/mapping/check`)
+        .set('Cookie', analyst.cookie)
+        .set('Origin', WEB_ORIGIN)
+        .set('X-CSRF-Token', analyst.csrfToken)
+        .send({ profile: CONFIRMED_FORMAT_A_PROFILE });
+      expect(checkValid.status).toBe(200);
+      expect(checkValid.body.summary.total).toBe(50);
+
+      const checkInvalid = await request(app)
+        .post(`/api/v1/orgs/${acmeId}/imports/${batchId}/mapping/check`)
+        .set('Cookie', analyst.cookie)
+        .set('Origin', WEB_ORIGIN)
+        .set('X-CSRF-Token', analyst.csrfToken)
+        .send({
+          profile: {
+            ...CONFIRMED_FORMAT_A_PROFILE,
+            fields: {
+              ...CONFIRMED_FORMAT_A_PROFILE.fields,
+              description: { column: 'missing_col' },
+            },
+          },
+        });
+      expect(checkInvalid.status).toBe(422);
+      expect(checkInvalid.body.code).toBe('validation_failed');
+
+      const afterCheckBatch = await request(app)
+        .get(`/api/v1/orgs/${acmeId}/imports/${batchId}`)
+        .set('Cookie', analyst.cookie);
+      expect(afterCheckBatch.body.version).toBe(batchVersion);
+      expect(afterCheckBatch.body.status).toBe('previewed');
+      const checkAudits = await ownerPool.query(
+        `SELECT count(*)::int AS c FROM audit_events WHERE entity_id = $1 AND action = 'import.mapped'`,
+        [batchId],
+      );
+      expect(checkAudits.rows[0]!.c).toBe(0);
+
       // Missing If-Match -> 428
       const noIfMatch = await request(app)
         .put(`/api/v1/orgs/${acmeId}/imports/${batchId}/mapping`)

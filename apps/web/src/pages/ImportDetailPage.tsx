@@ -13,10 +13,11 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { Link, useLocation, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   Badge,
   Button,
+  Dialog,
   EmptyState,
   PageHeader,
   Panel,
@@ -26,12 +27,15 @@ import {
   Tooltip,
   useToast,
 } from '../components/ui';
-import { Can } from '../features/auth/permissions';
+import { Can, usePermission } from '../features/auth/permissions';
 import {
   getImport,
+  getImportMapping,
   getImportPreview,
   triggerImportPreview,
 } from '../features/imports/api';
+import { MappingForm } from '../features/imports/mapping/MappingForm';
+import { ReadOnlyMappingSummary } from '../features/imports/mapping/ReadOnlyMappingSummary';
 import {
   formatBytes,
   formatImportStatusLabel,
@@ -68,13 +72,27 @@ const STEP_INDEX: Record<ImportBatchStatus, number> = {
 export function ImportDetailPage() {
   const { importId = '' } = useParams<{ importId: string }>();
   const location = useLocation();
+  const navigate = useNavigate();
   const { orgId, orgName } = useOrg();
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const canEditMappings = usePermission('mappings.edit');
 
   const initialJobId =
     (location.state as { jobId?: string } | null)?.jobId ?? null;
   const [activeJobId, setActiveJobId] = useState<string | null>(initialJobId);
+  const [hasUnsavedMappingChanges, setHasUnsavedMappingChanges] = useState(false);
+  const [confirmLeaveOpen, setConfirmLeaveOpen] = useState(false);
+
+  useEffect(() => {
+    if (!hasUnsavedMappingChanges) return;
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [hasUnsavedMappingChanges]);
 
   const orgDetailQuery = useQuery({
     queryKey: queryKeys.orgDetail(orgId),
@@ -110,6 +128,13 @@ export function ImportDetailPage() {
   const previewQuery = useQuery({
     queryKey: queryKeys.importPreview(orgId, importId),
     queryFn: () => getImportPreview(orgId, importId),
+    enabled: previewEnabled,
+    retry: false,
+  });
+
+  const mappingQuery = useQuery({
+    queryKey: queryKeys.importMapping(orgId, importId),
+    queryFn: () => getImportMapping(orgId, importId),
     enabled: previewEnabled,
     retry: false,
   });
@@ -212,6 +237,12 @@ export function ImportDetailPage() {
         <div>
           <Link
             to={`/orgs/${orgId}/imports`}
+            onClick={(e) => {
+              if (hasUnsavedMappingChanges) {
+                e.preventDefault();
+                setConfirmLeaveOpen(true);
+              }
+            }}
             className="inline-flex items-center gap-1.5 text-[12px] font-medium text-text-secondary hover:text-text-primary"
           >
             <ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.5} />
@@ -351,37 +382,133 @@ export function ImportDetailPage() {
         </Panel>
       )}
 
-      {/* Later states summary */}
-      {(batch.status === 'mapped' ||
-        batch.status === 'validated' ||
-        batch.status === 'committed') && (
-        <Panel>
-          <EmptyState
-            icon={<FileSpreadsheet className="h-4 w-4" strokeWidth={1.5} />}
-            title="Mapping, validation and commit screens arrive in the next step"
-            description="Batch structure preview is available below."
-            action={
-              batch.rowCount !== null ||
-              batch.committedRowCount !== null ? (
-                <div className="flex flex-wrap justify-center gap-4 text-[12px] text-text-secondary tabular-nums">
-                  {batch.rowCount !== null && (
-                    <span>Total rows: {batch.rowCount.toLocaleString()}</span>
-                  )}
-                  {batch.validRowCount !== null && (
-                    <span>Valid: {batch.validRowCount.toLocaleString()}</span>
-                  )}
-                  {batch.errorCount !== null && (
-                    <span>Rejected: {batch.errorCount.toLocaleString()}</span>
-                  )}
-                  {batch.committedRowCount !== null && (
-                    <span>Committed: {batch.committedRowCount.toLocaleString()}</span>
-                  )}
-                </div>
-              ) : undefined
-            }
-          />
-        </Panel>
+      {/* Column mapping */}
+      {(batch.status === 'previewed' ||
+        batch.status === 'mapped' ||
+        batch.status === 'validated') && (
+        <>
+          {(mappingQuery.isLoading || previewQuery.isLoading) && (
+            <Panel title="Column mapping">
+              <div className="flex flex-col gap-3">
+                <Skeleton className="h-8 w-full" />
+                <Skeleton className="h-8 w-full" />
+                <Skeleton className="h-8 w-2/3" />
+              </div>
+            </Panel>
+          )}
+          {mappingQuery.error && (
+            <Panel title="Column mapping">
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-[13px] text-danger">
+                  Failed to load mapping configuration.
+                </p>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => void mappingQuery.refetch()}
+                >
+                  Retry
+                </Button>
+              </div>
+            </Panel>
+          )}
+          {mappingQuery.data && preview && (
+            canEditMappings ? (
+              <MappingForm
+                orgId={orgId}
+                batch={batch}
+                preview={preview}
+                initialMapping={mappingQuery.data}
+                onSaved={() => {
+                  setHasUnsavedMappingChanges(false);
+                  void queryClient.invalidateQueries({
+                    queryKey: queryKeys.importDetail(orgId, importId),
+                  });
+                  void queryClient.invalidateQueries({
+                    queryKey: queryKeys.importMapping(orgId, importId),
+                  });
+                }}
+                onReload={() => {
+                  setHasUnsavedMappingChanges(false);
+                  void batchQuery.refetch();
+                  void mappingQuery.refetch();
+                }}
+                onDirtyChange={setHasUnsavedMappingChanges}
+              />
+            ) : (
+              <ReadOnlyMappingSummary mapping={mappingQuery.data} />
+            )
+          )}
+        </>
       )}
+
+      {/* Later states summary */}
+      {batch.status === 'committed' && (
+        <>
+          {mappingQuery.data && (
+            <ReadOnlyMappingSummary mapping={mappingQuery.data} />
+          )}
+          <Panel>
+            <EmptyState
+              icon={<FileSpreadsheet className="h-4 w-4" strokeWidth={1.5} />}
+              title="Batch committed"
+              description="All valid rows have been committed."
+              action={
+                batch.rowCount !== null ||
+                batch.committedRowCount !== null ? (
+                  <div className="flex flex-wrap justify-center gap-4 text-[12px] text-text-secondary tabular-nums">
+                    {batch.rowCount !== null && (
+                      <span>Total rows: {batch.rowCount.toLocaleString()}</span>
+                    )}
+                    {batch.validRowCount !== null && (
+                      <span>Valid: {batch.validRowCount.toLocaleString()}</span>
+                    )}
+                    {batch.errorCount !== null && (
+                      <span>Rejected: {batch.errorCount.toLocaleString()}</span>
+                    )}
+                    {batch.committedRowCount !== null && (
+                      <span>Committed: {batch.committedRowCount.toLocaleString()}</span>
+                    )}
+                  </div>
+                ) : undefined
+              }
+            />
+          </Panel>
+        </>
+      )}
+
+      <Dialog
+        open={confirmLeaveOpen}
+        onOpenChange={setConfirmLeaveOpen}
+        title="Discard unsaved mapping changes?"
+        description="You have unsaved changes to this column mapping. Leaving now will discard them."
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => setConfirmLeaveOpen(false)}
+            >
+              Keep editing
+            </Button>
+            <Button
+              type="button"
+              onClick={() => {
+                setHasUnsavedMappingChanges(false);
+                setConfirmLeaveOpen(false);
+                navigate(`/orgs/${orgId}/imports`);
+              }}
+            >
+              Discard changes
+            </Button>
+          </div>
+        }
+      >
+        <p className="text-[13px] text-text-secondary">
+          Save your mapping first if you want to keep these edits.
+        </p>
+      </Dialog>
 
       {/* Preview panel */}
       {previewEnabled && (
@@ -445,7 +572,12 @@ export function ImportDetailPage() {
                 </ul>
               )}
 
-              <div className="max-h-[420px] w-full overflow-auto rounded-[var(--radius-md)] border border-border">
+              <div
+                tabIndex={0}
+                role="region"
+                aria-label="File preview rows"
+                className="max-h-[420px] w-full overflow-auto rounded-[var(--radius-md)] border border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              >
                 <table className="w-full border-collapse text-left text-[12px] leading-5">
                   <thead className="sticky top-0 z-10 border-b border-border bg-surface-subtle">
                     <tr>

@@ -547,6 +547,12 @@ export const getImportMappingResponseSchema = z.object({
 
 export type GetImportMappingResponse = z.infer<typeof getImportMappingResponseSchema>;
 
+export const checkImportMappingRequestSchema = z.object({
+  profile: mappingProfileSchema,
+});
+
+export type CheckImportMappingRequest = z.infer<typeof checkImportMappingRequestSchema>;
+
 export const putImportMappingRequestSchema = z.object({
   profile: mappingProfileSchema,
   saveAsProfile: z.boolean().default(true),

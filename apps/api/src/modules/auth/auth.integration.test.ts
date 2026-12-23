@@ -475,6 +475,12 @@ describe('Auth, CSRF, Lockout, Tenancy & RBAC integration (reconly_test)', () =>
         expectedSuccessStatus: 428,
       },
       {
+        method: 'post',
+        pathTemplate: '/api/v1/orgs/:orgId/imports/00000000-0000-4000-8000-000000000099/mapping/check',
+        action: 'mappings.edit',
+        expectedSuccessStatus: 422,
+      },
+      {
         method: 'get',
         pathTemplate: '/api/v1/orgs/:orgId/imports/00000000-0000-4000-8000-000000000099/validation',
         action: 'data.view',

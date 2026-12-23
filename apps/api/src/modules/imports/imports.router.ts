@@ -1,11 +1,13 @@
 import { createHash, randomUUID } from 'node:crypto';
 import {
   canonicalFieldCatalogue,
+  checkImportMappingRequestSchema,
   getImportMappingResponseSchema,
   getImportPreviewResponseSchema,
   getImportValidationResponseSchema,
   importBatchSchema,
   importBatchesListResponseSchema,
+  mappingCheckSchema,
   putImportMappingRequestSchema,
   putImportMappingResponseSchema,
   triggerImportCommitResponseSchema,
@@ -41,7 +43,10 @@ import { enqueueJob } from '../jobs/jobs.service.js';
 import { sourcesRepo } from '../sources/sources.repo.js';
 import { importsRepo } from './imports.repo.js';
 import { runMappingCheck } from './mapping/mapping-check.js';
-import { mappingRepo } from './mapping/mapping.repo.js';
+import {
+  mappingRepo,
+  validateProfileAgainstBatchPreview,
+} from './mapping/mapping.repo.js';
 import { suggestMapping } from './mapping/suggest.js';
 import {
   SNIFF_BYTES,
@@ -53,6 +58,8 @@ import {
 
 export const IMPORT_UPLOAD_RATE_LIMIT_MAX = 20;
 export const IMPORT_UPLOAD_RATE_LIMIT_WINDOW_MS = 60 * 60_000;
+export const MAPPING_CHECK_RATE_LIMIT_MAX = 60;
+export const MAPPING_CHECK_RATE_LIMIT_WINDOW_MS = 60_000;
 
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -414,6 +421,26 @@ export function createImportsRouter(deps: {
         },
       });
 
+  const mappingCheckRateLimiter: RequestHandler = deps.disableRateLimit
+    ? (_req, _res, next) => next()
+    : rateLimit({
+        windowMs: MAPPING_CHECK_RATE_LIMIT_WINDOW_MS,
+        limit: MAPPING_CHECK_RATE_LIMIT_MAX,
+        standardHeaders: true,
+        legacyHeaders: false,
+        keyGenerator: (req) => `${req.tenant?.userId ?? ipKeyGenerator(req.ip ?? '127.0.0.1')}`,
+        handler: (_req, _res, next) => {
+          next(
+            new AppError({
+              status: 429,
+              code: 'too_many_attempts',
+              title: 'Too Many Requests',
+              detail: 'Mapping check rate limit exceeded. Please try again shortly.',
+            }),
+          );
+        },
+      });
+
   router.get('/', requirePermission('data.view'), async (req, res, next) => {
     try {
       const tenant = req.tenant!;
@@ -704,6 +731,89 @@ export function createImportsRouter(deps: {
       next(err);
     }
   });
+
+  router.post(
+    '/:batchId/mapping/check',
+    deps.csrfMiddleware,
+    requirePermission('mappings.edit'),
+    mappingCheckRateLimiter,
+    async (req, res, next) => {
+      try {
+        const tenant = req.tenant!;
+        const batchId = typeof req.params.batchId === 'string' ? req.params.batchId : '';
+        if (!UUID_REGEX.test(batchId)) {
+          throw new AppError({
+            status: 404,
+            code: 'not_found',
+            title: 'Not Found',
+            detail: 'Import batch not found',
+          });
+        }
+
+        const parsedBody = checkImportMappingRequestSchema.safeParse(req.body);
+        if (!parsedBody.success) {
+          throw new AppError({
+            status: 422,
+            code: 'validation_failed',
+            title: 'Validation Failed',
+            detail: 'Mapping profile validation failed',
+            errors: parsedBody.error.issues.map((issue) => ({
+              field: issue.path.join('.') || 'body',
+              code: 'validation_failed',
+              message: issue.message,
+            })),
+          });
+        }
+
+        const ctx = await mappingRepo.getBatchMappingContext(deps.pool, tenant, batchId);
+        if (!ctx) {
+          throw new AppError({
+            status: 404,
+            code: 'not_found',
+            title: 'Not Found',
+            detail: 'Import batch not found',
+          });
+        }
+
+        if (
+          ctx.status !== 'previewed' &&
+          ctx.status !== 'mapped' &&
+          ctx.status !== 'validated'
+        ) {
+          throw new AppError({
+            status: 409,
+            code: 'import_state_invalid',
+            title: 'Conflict',
+            detail: `Cannot check mapping while batch is in status "${ctx.status}"`,
+          });
+        }
+
+        if (!ctx.preview) {
+          throw new AppError({
+            status: 409,
+            code: 'import_state_invalid',
+            title: 'Conflict',
+            detail: 'Batch preview is not available',
+          });
+        }
+
+        validateProfileAgainstBatchPreview(
+          parsedBody.data.profile,
+          ctx.sourceKind,
+          ctx.preview,
+        );
+
+        const check = runMappingCheck(
+          parsedBody.data.profile,
+          ctx.preview,
+          ctx.orgDefaults,
+        );
+        res.status(200).json(mappingCheckSchema.parse(check));
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
 
   router.put(
     '/:batchId/mapping',

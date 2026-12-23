@@ -46,6 +46,72 @@ function mapPreviewDateFormatToProfile(candidate: string): string {
   return candidate === 'ISO-8601' ? 'ISO8601' : candidate;
 }
 
+export function validateProfileAgainstBatchPreview(
+  profile: MappingProfile,
+  sourceKind: DataSourceKind,
+  preview: ImportPreview,
+): void {
+  if (profile.sourceKind !== sourceKind) {
+    throw new AppError({
+      status: 422,
+      code: 'validation_failed',
+      title: 'Validation Failed',
+      detail: 'Mapping profile validation failed',
+      errors: [
+        {
+          field: 'sourceKind',
+          code: 'source_kind_mismatch',
+          message: `Profile sourceKind "${profile.sourceKind}" does not match source kind "${sourceKind}"`,
+        },
+      ],
+    });
+  }
+
+  const previewColsByName = new Map(preview.columns.map((c) => [c.name, c]));
+  const colErrors: Array<{ field: string; code: string; message: string }> = [];
+
+  for (const ref of collectReferencedColumns(profile)) {
+    if (!previewColsByName.has(ref.column)) {
+      colErrors.push({
+        field: ref.field,
+        code: 'mapping_column_not_found',
+        message: `Column "${ref.column}" does not exist in batch headers`,
+      });
+    }
+  }
+
+  const checkDateCandidates = (
+    dateSpec: { column: string; format: string } | undefined,
+    fieldPath: string,
+  ) => {
+    if (!dateSpec) return;
+    const col = previewColsByName.get(dateSpec.column);
+    if (col && col.dateFormatCandidates && col.dateFormatCandidates.length > 0) {
+      const allowed = col.dateFormatCandidates.map(mapPreviewDateFormatToProfile);
+      if (!allowed.includes(dateSpec.format)) {
+        colErrors.push({
+          field: fieldPath,
+          code: 'date_format_not_in_candidates',
+          message: `Date format "${dateSpec.format}" is not among detected candidates (${allowed.join(', ')})`,
+        });
+      }
+    }
+  };
+
+  checkDateCandidates(profile.dates.occurredAt, 'dates.occurredAt.format');
+  checkDateCandidates(profile.dates.valueDate, 'dates.valueDate.format');
+
+  if (colErrors.length > 0) {
+    throw new AppError({
+      status: 422,
+      code: 'validation_failed',
+      title: 'Validation Failed',
+      detail: 'Mapping profile does not match batch preview',
+      errors: colErrors,
+    });
+  }
+}
+
 function collectReferencedColumns(
   profile: MappingProfile,
 ): Array<{ field: string; column: string }> {
@@ -309,67 +375,7 @@ export const mappingRepo = {
       });
     }
 
-    if (params.profile.sourceKind !== batch.source_kind) {
-      throw new AppError({
-        status: 422,
-        code: 'validation_failed',
-        title: 'Validation Failed',
-        detail: 'Mapping profile validation failed',
-        errors: [
-          {
-            field: 'sourceKind',
-            code: 'source_kind_mismatch',
-            message: `Profile sourceKind "${params.profile.sourceKind}" does not match source kind "${batch.source_kind}"`,
-          },
-        ],
-      });
-    }
-
-    const previewColsByName = new Map(
-      batch.preview.columns.map((c) => [c.name, c]),
-    );
-    const colErrors: Array<{ field: string; code: string; message: string }> = [];
-
-    for (const ref of collectReferencedColumns(params.profile)) {
-      if (!previewColsByName.has(ref.column)) {
-        colErrors.push({
-          field: ref.field,
-          code: 'mapping_column_not_found',
-          message: `Column "${ref.column}" does not exist in batch headers`,
-        });
-      }
-    }
-
-    const checkDateCandidates = (
-      dateSpec: { column: string; format: string } | undefined,
-      fieldPath: string,
-    ) => {
-      if (!dateSpec) return;
-      const col = previewColsByName.get(dateSpec.column);
-      if (col && col.dateFormatCandidates && col.dateFormatCandidates.length > 0) {
-        const allowed = col.dateFormatCandidates.map(mapPreviewDateFormatToProfile);
-        if (!allowed.includes(dateSpec.format)) {
-          colErrors.push({
-            field: fieldPath,
-            code: 'date_format_not_in_candidates',
-            message: `Date format "${dateSpec.format}" is not among detected candidates (${allowed.join(', ')})`,
-          });
-        }
-      }
-    };
-
-    checkDateCandidates(params.profile.dates.occurredAt, 'dates.occurredAt.format');
-    checkDateCandidates(params.profile.dates.valueDate, 'dates.valueDate.format');
-
-    if (colErrors.length > 0) {
-      throw new AppError({
-        status: 422,
-        code: 'validation_failed',
-        title: 'Validation Failed',
-        detail: 'Mapping profile does not match batch preview',
-        errors: colErrors,
-      });
-    }
+    validateProfileAgainstBatchPreview(params.profile, batch.source_kind, batch.preview);
 
     let profileId: string | null = null;
     let profileVersion: number | null = null;

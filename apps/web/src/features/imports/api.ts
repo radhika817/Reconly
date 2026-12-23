@@ -1,15 +1,22 @@
 import {
+  getImportMappingResponseSchema,
   getImportPreviewResponseSchema,
   importBatchSchema,
   importBatchesListResponseSchema,
   jobResponseSchema,
+  mappingCheckSchema,
+  putImportMappingResponseSchema,
   sourcesListResponseSchema,
   triggerImportPreviewResponseSchema,
   uploadImportResponseSchema,
+  type GetImportMappingResponse,
   type GetImportPreviewResponse,
   type ImportBatch,
   type ImportBatchesListResponse,
   type JobResponse,
+  type MappingCheck,
+  type MappingProfile,
+  type PutImportMappingResponse,
   type SourcesListResponse,
   type TriggerImportPreviewResponse,
   type UploadImportResponse,
@@ -91,6 +98,52 @@ export async function triggerImportPreview(
 export async function getJob(orgId: string, jobId: string): Promise<JobResponse> {
   return apiFetch(`/orgs/${orgId}/jobs/${jobId}`, {
     schema: jobResponseSchema,
+  });
+}
+
+export async function getImportMapping(
+  orgId: string,
+  importId: string,
+): Promise<GetImportMappingResponse> {
+  const data = await apiFetch(`/orgs/${orgId}/imports/${importId}/mapping`, {
+    schema: getImportMappingResponseSchema,
+  });
+  return data as GetImportMappingResponse;
+}
+
+export async function checkImportMapping(
+  orgId: string,
+  importId: string,
+  profile: MappingProfile,
+): Promise<MappingCheck> {
+  return apiFetch(`/orgs/${orgId}/imports/${importId}/mapping/check`, {
+    method: 'POST',
+    body: { profile },
+    schema: mappingCheckSchema,
+  });
+}
+
+export async function putImportMapping(
+  orgId: string,
+  importId: string,
+  params: {
+    profile: MappingProfile;
+    saveAsProfile: boolean;
+    version: number;
+    idempotencyKey?: string;
+  },
+): Promise<PutImportMappingResponse> {
+  return apiFetch(`/orgs/${orgId}/imports/${importId}/mapping`, {
+    method: 'PUT',
+    headers: {
+      'If-Match': String(params.version),
+      ...(params.idempotencyKey ? { 'Idempotency-Key': params.idempotencyKey } : {}),
+    },
+    body: {
+      profile: params.profile,
+      saveAsProfile: params.saveAsProfile,
+    },
+    schema: putImportMappingResponseSchema,
   });
 }
 

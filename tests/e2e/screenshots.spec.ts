@@ -86,6 +86,45 @@ test.describe('Phase 1 Step 5 Screenshots', () => {
 
     await page.setViewportSize({ width: 375, height: 812 });
     await page.screenshot({ path: path.join(screenshotsDir, 'import-detail-375.png') });
+
+    // 7. Phase 2 Step 7b: Mapping form & check panel (1280x800 & 375x812)
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const listRes = await page.request.get(`/api/v1/orgs/${acmeId}/imports`);
+    const listBody = (await listRes.json()) as {
+      items: Array<{ id: string; status: string; kind: string }>;
+    };
+    const gatewayBatch =
+      listBody.items.find((b) => b.status === 'previewed' && b.kind === 'gateway') ??
+      listBody.items.find((b) => b.status === 'previewed') ??
+      listBody.items.find(
+        (b) =>
+          b.kind === 'gateway' &&
+          (b.status === 'mapped' || b.status === 'validated'),
+      );
+    if (gatewayBatch) {
+      await page.goto(`/orgs/${acmeId}/imports/${gatewayBatch.id}`);
+      await expect(page.getByRole('button', { name: 'Save mapping' })).toBeVisible();
+      const mappingHeading = page.getByRole('heading', { name: 'Column mapping' });
+      await mappingHeading.scrollIntoViewIfNeeded();
+      await page.screenshot({
+        path: path.join(screenshotsDir, 'import-mapping-gateway.png'),
+      });
+
+      const resultsHeading = page.getByRole('heading', {
+        name: 'Normalization dry run',
+      });
+      await expect(resultsHeading).toBeVisible();
+      await resultsHeading.scrollIntoViewIfNeeded();
+      await page.screenshot({
+        path: path.join(screenshotsDir, 'import-mapping-results.png'),
+      });
+
+      await page.setViewportSize({ width: 375, height: 812 });
+      await mappingHeading.scrollIntoViewIfNeeded();
+      await page.screenshot({
+        path: path.join(screenshotsDir, 'import-mapping-375.png'),
+      });
+    }
   });
 });
 

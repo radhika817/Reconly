@@ -12,5 +12,7 @@ export const queryKeys = {
     ['org', orgId, 'imports', importId] as const,
   importPreview: (orgId: string, importId: string) =>
     ['org', orgId, 'imports', importId, 'preview'] as const,
+  importMapping: (orgId: string, importId: string) =>
+    ['org', orgId, 'imports', importId, 'mapping'] as const,
   job: (orgId: string, jobId: string) => ['org', orgId, 'jobs', jobId] as const,
 };
