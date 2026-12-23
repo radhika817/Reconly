@@ -123,7 +123,7 @@ export function buildPreview(
     });
   }
 
-  const truncated = Boolean(options.wasByteTruncated || sample.hasMoreRecords);
+  const moreRowsAvailable = Boolean(options.wasByteTruncated || sample.hasMoreRecords);
 
   const preview: ImportPreview = {
     encoding: {
@@ -140,16 +140,10 @@ export function buildPreview(
     columns,
     rows: sample.rows,
     previewRowCount: sample.rows.length,
-    truncated,
+    moreRowsAvailable,
+    truncated: false,
     warnings,
   };
-
-  if (truncated) {
-    warnings.push({
-      code: 'preview_truncated',
-      message: 'Preview output was truncated to fit sample limits',
-    });
-  }
 
   while (
     Buffer.byteLength(JSON.stringify(preview), 'utf8') > maxJsonBytes &&
@@ -157,11 +151,12 @@ export function buildPreview(
   ) {
     preview.rows.pop();
     preview.previewRowCount = preview.rows.length;
+    preview.moreRowsAvailable = true;
     if (!preview.truncated) {
       preview.truncated = true;
       warnings.push({
         code: 'preview_truncated',
-        message: 'Preview output was truncated to fit sample limits',
+        message: 'Preview output was truncated to fit the 512 KiB size limit',
       });
     }
   }

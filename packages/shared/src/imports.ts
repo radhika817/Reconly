@@ -118,6 +118,7 @@ export const importPreviewSchema = z.object({
   columns: z.array(importPreviewColumnSchema),
   rows: z.array(z.array(z.string())).max(50),
   previewRowCount: z.number().int().nonnegative().max(50),
+  moreRowsAvailable: z.boolean(),
   truncated: z.boolean(),
   warnings: z.array(importPreviewWarningSchema),
 });
@@ -143,6 +144,8 @@ export const importBatchSchema = z.object({
   rowCount: z.number().int().nonnegative().nullable(),
   errorCount: z.number().int().nonnegative().nullable(),
   failure: importBatchFailureSchema.nullable(),
+  mappingProfileId: z.string().uuid().nullable(),
+  mappedAt: z.string().nullable(),
   uploadedBy: z.object({
     id: z.string().uuid(),
     email: z.string().email(),

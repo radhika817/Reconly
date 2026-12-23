@@ -52,13 +52,23 @@ Note: `MAX_UPLOAD_LINES_HARD` is an early streaming abuse bound; exact 200k-row 
 | `columns` | `array` | `{ index, name, normalizedName, detectedType, numberFormat?, dateFormatCandidates?, nonEmptyCount, emptyCount, formulaLikeCount }` |
 | `rows` | `string[][]` | Up to 50 data records |
 | `previewRowCount` | `number` | Number of rows in `rows` |
-| `truncated` | `boolean` | `true` if sample exceeded byte, row, or 512 KiB JSON limits |
+| `moreRowsAvailable` | `boolean` | `true` when the file has more records beyond the 50-row preview |
+| `truncated` | `boolean` | `true` only when the 512 KiB JSON size cap forced preview rows to be dropped |
 | `warnings` | `array` | `{ code, message, record? }` |
 
 ### Warning & Failure Codes
 
 - **Warning codes:** `encoding_assumed`, `delimiter_low_confidence`, `single_column`, `duplicate_header`, `empty_header`, `ragged_row`, `formula_like_cells`, `no_data_rows`, `preview_truncated`, `cell_truncated`, `mixed_line_endings`.
 - **Batch failure codes (non-retryable):** `storage_file_missing`, `empty_or_no_header`, `too_many_columns`, `csv_parse_error`, `batch_not_found`.
+
+## Mapping Contract
+
+- **List source profiles:** `GET /api/v1/orgs/:orgId/sources/:sourceId/mapping-profiles` (`data.view`) returns the latest version and count per `headerFingerprint`. `GET .../mapping-profiles/:fingerprint` returns all versions.
+- **Get batch mapping & dry-run check:** `GET /api/v1/orgs/:orgId/imports/:id/mapping` (`data.view`, requires batch status `>= previewed`) returns `{ status, fieldCatalogue, current: { origin, profile, profileVersion, needsConfirmation, fieldConfidence, notes }, check }`. Precedence: batch snapshot (`batch`) → latest saved profile (`saved`) → suggestion engine (`suggested`).
+- **Apply & optionally save mapping:** `PUT /api/v1/orgs/:orgId/imports/:id/mapping` (`mappings.edit`, requires `If-Match: <batchVersion>`, supports `Idempotency-Key`) validates `{ profile, saveAsProfile }` against the batch preview, optionally inserts a new immutable version in `mapping_profiles` (or reuses an existing row with identical canonical `config_hash`), stores `mapping_snapshot` on `import_batches`, moves status to `mapped`, and returns `200 OK` `{ batch, profileId, profileVersion, check }`. Errors: `428 precondition_required`, `409 version_conflict` / `import_state_invalid`, `422 validation_failed` (`mapping_column_not_found`, `date_format_not_in_candidates`, `source_kind_mismatch`), `404 not_found`.
+- **Amount modes:** `single`, `debit_credit` (bank), `gross_fee_tax_net` (gateway). `unit` is `major_decimal` or `minor_integer`; `grouping` is `none`, `western`, `indian`, or `auto`. Only `.` decimal separator is supported in v1.
+- **Direction & date rules:** Gateway direction derives from `kind` (`payment`/`settlement` → `credit`, `refund`/`chargeback` → `debit`). Bank direction derives from `debit_credit`. Dates use integer calendar checks and IANA timezone resolution via `Intl.DateTimeFormat` (DST gap → `nonexistent_local_time`; DST overlap → earlier instant with `ambiguous_local_time` warning).
+- **Issue codes:** `missing_required_field`, `invalid_amount`, `amount_precision_loss`, `amount_not_positive`, `amount_out_of_range`, `invalid_currency`, `invalid_date`, `nonexistent_local_time`, `ambiguous_local_time`, `unknown_kind`, `invalid_direction`, `debit_and_credit_both`, `debit_and_credit_neither`, `ragged_row`, `net_mismatch`.
 
 ## Deduplication & Storage Layout
 
@@ -72,7 +82,7 @@ Because `pgboss` schema tables are not covered by PostgreSQL RLS, any background
 
 ## Intentionally Deferred (Later Phase 2 Steps)
 
-- Column mapping editor (`mapped`)
-- Row-level validation (`validated`)
-- Idempotent transaction commit (`committed`)
+- Row-level full-file validation (`validated`)
+- `raw_records` and `transactions` tables + idempotent commit (`committed`)
+- Imports & Mapping Web UI
 - Authenticated file download endpoint

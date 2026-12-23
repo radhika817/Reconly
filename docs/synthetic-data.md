@@ -125,3 +125,127 @@ Measured on this machine using streaming writes (`generateDatasetToDir`) and str
 - Single bank statement CSV format.
 - No partial refunds.
 
+## Verified Mapping Profiles & Issue Mapping
+
+All three sample CSV formats (`samples/gateway-transactions.csv`, `samples/format-b/gateway-transactions.csv`, and `samples/bank-statement.csv`) have been verified end-to-end against `samples/ground-truth.json` in `apps/api/src/modules/imports/mapping/mapping.unit.test.ts`.
+
+### Generator `expectedValidation` to Normalizer `RowIssueCode`
+
+| `expectedValidation` | `RowIssueCode` |
+| --- | --- |
+| `invalid_amount` | `invalid_amount` |
+| `excess_decimal_precision` | `amount_precision_loss` |
+| `unsupported_currency` | `invalid_currency` |
+| `invalid_date` | `invalid_date` |
+| `missing_required_reference` | `missing_required_field` |
+| `valid` | `—` (valid; formula prefixes preserved as text) |
+
+### Confirmed Profile: Gateway Format A
+
+```json
+{
+  "schemaVersion": 1,
+  "sourceKind": "gateway",
+  "fields": {
+    "externalId": { "column": "txn_id" },
+    "reference": { "column": "reference" },
+    "referenceAlt": { "column": "order_ref" },
+    "settlementId": { "column": "settlement_id" },
+    "description": { "column": "description" },
+    "status": { "column": "status" },
+    "kind": { "column": "kind" }
+  },
+  "referenceOptions": { "trim": true, "uppercase": true, "stripPrefixes": [] },
+  "amount": {
+    "mode": "gross_fee_tax_net",
+    "grossColumn": "gross_amount",
+    "feeColumn": "fee",
+    "taxColumn": "tax",
+    "netColumn": "net_amount",
+    "unit": "major_decimal",
+    "grouping": "none",
+    "stripSymbols": []
+  },
+  "currency": { "column": "currency" },
+  "direction": { "source": "kind" },
+  "kindMap": {
+    "payment": "payment",
+    "refund": "refund",
+    "chargeback": "chargeback",
+    "settlement": "settlement"
+  },
+  "dates": {
+    "timezone": "Asia/Kolkata",
+    "occurredAt": { "column": "created_at", "format": "ISO8601" }
+  }
+}
+```
+
+### Confirmed Profile: Gateway Format B
+
+```json
+{
+  "schemaVersion": 1,
+  "sourceKind": "gateway",
+  "fields": {
+    "externalId": { "column": "Transaction Id" },
+    "reference": { "column": "Payment Ref" },
+    "settlementId": { "column": "Settlement Batch" },
+    "description": { "column": "Notes" },
+    "kind": { "column": "Type" }
+  },
+  "referenceOptions": { "trim": true, "uppercase": true, "stripPrefixes": [] },
+  "amount": {
+    "mode": "gross_fee_tax_net",
+    "grossColumn": "Amount",
+    "feeColumn": "Fee",
+    "taxColumn": "GST",
+    "netColumn": "Net",
+    "unit": "minor_integer",
+    "grouping": "none",
+    "stripSymbols": []
+  },
+  "currency": { "column": "Currency Code" },
+  "direction": { "source": "kind" },
+  "kindMap": {
+    "payment": "payment",
+    "refund": "refund",
+    "chargeback": "chargeback",
+    "settlement": "settlement"
+  },
+  "dates": {
+    "timezone": "Asia/Kolkata",
+    "occurredAt": { "column": "Created", "format": "DD-MM-YYYY HH:mm" }
+  }
+}
+```
+
+### Confirmed Profile: Bank Statement
+
+```json
+{
+  "schemaVersion": 1,
+  "sourceKind": "bank",
+  "fields": {
+    "externalId": { "column": "utr" },
+    "reference": { "column": "reference" },
+    "description": { "column": "narration" }
+  },
+  "referenceOptions": { "trim": true, "uppercase": true, "stripPrefixes": [] },
+  "amount": {
+    "mode": "debit_credit",
+    "debitColumn": "debit",
+    "creditColumn": "credit",
+    "unit": "major_decimal",
+    "grouping": "auto",
+    "stripSymbols": []
+  },
+  "currency": { "fixed": "INR" },
+  "direction": { "source": "debit_credit" },
+  "dates": {
+    "timezone": "Asia/Kolkata",
+    "valueDate": { "column": "value_date", "format": "DD/MM/YYYY" }
+  }
+}
+```
+

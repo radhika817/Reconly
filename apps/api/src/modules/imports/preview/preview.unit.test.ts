@@ -276,10 +276,19 @@ describe('CSV preview unit tests', () => {
     expect(headerOnly.previewRowCount).toBe(0);
     expect(headerOnly.warnings.some((w) => w.code === 'no_data_rows')).toBe(true);
 
+    // >50 rows under 512 KiB cap: moreRowsAvailable true, truncated false, no preview_truncated warning
+    const sixtyRows = ['a,b', ...Array.from({ length: 60 }, (_, i) => `${i},val`)].join('\n');
+    const underCap = buildPreview(sixtyRows);
+    expect(underCap.previewRowCount).toBe(50);
+    expect(underCap.moreRowsAvailable).toBe(true);
+    expect(underCap.truncated).toBe(false);
+    expect(underCap.warnings.some((w) => w.code === 'preview_truncated')).toBe(false);
+
     // 512 KiB cap (test with a smaller maxJsonBytes to verify row dropping)
     const manyRows = ['a,b', ...Array.from({ length: 20 }, (_, i) => `${i},${'y'.repeat(100)}`)].join('\n');
     const capped = buildPreview(manyRows, { maxJsonBytes: 1200 });
     expect(capped.truncated).toBe(true);
+    expect(capped.moreRowsAvailable).toBe(true);
     expect(capped.previewRowCount).toBeLessThan(20);
     expect(capped.warnings.some((w) => w.code === 'preview_truncated')).toBe(true);
   });

@@ -1,10 +1,15 @@
 import { createHash, randomUUID } from 'node:crypto';
 import {
+  canonicalFieldCatalogue,
+  getImportMappingResponseSchema,
   getImportPreviewResponseSchema,
   importBatchSchema,
   importBatchesListResponseSchema,
+  putImportMappingRequestSchema,
+  putImportMappingResponseSchema,
   triggerImportPreviewResponseSchema,
   uploadImportResponseSchema,
+  type PutImportMappingResponse,
   type TenantContext,
   type TriggerImportPreviewResponse,
   type UploadImportResponse,
@@ -18,6 +23,7 @@ import { withTenant } from '../../db/tenant.js';
 import { AppError } from '../../http/errors.js';
 import {
   ConcurrentIdempotencyConflictError,
+  canonicalJson,
   resolveConcurrentIdempotencyReplay,
   validateIdempotencyKey,
   withIdempotency,
@@ -29,6 +35,9 @@ import { createJobRegistry } from '../jobs/jobs.registry.js';
 import { enqueueJob } from '../jobs/jobs.service.js';
 import { sourcesRepo } from '../sources/sources.repo.js';
 import { importsRepo } from './imports.repo.js';
+import { runMappingCheck } from './mapping/mapping-check.js';
+import { mappingRepo } from './mapping/mapping.repo.js';
+import { suggestMapping } from './mapping/suggest.js';
 import {
   SNIFF_BYTES,
   createIncrementalHasher,
@@ -588,6 +597,313 @@ export function createImportsRouter(deps: {
         let outcome: Awaited<ReturnType<typeof runTrigger>>;
         try {
           outcome = await runTrigger();
+        } catch (err) {
+          if (err instanceof ConcurrentIdempotencyConflictError) {
+            const replay = await resolveConcurrentIdempotencyReplay(deps.pool, tenant, err);
+            if (replay) {
+              res.setHeader('Idempotent-Replayed', 'true');
+              res.status(replay.status).json(replay.body);
+              return;
+            }
+          }
+          throw err;
+        }
+
+        if (outcome.replayed) {
+          res.setHeader('Idempotent-Replayed', 'true');
+        }
+        res.status(outcome.status).json(outcome.body);
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
+
+  router.get('/:batchId/mapping', requirePermission('data.view'), async (req, res, next) => {
+    try {
+      const tenant = req.tenant!;
+      const batchId = typeof req.params.batchId === 'string' ? req.params.batchId : '';
+      if (!UUID_REGEX.test(batchId)) {
+        throw new AppError({
+          status: 404,
+          code: 'not_found',
+          title: 'Not Found',
+          detail: 'Import batch not found',
+        });
+      }
+
+      const ctx = await mappingRepo.getBatchMappingContext(deps.pool, tenant, batchId);
+      if (!ctx) {
+        throw new AppError({
+          status: 404,
+          code: 'not_found',
+          title: 'Not Found',
+          detail: 'Import batch not found',
+        });
+      }
+
+      if (ctx.status === 'uploaded' || ctx.status === 'failed' || !ctx.preview) {
+        throw new AppError({
+          status: 409,
+          code: 'import_state_invalid',
+          title: 'Conflict',
+          detail: `Mapping is unavailable while batch is in status "${ctx.status}"`,
+        });
+      }
+
+      const fieldCatalogue = canonicalFieldCatalogue(ctx.sourceKind);
+
+      let origin: 'batch' | 'saved' | 'suggested' | null = null;
+      let profile = null;
+      let profileVersion: number | null = null;
+      let needsConfirmation: string[] = [];
+      let fieldConfidence: Record<string, 'high' | 'medium' | 'low'> = {};
+      let notes: string[] = [];
+
+      if (ctx.mappingSnapshot) {
+        origin = 'batch';
+        profile = ctx.mappingSnapshot;
+      } else if (ctx.savedLatest) {
+        origin = 'saved';
+        profile = ctx.savedLatest.config;
+        profileVersion = ctx.savedLatest.version;
+      } else {
+        const suggestion = suggestMapping(ctx.sourceKind, ctx.preview, ctx.orgDefaults);
+        origin = 'suggested';
+        profile = suggestion.profile;
+        needsConfirmation = suggestion.needsConfirmation;
+        fieldConfidence = suggestion.fieldConfidence;
+        notes = suggestion.notes;
+      }
+
+      const check = profile
+        ? runMappingCheck(profile, ctx.preview, ctx.orgDefaults)
+        : null;
+
+      res.status(200).json(
+        getImportMappingResponseSchema.parse({
+          status: ctx.status,
+          fieldCatalogue,
+          current: {
+            origin,
+            profile,
+            profileVersion,
+            needsConfirmation,
+            fieldConfidence,
+            notes,
+          },
+          check,
+        }),
+      );
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.put(
+    '/:batchId/mapping',
+    deps.csrfMiddleware,
+    requirePermission('mappings.edit'),
+    async (req, res, next) => {
+      const tenant = req.tenant!;
+      const rawIdempotencyKey = req.header('idempotency-key');
+      if (rawIdempotencyKey !== undefined) {
+        try {
+          validateIdempotencyKey(rawIdempotencyKey);
+        } catch (err) {
+          next(err);
+          return;
+        }
+      }
+
+      const batchId = typeof req.params.batchId === 'string' ? req.params.batchId : '';
+      if (!UUID_REGEX.test(batchId)) {
+        next(
+          new AppError({
+            status: 404,
+            code: 'not_found',
+            title: 'Not Found',
+            detail: 'Import batch not found',
+          }),
+        );
+        return;
+      }
+
+      const rawIfMatch = req.header('if-match');
+      if (rawIfMatch === undefined || rawIfMatch.trim().length === 0) {
+        next(
+          new AppError({
+            status: 428,
+            code: 'precondition_required',
+            title: 'Precondition Required',
+            detail: 'If-Match header with batch version is required',
+          }),
+        );
+        return;
+      }
+
+      const cleanedIfMatch = rawIfMatch.trim().replace(/^W\//i, '').replace(/^"(.*)"$/, '$1');
+      if (!/^[1-9]\d*$/.test(cleanedIfMatch)) {
+        next(
+          new AppError({
+            status: 422,
+            code: 'validation_failed',
+            title: 'Validation Failed',
+            detail: 'If-Match header must be a positive integer batch version',
+          }),
+        );
+        return;
+      }
+      const expectedVersion = Number.parseInt(cleanedIfMatch, 10);
+
+      const parsedBody = putImportMappingRequestSchema.safeParse(req.body);
+      if (!parsedBody.success) {
+        next(
+          new AppError({
+            status: 422,
+            code: 'validation_failed',
+            title: 'Validation Failed',
+            detail: 'Mapping profile validation failed',
+            errors: parsedBody.error.issues.map((issue) => ({
+              field: issue.path.join('.') || 'body',
+              code: 'validation_failed',
+              message: issue.message,
+            })),
+          }),
+        );
+        return;
+      }
+
+      const runPut = async (): Promise<{
+        status: number;
+        body: PutImportMappingResponse;
+        replayed: boolean;
+      }> => {
+        return withTenant(deps.pool, tenant, async (client) => {
+          const doApply = async (): Promise<{
+            status: number;
+            body: PutImportMappingResponse;
+          }> => {
+            const applied = await mappingRepo.applyBatchMapping(client, tenant, {
+              batchId,
+              expectedVersion,
+              profile: parsedBody.data.profile,
+              saveAsProfile: parsedBody.data.saveAsProfile,
+              requestId: req.requestId,
+            });
+
+            // Read updated batch inside the same transaction so uncommitted version+1 is visible
+            const batchInTx = await client.query<{
+              id: string;
+              source_id: string;
+              source_name: string;
+              kind: 'gateway' | 'bank';
+              original_filename: string;
+              size_bytes: string | number;
+              file_sha256: string;
+              status: 'uploaded' | 'previewed' | 'mapped' | 'validated' | 'committed' | 'failed' | 'cancelled';
+              row_count: string | number | null;
+              error_count: string | number | null;
+              failure_code: string | null;
+              failure_message: string | null;
+              mapping_profile_id: string | null;
+              mapped_at: Date | null;
+              uploaded_by: string;
+              uploader_email: string;
+              uploader_display_name: string;
+              created_at: Date;
+              updated_at: Date;
+              version: number;
+            }>(
+              `SELECT ib.id, ib.source_id, ds.name AS source_name, ds.kind,
+                      ib.original_filename, ib.size_bytes, ib.file_sha256, ib.status,
+                      ib.row_count, ib.error_count, ib.failure_code, ib.failure_message,
+                      ib.mapping_profile_id, ib.mapped_at,
+                      ib.uploaded_by, u.email AS uploader_email, u.display_name AS uploader_display_name,
+                      ib.created_at, ib.updated_at, ib.version
+               FROM import_batches ib
+               INNER JOIN data_sources ds ON ds.id = ib.source_id AND ds.org_id = ib.org_id
+               INNER JOIN users u ON u.id = ib.uploaded_by
+               WHERE ib.id = $1`,
+              [batchId],
+            );
+            const r = batchInTx.rows[0] ?? null;
+            if (!r) {
+              throw new Error('Updated batch not found in transaction');
+            }
+
+            const batchObj = {
+              id: r.id,
+              sourceId: r.source_id,
+              sourceName: r.source_name,
+              kind: r.kind,
+              filename: r.original_filename,
+              sizeBytes: Number(r.size_bytes),
+              sha256: r.file_sha256,
+              status: r.status,
+              rowCount: r.row_count === null ? null : Number(r.row_count),
+              errorCount: r.error_count === null ? null : Number(r.error_count),
+              failure:
+                r.failure_code !== null || r.failure_message !== null
+                  ? {
+                      code: r.failure_code ?? 'import_failed',
+                      message: r.failure_message ?? 'Import processing failed',
+                    }
+                  : null,
+              mappingProfileId: r.mapping_profile_id,
+              mappedAt: r.mapped_at ? r.mapped_at.toISOString() : null,
+              uploadedBy: {
+                id: r.uploaded_by,
+                email: r.uploader_email,
+                displayName: r.uploader_display_name,
+              },
+              createdAt: r.created_at.toISOString(),
+              updatedAt: r.updated_at.toISOString(),
+              version: r.version,
+            };
+
+            const check = runMappingCheck(
+              parsedBody.data.profile,
+              applied.preview,
+              applied.orgDefaults,
+            );
+
+            return {
+              status: 200,
+              body: putImportMappingResponseSchema.parse({
+                batch: batchObj,
+                profileId: applied.profileId,
+                profileVersion: applied.profileVersion,
+                check,
+              }),
+            };
+          };
+
+          if (rawIdempotencyKey !== undefined) {
+            const requestHash = createHash('sha256')
+              .update(`${batchId}:${expectedVersion}:${canonicalJson(parsedBody.data)}`, 'utf8')
+              .digest('hex');
+            return withIdempotency(
+              client,
+              tenant,
+              {
+                route: 'PUT /api/v1/orgs/:orgId/imports/:batchId/mapping',
+                key: rawIdempotencyKey,
+                requestHash,
+              },
+              doApply,
+            );
+          }
+
+          const resApply = await doApply();
+          return { ...resApply, replayed: false };
+        });
+      };
+
+      try {
+        let outcome: Awaited<ReturnType<typeof runPut>>;
+        try {
+          outcome = await runPut();
         } catch (err) {
           if (err instanceof ConcurrentIdempotencyConflictError) {
             const replay = await resolveConcurrentIdempotencyReplay(deps.pool, tenant, err);

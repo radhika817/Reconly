@@ -1,15 +1,23 @@
 import {
   createSourceRequestSchema,
   dataSourceSchema,
+  mappingProfileSummaryItemSchema,
+  mappingProfileVersionSchema,
   sourcesListResponseSchema,
 } from '@reconly/shared';
 import { Router, type RequestHandler } from 'express';
 import type { Pool } from 'pg';
+import { z } from 'zod';
 import { withTenant } from '../../db/tenant.js';
 import { AppError } from '../../http/errors.js';
 import { writeAuditEvent } from '../audit/audit.repo.js';
 import { requirePermission } from '../auth/auth.middleware.js';
+import { mappingRepo } from '../imports/mapping/mapping.repo.js';
 import { sourcesRepo } from './sources.repo.js';
+
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const FINGERPRINT_REGEX = /^[0-9a-f]{64}$/;
 
 export function createSourcesRouter(deps: {
   pool: Pool;
@@ -74,6 +82,74 @@ export function createSourcesRouter(deps: {
           );
           return;
         }
+        next(err);
+      }
+    },
+  );
+
+  router.get(
+    '/:sourceId/mapping-profiles',
+    requirePermission('data.view'),
+    async (req, res, next) => {
+      try {
+        const tenant = req.tenant!;
+        const sourceId = typeof req.params.sourceId === 'string' ? req.params.sourceId : '';
+        if (!UUID_REGEX.test(sourceId)) {
+          throw new AppError({
+            status: 404,
+            code: 'not_found',
+            title: 'Not Found',
+            detail: 'Data source not found',
+          });
+        }
+        const items = await mappingRepo.listSummariesBySource(deps.pool, tenant, sourceId);
+        if (!items) {
+          throw new AppError({
+            status: 404,
+            code: 'not_found',
+            title: 'Not Found',
+            detail: 'Data source not found',
+          });
+        }
+        res.status(200).json(z.object({ items: z.array(mappingProfileSummaryItemSchema) }).parse({ items }));
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
+
+  router.get(
+    '/:sourceId/mapping-profiles/:fingerprint',
+    requirePermission('data.view'),
+    async (req, res, next) => {
+      try {
+        const tenant = req.tenant!;
+        const sourceId = typeof req.params.sourceId === 'string' ? req.params.sourceId : '';
+        const fingerprint = typeof req.params.fingerprint === 'string' ? req.params.fingerprint : '';
+        if (!UUID_REGEX.test(sourceId) || !FINGERPRINT_REGEX.test(fingerprint)) {
+          throw new AppError({
+            status: 404,
+            code: 'not_found',
+            title: 'Not Found',
+            detail: 'Mapping profile not found',
+          });
+        }
+        const items = await mappingRepo.listVersionsByFingerprint(
+          deps.pool,
+          tenant,
+          sourceId,
+          fingerprint,
+        );
+        if (!items) {
+          throw new AppError({
+            status: 404,
+            code: 'not_found',
+            title: 'Not Found',
+            detail: 'Data source not found',
+          });
+        }
+        res.status(200).json(z.object({ items: z.array(mappingProfileVersionSchema) }).parse({ items }));
+      } catch (err) {
         next(err);
       }
     },

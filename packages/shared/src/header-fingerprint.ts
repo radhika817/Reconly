@@ -18,7 +18,7 @@ function rotr(value: number, shift: number): number {
   return (value >>> shift) | (value << (32 - shift));
 }
 
-function sha256HexUtf8(input: string): string {
+export function sha256HexUtf8(input: string): string {
   const bytes = new TextEncoder().encode(input);
   const bitLen = bytes.length * 8;
   const paddedLen = Math.ceil((bytes.length + 9) / 64) * 64;

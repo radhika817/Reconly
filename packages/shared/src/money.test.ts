@@ -1,5 +1,22 @@
 import { describe, expect, it } from 'vitest';
-import { formatMinorUnits, MoneyFormatError } from './money.js';
+import { currencyExponent, formatMinorUnits, MoneyFormatError } from './money.js';
+
+describe('currencyExponent', () => {
+  it('returns standard exponents for INR, JPY, and KWD', () => {
+    expect(currencyExponent('INR')).toBe(2);
+    expect(currencyExponent('inr')).toBe(2);
+    expect(currencyExponent('JPY')).toBe(0);
+    expect(currencyExponent('KWD')).toBe(3);
+  });
+
+  it('throws MoneyFormatError for invalid or non-monetary currency codes', () => {
+    expect(() => currencyExponent('XXY')).toThrow(MoneyFormatError);
+    expect(() => currencyExponent('XXX')).toThrow(MoneyFormatError);
+    expect(() => currencyExponent('XAU')).toThrow(MoneyFormatError);
+    expect(() => currencyExponent('IN')).toThrow(MoneyFormatError);
+    expect(() => currencyExponent('123')).toThrow(MoneyFormatError);
+  });
+});
 
 describe('formatMinorUnits', () => {
   it('formats standard INR amounts in en-IN', () => {

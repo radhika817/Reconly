@@ -9,6 +9,59 @@ const INTEGER_PATTERN = /^-?\d+$/;
 const CURRENCY_PATTERN = /^[A-Za-z]{3}$/;
 
 /**
+ * ISO 4217 non-monetary, testing, and precious-metal codes excluded from
+ * operational currency validation.
+ */
+export const EXCLUDED_NON_MONETARY_CURRENCIES = new Set([
+  'XXX',
+  'XTS',
+  'XAU',
+  'XAG',
+  'XPT',
+  'XPD',
+  'XBA',
+  'XBB',
+  'XBC',
+  'XBD',
+  'XSU',
+  'XUA',
+  'XDR',
+]);
+
+let supportedCurrencySet: Set<string> | null = null;
+function getSupportedCurrencies(): Set<string> {
+  if (!supportedCurrencySet) {
+    supportedCurrencySet = new Set(Intl.supportedValuesOf('currency'));
+  }
+  return supportedCurrencySet;
+}
+
+/**
+ * Returns the ISO 4217 decimal exponent (e.g. INR -> 2, JPY -> 0, KWD -> 3)
+ * derived via Intl.NumberFormat resolvedOptions. Throws MoneyFormatError for
+ * unknown or non-monetary currency codes.
+ */
+export function currencyExponent(code: string): number {
+  if (typeof code !== 'string' || !CURRENCY_PATTERN.test(code)) {
+    throw new MoneyFormatError(
+      `Invalid currency code "${String(code)}": expected a 3-letter ISO 4217 code`,
+    );
+  }
+  const normalized = code.toUpperCase();
+  if (
+    EXCLUDED_NON_MONETARY_CURRENCIES.has(normalized) ||
+    !getSupportedCurrencies().has(normalized)
+  ) {
+    throw new MoneyFormatError(`Unsupported currency code "${normalized}"`);
+  }
+  const formatter = new Intl.NumberFormat('en', {
+    style: 'currency',
+    currency: normalized,
+  });
+  return formatter.resolvedOptions().maximumFractionDigits ?? 2;
+}
+
+/**
  * Formats an integer minor-unit string (e.g. "100050" paise) into a localized
  * currency string using BigInt arithmetic so precision is never lost.
  */

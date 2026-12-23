@@ -53,7 +53,8 @@ RLS is **enabled and forced** on `organizations`, `memberships`, and `audit_even
 - **`jobs`:** Forced RLS by `app.org_id`. `SELECT`, `INSERT`, `UPDATE` granted to `reconly_app` (`DELETE` and `TRUNCATE` revoked).
 - **`idempotency_keys`:** Forced RLS by `app.org_id`. `SELECT` and `INSERT` only granted to `reconly_app` (`UPDATE`, `DELETE`, `TRUNCATE` revoked). Keys are valid for 24 hours; expired key cleanup will run in a later phase through a dedicated privileged retention job/role.
 - **`pgboss` schema:** Created and owned by `POSTGRES_USER` in `005_pgboss_queue.sql` (including pre-created queues). `reconly_app` has `USAGE` on schema `pgboss`, `SELECT, INSERT, UPDATE, DELETE` on tables, `USAGE, SELECT` on sequences, and `EXECUTE` on functions — no `CREATE` or owner privileges.
-- **`data_sources` & `import_batches`:** Forced RLS by `app.org_id`. `SELECT`, `INSERT`, `UPDATE` granted to `reconly_app` (`DELETE` and `TRUNCATE` revoked). `import_batches` enforces `UNIQUE (org_id, source_id, file_sha256)` for checksum deduplication and a composite FK `(source_id, org_id) REFERENCES data_sources(id, org_id)` to guarantee same-organization ownership. Migration `007_import_preview.sql` adds `detected_encoding`, `detected_delimiter`, `header_fingerprint`, `preview` (JSONB), `previewed_at`, `failure_code`, `failure_message`, an index on `(org_id, source_id, header_fingerprint)`, and pre-creates the `imports.preview` queue in `pgboss`.
+- **`data_sources` & `import_batches`:** Forced RLS by `app.org_id`. `SELECT`, `INSERT`, `UPDATE` granted to `reconly_app` (`DELETE` and `TRUNCATE` revoked). `import_batches` enforces `UNIQUE (org_id, source_id, file_sha256)` for checksum deduplication and a composite FK `(source_id, org_id) REFERENCES data_sources(id, org_id)` to guarantee same-organization ownership. Migration `007_import_preview.sql` adds `detected_encoding`, `detected_delimiter`, `header_fingerprint`, `preview` (JSONB), `previewed_at`, `failure_code`, `failure_message`, an index on `(org_id, source_id, header_fingerprint)`, and pre-creates the `imports.preview` queue in `pgboss`. Migration `008_mapping_profiles.sql` marks `data_sources.mapping_profile` deprecated and adds `mapping_profile_id`, `mapping_snapshot`, and `mapped_at` to `import_batches`.
+- **`mapping_profiles`:** Forced RLS by `app.org_id`. Append-only (`SELECT` and `INSERT` only granted to `reconly_app`; `UPDATE`, `DELETE`, and `TRUNCATE` revoked). Keyed by `(org_id, source_id, header_fingerprint, version)` and deduplicated on `(org_id, source_id, header_fingerprint, config_hash)` with composite FK `(source_id, org_id) REFERENCES data_sources(id, org_id)`.
 
 ## Checklist: Adding a Tenant Table Safely (Examples: `data_sources`, `import_batches`)
 
@@ -72,6 +73,7 @@ Append-only tables must have `UPDATE`, `DELETE`, and `TRUNCATE` revoked from `re
 
 - [x] `audit_events` (Migration `001` / `002`)
 - [x] `auth_events` (Migration `003`)
+- [x] `mapping_profiles` (Migration `008`)
 - [ ] `raw_records` (Phase 2)
 - [ ] `rule_sets` (Phase 3)
 - [ ] `exception_events` (Phase 4)

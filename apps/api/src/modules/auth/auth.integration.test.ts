@@ -13,7 +13,7 @@ const WEB_ORIGIN = 'http://localhost:5173';
 const TEST_PASSWORD = 'TestPassword123!';
 
 interface MatrixEndpoint {
-  method: 'get' | 'post';
+  method: 'get' | 'post' | 'put';
   pathTemplate: string;
   action: Action;
   expectedSuccessStatus?: number;
@@ -47,7 +47,7 @@ describe('Auth, CSRF, Lockout, Tenancy & RBAC integration (reconly_test)', () =>
 
   beforeEach(async () => {
     await ownerPool.query(
-      'TRUNCATE import_batches, data_sources, idempotency_keys, jobs, auth_events, sessions, audit_events, memberships, users, organizations',
+      'TRUNCATE import_batches, mapping_profiles, data_sources, idempotency_keys, jobs, auth_events, sessions, audit_events, memberships, users, organizations',
     );
 
     acmeId = '10000000-0000-4000-8000-000000000001';
@@ -456,6 +456,24 @@ describe('Auth, CSRF, Lockout, Tenancy & RBAC integration (reconly_test)', () =>
         action: 'imports.upload_commit',
         expectedSuccessStatus: 404,
       },
+      {
+        method: 'get',
+        pathTemplate: '/api/v1/orgs/:orgId/sources/00000000-0000-4000-8000-000000000099/mapping-profiles',
+        action: 'data.view',
+        expectedSuccessStatus: 404,
+      },
+      {
+        method: 'get',
+        pathTemplate: '/api/v1/orgs/:orgId/imports/00000000-0000-4000-8000-000000000099/mapping',
+        action: 'data.view',
+        expectedSuccessStatus: 404,
+      },
+      {
+        method: 'put',
+        pathTemplate: '/api/v1/orgs/:orgId/imports/00000000-0000-4000-8000-000000000099/mapping',
+        action: 'mappings.edit',
+        expectedSuccessStatus: 428,
+      },
     ];
 
     for (const endpoint of endpoints) {
@@ -464,7 +482,7 @@ describe('Auth, CSRF, Lockout, Tenancy & RBAC integration (reconly_test)', () =>
       for (const role of ROLES) {
         const session = acmeSessions[role];
         let req = request(app)[endpoint.method](acmePath).set('Cookie', session.cookie);
-        if (endpoint.method === 'post') {
+        if (endpoint.method === 'post' || endpoint.method === 'put') {
           req = req.set('Origin', WEB_ORIGIN).set('X-CSRF-Token', session.csrfToken);
           if (endpoint.body) {
             req = req.send(endpoint.body(role));
@@ -484,7 +502,7 @@ describe('Auth, CSRF, Lockout, Tenancy & RBAC integration (reconly_test)', () =>
       let nonMemberReq = request(app)
         [endpoint.method](acmePath)
         .set('Cookie', nonMemberSession.cookie);
-      if (endpoint.method === 'post') {
+      if (endpoint.method === 'post' || endpoint.method === 'put') {
         nonMemberReq = nonMemberReq
           .set('Origin', WEB_ORIGIN)
           .set('X-CSRF-Token', nonMemberSession.csrfToken);

@@ -23,6 +23,8 @@ interface ImportBatchJoinRow {
   error_count: string | number | null;
   failure_code: string | null;
   failure_message: string | null;
+  mapping_profile_id: string | null;
+  mapped_at: Date | null;
   uploaded_by: string;
   uploader_email: string;
   uploader_display_name: string;
@@ -50,6 +52,8 @@ function mapBatchRow(row: ImportBatchJoinRow): ImportBatch {
             message: row.failure_message ?? 'Import processing failed',
           }
         : null,
+    mappingProfileId: row.mapping_profile_id,
+    mappedAt: row.mapped_at ? row.mapped_at.toISOString() : null,
     uploadedBy: {
       id: row.uploaded_by,
       email: row.uploader_email,
@@ -95,6 +99,7 @@ const SELECT_JOIN_SQL = `
   SELECT ib.id, ib.source_id, ds.name AS source_name, ds.kind AS source_kind,
          ib.original_filename, ib.size_bytes, ib.file_sha256, ib.status,
          ib.row_count, ib.error_count, ib.failure_code, ib.failure_message,
+         ib.mapping_profile_id, ib.mapped_at,
          ib.uploaded_by, u.email AS uploader_email, u.display_name AS uploader_display_name,
          ib.created_at, ib.updated_at, ib.version
   FROM import_batches ib

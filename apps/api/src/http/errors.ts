@@ -3,6 +3,7 @@ import type { NextFunction, Request, Response } from 'express';
 export interface FieldError {
   field: string;
   message: string;
+  code?: string;
 }
 
 export interface ProblemDetails {
