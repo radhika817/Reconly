@@ -147,7 +147,7 @@ describe('Mapping profiles, dry-run check, and versioning integration (reconly_t
   beforeEach(async () => {
     storageDir = await mkdtemp(path.join(os.tmpdir(), 'reconly-mapping-test-'));
     await ownerPool.query(
-      'TRUNCATE import_batches, mapping_profiles, data_sources, idempotency_keys, jobs, auth_events, sessions, audit_events, memberships, users, organizations',
+      'TRUNCATE transactions, raw_records, import_batches, mapping_profiles, data_sources, idempotency_keys, jobs, auth_events, sessions, audit_events, memberships, users, organizations',
     );
     await ownerPool.query('DELETE FROM pgboss.job');
     await ownerPool.query('DELETE FROM pgboss.instance');

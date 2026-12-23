@@ -31,6 +31,10 @@ interface ImportBatchJoinRow {
   validated_at: Date | null;
   valid_row_count: string | number | null;
   duplicate_row_count: string | number | null;
+  committed_at: Date | null;
+  committed_row_count: string | number | null;
+  skipped_existing_count: string | number | null;
+  skipped_rejected_count: string | number | null;
   uploaded_by: string;
   uploader_email: string;
   uploader_display_name: string;
@@ -64,6 +68,10 @@ function mapBatchRow(row: ImportBatchJoinRow): ImportBatch {
     validatedAt: row.validated_at ? row.validated_at.toISOString() : null,
     validRowCount: row.valid_row_count === null ? null : Number(row.valid_row_count),
     duplicateRowCount: row.duplicate_row_count === null ? null : Number(row.duplicate_row_count),
+    committedAt: row.committed_at ? row.committed_at.toISOString() : null,
+    committedRowCount: row.committed_row_count === null ? null : Number(row.committed_row_count),
+    skippedExistingCount: row.skipped_existing_count === null ? null : Number(row.skipped_existing_count),
+    skippedRejectedCount: row.skipped_rejected_count === null ? null : Number(row.skipped_rejected_count),
     uploadedBy: {
       id: row.uploaded_by,
       email: row.uploader_email,
@@ -111,6 +119,7 @@ const SELECT_JOIN_SQL = `
          ib.row_count, ib.error_count, ib.failure_code, ib.failure_message,
          ib.mapping_profile_id, ib.mapped_at,
          ib.validation_report, ib.validated_at, ib.valid_row_count, ib.duplicate_row_count,
+         ib.committed_at, ib.committed_row_count, ib.skipped_existing_count, ib.skipped_rejected_count,
          ib.uploaded_by, u.email AS uploader_email, u.display_name AS uploader_display_name,
          ib.created_at, ib.updated_at, ib.version
   FROM import_batches ib
@@ -207,12 +216,13 @@ export const importsRepo = {
   async getForPreviewEnqueue(
     client: PoolClient,
     batchId: string,
-  ): Promise<{ id: string; status: ImportBatchStatus } | null> {
+  ): Promise<{ id: string; status: ImportBatchStatus; version: number } | null> {
     const res = await client.query<{
       id: string;
       status: ImportBatchStatus;
+      version: number;
     }>(
-      `SELECT id, status
+      `SELECT id, status, version
        FROM import_batches
        WHERE id = $1`,
       [batchId],

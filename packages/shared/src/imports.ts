@@ -197,6 +197,21 @@ export const triggerImportValidationResponseSchema = z.object({
 
 export type TriggerImportValidationResponse = z.infer<typeof triggerImportValidationResponseSchema>;
 
+export const importCommitSummarySchema = z.object({
+  committed: z.number().int().nonnegative(),
+  skippedExisting: z.number().int().nonnegative(),
+  skippedRejected: z.number().int().nonnegative(),
+  skippedInFileDuplicates: z.number().int().nonnegative(),
+});
+
+export type ImportCommitSummary = z.infer<typeof importCommitSummarySchema>;
+
+export const triggerImportCommitResponseSchema = z.object({
+  jobId: z.string().uuid(),
+});
+
+export type TriggerImportCommitResponse = z.infer<typeof triggerImportCommitResponseSchema>;
+
 export const importBatchSchema = z.object({
   id: z.string().uuid(),
   sourceId: z.string().uuid(),
@@ -215,6 +230,10 @@ export const importBatchSchema = z.object({
   validatedAt: z.string().nullable(),
   validRowCount: z.number().int().nonnegative().nullable(),
   duplicateRowCount: z.number().int().nonnegative().nullable(),
+  committedAt: z.string().nullable(),
+  committedRowCount: z.number().int().nonnegative().nullable(),
+  skippedExistingCount: z.number().int().nonnegative().nullable(),
+  skippedRejectedCount: z.number().int().nonnegative().nullable(),
   uploadedBy: z.object({
     id: z.string().uuid(),
     email: z.string().email(),

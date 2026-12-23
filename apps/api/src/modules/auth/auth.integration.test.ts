@@ -47,7 +47,7 @@ describe('Auth, CSRF, Lockout, Tenancy & RBAC integration (reconly_test)', () =>
 
   beforeEach(async () => {
     await ownerPool.query(
-      'TRUNCATE import_batches, mapping_profiles, data_sources, idempotency_keys, jobs, auth_events, sessions, audit_events, memberships, users, organizations',
+      'TRUNCATE transactions, raw_records, import_batches, mapping_profiles, data_sources, idempotency_keys, jobs, auth_events, sessions, audit_events, memberships, users, organizations',
     );
 
     acmeId = '10000000-0000-4000-8000-000000000001';
@@ -485,6 +485,12 @@ describe('Auth, CSRF, Lockout, Tenancy & RBAC integration (reconly_test)', () =>
         pathTemplate: '/api/v1/orgs/:orgId/imports/00000000-0000-4000-8000-000000000099/validate',
         action: 'imports.upload_commit',
         expectedSuccessStatus: 404,
+      },
+      {
+        method: 'post',
+        pathTemplate: '/api/v1/orgs/:orgId/imports/00000000-0000-4000-8000-000000000099/commit',
+        action: 'imports.upload_commit',
+        expectedSuccessStatus: 428,
       },
     ];
 

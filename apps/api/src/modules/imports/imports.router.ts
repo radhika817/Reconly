@@ -8,11 +8,13 @@ import {
   importBatchesListResponseSchema,
   putImportMappingRequestSchema,
   putImportMappingResponseSchema,
+  triggerImportCommitResponseSchema,
   triggerImportPreviewResponseSchema,
   triggerImportValidationResponseSchema,
   uploadImportResponseSchema,
   type PutImportMappingResponse,
   type TenantContext,
+  type TriggerImportCommitResponse,
   type TriggerImportPreviewResponse,
   type TriggerImportValidationResponse,
   type UploadImportResponse,
@@ -859,6 +861,10 @@ export function createImportsRouter(deps: {
               validatedAt: null,
               validRowCount: null,
               duplicateRowCount: null,
+              committedAt: null,
+              committedRowCount: null,
+              skippedExistingCount: null,
+              skippedRejectedCount: null,
               uploadedBy: {
                 id: r.uploaded_by,
                 email: r.uploader_email,
@@ -1246,6 +1252,165 @@ export function createImportsRouter(deps: {
         if (storedKey) {
           await deps.fileStore.delete(storedKey).catch(() => undefined);
         }
+        next(err);
+      }
+    },
+  );
+
+  router.post(
+    '/:batchId/commit',
+    deps.csrfMiddleware,
+    requirePermission('imports.upload_commit'),
+    async (req, res, next) => {
+      const tenant = req.tenant!;
+      const rawIdempotencyKey = req.header('idempotency-key');
+      if (rawIdempotencyKey !== undefined) {
+        try {
+          validateIdempotencyKey(rawIdempotencyKey);
+        } catch (err) {
+          next(err);
+          return;
+        }
+      }
+
+      const batchId = typeof req.params.batchId === 'string' ? req.params.batchId : '';
+      if (!UUID_REGEX.test(batchId)) {
+        next(
+          new AppError({
+            status: 404,
+            code: 'not_found',
+            title: 'Not Found',
+            detail: 'Import batch not found',
+          }),
+        );
+        return;
+      }
+
+      const rawIfMatch = req.header('if-match');
+      if (rawIfMatch === undefined || rawIfMatch.trim().length === 0) {
+        next(
+          new AppError({
+            status: 428,
+            code: 'precondition_required',
+            title: 'Precondition Required',
+            detail: 'If-Match header with batch version is required',
+          }),
+        );
+        return;
+      }
+
+      const cleanedIfMatch = rawIfMatch.trim().replace(/^W\//i, '').replace(/^"(.*)"$/, '$1');
+      if (!/^[1-9]\d*$/.test(cleanedIfMatch)) {
+        next(
+          new AppError({
+            status: 422,
+            code: 'validation_failed',
+            title: 'Validation Failed',
+            detail: 'If-Match header must be a positive integer batch version',
+          }),
+        );
+        return;
+      }
+      const expectedVersion = Number.parseInt(cleanedIfMatch, 10);
+
+      const runTrigger = async (): Promise<{
+        status: number;
+        body: TriggerImportCommitResponse;
+        replayed: boolean;
+      }> => {
+        return withTenant(deps.pool, tenant, async (client) => {
+          const doEnqueue = async (): Promise<{
+            status: number;
+            body: TriggerImportCommitResponse;
+          }> => {
+            const batch = await importsRepo.getForPreviewEnqueue(client, batchId);
+            if (!batch) {
+              throw new AppError({
+                status: 404,
+                code: 'not_found',
+                title: 'Not Found',
+                detail: 'Import batch not found',
+              });
+            }
+
+            if (batch.status !== 'validated') {
+              throw new AppError({
+                status: 409,
+                code: 'import_state_invalid',
+                title: 'Conflict',
+                detail: `Cannot commit import batch in status "${batch.status}"`,
+              });
+            }
+
+            if (batch.version !== expectedVersion) {
+              throw new AppError({
+                status: 409,
+                code: 'version_conflict',
+                title: 'Conflict',
+                detail: `Batch version conflict: expected ${expectedVersion}, current ${batch.version}`,
+              });
+            }
+
+            if (!deps.boss) {
+              throw new Error('Job queue client is not configured');
+            }
+
+            const job = await enqueueJob(client, tenant, {
+              type: 'imports.commit',
+              payload: { batchId },
+              requestId: req.requestId,
+              boss: deps.boss,
+              registry: jobRegistry,
+            });
+
+            return {
+              status: 202,
+              body: triggerImportCommitResponseSchema.parse({ jobId: job.id }),
+            };
+          };
+
+          if (rawIdempotencyKey !== undefined) {
+            const requestHash = createHash('sha256')
+              .update(`${batchId}:${expectedVersion}`, 'utf8')
+              .digest('hex');
+            return withIdempotency(
+              client,
+              tenant,
+              {
+                route: 'POST /api/v1/orgs/:orgId/imports/:batchId/commit',
+                key: rawIdempotencyKey,
+                requestHash,
+              },
+              doEnqueue,
+            );
+          }
+
+          const result = await doEnqueue();
+          return { ...result, replayed: false };
+        });
+      };
+
+      try {
+        let outcome: Awaited<ReturnType<typeof runTrigger>>;
+        try {
+          outcome = await runTrigger();
+        } catch (err) {
+          if (err instanceof ConcurrentIdempotencyConflictError) {
+            const replay = await resolveConcurrentIdempotencyReplay(deps.pool, tenant, err);
+            if (replay) {
+              res.setHeader('Idempotent-Replayed', 'true');
+              res.status(replay.status).json(replay.body);
+              return;
+            }
+          }
+          throw err;
+        }
+
+        if (outcome.replayed) {
+          res.setHeader('Idempotent-Replayed', 'true');
+        }
+        res.status(outcome.status).json(outcome.body);
+      } catch (err) {
         next(err);
       }
     },

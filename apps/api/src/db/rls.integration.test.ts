@@ -29,7 +29,7 @@ describe('PostgreSQL RLS, role separation, and tenant isolation (reconly_app)', 
 
   beforeEach(async () => {
     // Clean test rows as owner between tests without touching schema or migrations
-    await ownerPool.query('TRUNCATE import_batches, mapping_profiles, data_sources, idempotency_keys, jobs, auth_events, sessions, audit_events, memberships, users, organizations');
+    await ownerPool.query('TRUNCATE transactions, raw_records, import_batches, mapping_profiles, data_sources, idempotency_keys, jobs, auth_events, sessions, audit_events, memberships, users, organizations');
 
     orgAId = randomUUID();
     orgBId = randomUUID();

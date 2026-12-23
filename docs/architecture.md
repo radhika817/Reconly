@@ -65,6 +65,11 @@ sequenceDiagram
     Worker->>DB: Claim imports.validate + SET LOCAL app.org_id
     Worker->>Store: Stream full CSV through normalizeRow
     Worker->>DB: UPDATE import_batches (validated) + audit_events + COMMIT
+    Client->>API: POST /orgs/:orgId/imports/:id/commit (If-Match)
+    API->>DB: Enqueue imports.commit + COMMIT
+    API-->>Client: 202 Accepted (jobId)
+    Worker->>DB: BEGIN + stream chunks -> raw_records + transactions
+    Worker->>DB: UPDATE import_batches (committed) + audit_events + COMMIT
   else Duplicate checksum
     API->>Store: Delete redundant file
     API-->>Client: 200 OK (duplicate: true, jobId: null, Idempotent-Replayed: true)

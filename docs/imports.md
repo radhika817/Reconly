@@ -78,6 +78,15 @@ Note: `MAX_UPLOAD_LINES_HARD` is an early streaming abuse bound; exact 200k-row 
 - **Limits & rules:** `imports.validate` streams the whole file via `csv-parse` using `detected_encoding`, `detected_delimiter`, and `mapping_snapshot`. Byte-identical duplicate records within the file are counted as `duplicate_row` warnings (not rejected). Exceeding `MAX_IMPORT_ROWS` (default `200000`) fails the batch with `too_many_rows`. Rejected rows do not fail the batch.
 - **Report shape (`validationReport`):** `{ totalRecords, validRecords, rejectedRecords, warningRecords, duplicateRecords, issueCounts: [{ code, severity, count }], samples: [{ recordNumber, issues: [{ code, field? }], cells }], samplesTruncated, allRecordsRejected }`. Samples are capped at 10 per issue code and 100 overall, with cells truncated to 100 characters.
 
+## Commit Contract
+
+- **Trigger commit:** `POST /api/v1/orgs/:orgId/imports/:id/commit` (`imports.upload_commit`, requires `If-Match: <batchVersion>`, supports `Idempotency-Key`) requires batch status `validated` (`409 import_state_invalid` otherwise) and returns `202 Accepted` `{ jobId }`.
+- **Single-transaction commit (`imports.commit`):** Streams the stored CSV in 1,000-row chunks using `UNNEST` multi-row inserts inside one `withTenant` transaction:
+  - Skips rejected rows (`skippedRejectedCount`) and in-file byte-identical duplicates (`skippedInFileDuplicates`).
+  - Inserts `raw_records` (`ON CONFLICT (org_id, source_id, row_hash) DO NOTHING RETURNING id, row_hash`) and inserts normalized `transactions` **only** for newly inserted `raw_records`. Rows whose `row_hash` already existed for the same source are counted as `skippedExistingCount`.
+  - Updates `import_batches` to `committed` with counts and `committed_at`, and writes `import.committed` to `audit_events` in the same transaction. Any failure rolls back the entire transaction and leaves the batch `validated`.
+  - Re-running on a `committed` batch is a no-op with no duplicate rows or audit events.
+
 ## Deduplication & Storage Layout
 
 - Files stream to `STORAGE_DIR/tmp/<uuid>.tmp` and are promoted (`0600`) to `STORAGE_DIR/imports/<orgId>/<uuid>`.
@@ -90,6 +99,5 @@ Because `pgboss` schema tables are not covered by PostgreSQL RLS, any background
 
 ## Intentionally Deferred (Later Phase 2 Steps)
 
-- `raw_records` and `transactions` tables + idempotent commit (`committed`)
-- Imports, Mapping & Validation Web UI
+- Imports, Mapping, Validation & Commit Web UI
 - Authenticated file download endpoint

@@ -3,6 +3,7 @@ import type { Pool } from 'pg';
 import type { Logger } from 'pino';
 import { z, type ZodType } from 'zod';
 import type { FileStore } from '../../storage/file-store.js';
+import { handleImportCommitJob } from '../imports/commit/commit-job.js';
 import { handleImportPreviewJob } from '../imports/preview/preview-job.js';
 import { handleImportValidateJob } from '../imports/validate/validate-job.js';
 import { NonRetryableError } from './jobs.errors.js';
@@ -64,6 +65,10 @@ export const importsPreviewPayloadSchema = baseJobPayloadSchema.extend({
 });
 
 export const importsValidatePayloadSchema = baseJobPayloadSchema.extend({
+  batchId: z.string().uuid(),
+});
+
+export const importsCommitPayloadSchema = baseJobPayloadSchema.extend({
   batchId: z.string().uuid(),
 });
 
@@ -130,6 +135,27 @@ export function createJobRegistry(options: {
           pool: options.pool,
           fileStore: options.fileStore,
           maxImportRows: options.maxImportRows ?? 200_000,
+        },
+        jobCtx,
+        payload,
+      );
+    },
+  });
+
+  register({
+    type: 'imports.commit',
+    payloadSchema: importsCommitPayloadSchema,
+    retryLimit: 3,
+    retryDelaySeconds: 1,
+    expireInSeconds: 900,
+    handler: async (jobCtx, payload) => {
+      if (!options.pool || !options.fileStore) {
+        throw new Error('imports.commit handler requires pool and fileStore');
+      }
+      return handleImportCommitJob(
+        {
+          pool: options.pool,
+          fileStore: options.fileStore,
         },
         jobCtx,
         payload,
