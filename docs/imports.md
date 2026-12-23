@@ -97,7 +97,13 @@ Note: `MAX_UPLOAD_LINES_HARD` is an early streaming abuse bound; exact 200k-row 
 
 Because `pgboss` schema tables are not covered by PostgreSQL RLS, any background job enqueued for import processing carries identifiers only (`orgId`, `userId`, `batchId`), never file contents or financial rows.
 
+## Repeatable Demo Data Loader (`npm run demo:load`)
+
+- **Script:** `scripts/dev-load-demo-data.ts` (refuses to run when `NODE_ENV=production`).
+- **Dataset:** Generates deterministic synthetic data (`seed 2026`, `volume 300`, `gateway-format a`, `as-of 2026-03-31`) into `samples/generated/dev-demo/` so it never collides with earlier dev uploads, then uploads `gateway-transactions.csv` to `"Demo Gateway"` and `bank-statement.csv` to `"Demo Bank"` as `analyst@acme.test`, applies the confirmed fixture profiles (`tests/fixtures/mapping-profiles/gateway-a.json` and `bank.json`), validates, and commits.
+- **Prerequisites:** PostgreSQL running (`docker compose up -d`), migrations & seed applied (`npm run db:migrate && npm run db:seed`), and both API (`npm run dev:api`) and worker (`npm run dev:worker`) running.
+- **Idempotency:** Safe to re-run; duplicate uploads resume from the batch's current status and already-committed batches are reported as done.
+
 ## Intentionally Deferred (Later Phase 2 Steps)
 
-- Imports, Mapping, Validation & Commit Web UI
 - Authenticated file download endpoint

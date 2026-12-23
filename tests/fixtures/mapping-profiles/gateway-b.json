@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "sourceKind": "gateway",
+  "fields": {
+    "externalId": { "column": "Transaction Id" },
+    "reference": { "column": "Payment Ref" },
+    "settlementId": { "column": "Settlement Batch" },
+    "description": { "column": "Notes" },
+    "kind": { "column": "Type" }
+  },
+  "referenceOptions": {
+    "trim": true,
+    "uppercase": true,
+    "stripPrefixes": []
+  },
+  "amount": {
+    "mode": "gross_fee_tax_net",
+    "grossColumn": "Amount",
+    "feeColumn": "Fee",
+    "taxColumn": "GST",
+    "netColumn": "Net",
+    "unit": "minor_integer",
+    "grouping": "none",
+    "stripSymbols": []
+  },
+  "currency": { "column": "Currency Code" },
+  "direction": { "source": "kind" },
+  "kindMap": {
+    "payment": "payment",
+    "refund": "refund",
+    "chargeback": "chargeback",
+    "settlement": "settlement"
+  },
+  "dates": {
+    "timezone": "Asia/Kolkata",
+    "occurredAt": { "column": "Created", "format": "DD-MM-YYYY HH:mm" }
+  }
+}
+

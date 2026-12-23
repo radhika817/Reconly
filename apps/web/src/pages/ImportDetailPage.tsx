@@ -392,6 +392,7 @@ export function ImportDetailPage() {
         <ValidationSection
           orgId={orgId}
           batch={batch}
+          timeZone={timeZone}
           onBatchUpdated={() => {
             void queryClient.invalidateQueries({
               queryKey: queryKeys.importDetail(orgId, importId),

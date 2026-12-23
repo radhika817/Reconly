@@ -26,7 +26,8 @@
     "db:bootstrap": "tsx scripts/db-bootstrap.ts",
     "db:migrate": "node --env-file-if-exists=.env ./node_modules/.bin/node-pg-migrate up --migrations-dir database/migrations --database-url-var MIGRATION_DATABASE_URL",
     "db:status": "tsx scripts/db-status.ts",
-    "db:seed": "tsx scripts/db-seed.ts"
+    "db:seed": "tsx scripts/db-seed.ts",
+    "demo:load": "tsx scripts/dev-load-demo-data.ts"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",

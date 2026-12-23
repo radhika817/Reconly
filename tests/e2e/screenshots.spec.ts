@@ -142,10 +142,9 @@ test.describe('Phase 1 Step 5 Screenshots', () => {
     if (previewedBatchId) {
       await page.goto(`/orgs/${acmeId}/imports/${previewedBatchId}`);
       await expect(page.getByRole('button', { name: 'Save mapping' })).toBeVisible();
-      await expect(page.getByText('Needs your confirmation').first()).toBeVisible();
-      await page
-        .getByRole('heading', { name: 'Column mapping' })
-        .scrollIntoViewIfNeeded();
+      const firstFlag = page.getByText('Needs your confirmation').first();
+      await expect(firstFlag).toBeVisible();
+      await firstFlag.scrollIntoViewIfNeeded();
       await page.screenshot({
         path: path.join(screenshotsDir, 'import-mapping-flags.png'),
       });

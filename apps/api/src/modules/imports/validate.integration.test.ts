@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -22,102 +23,17 @@ const TEST_PASSWORD = 'TestPassword123!';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '../../../../..');
 
-const FORMAT_A_PROFILE: MappingProfile = mappingProfileSchema.parse({
-  schemaVersion: 1,
-  sourceKind: 'gateway',
-  fields: {
-    externalId: { column: 'txn_id' },
-    reference: { column: 'reference' },
-    referenceAlt: { column: 'order_ref' },
-    settlementId: { column: 'settlement_id' },
-    description: { column: 'description' },
-    status: { column: 'status' },
-    kind: { column: 'kind' },
-  },
-  referenceOptions: { trim: true, uppercase: true, stripPrefixes: [] },
-  amount: {
-    mode: 'gross_fee_tax_net',
-    grossColumn: 'gross_amount',
-    feeColumn: 'fee',
-    taxColumn: 'tax',
-    netColumn: 'net_amount',
-    unit: 'major_decimal',
-    grouping: 'none',
-    stripSymbols: [],
-  },
-  currency: { column: 'currency' },
-  direction: { source: 'kind' },
-  kindMap: {
-    payment: 'payment',
-    refund: 'refund',
-    chargeback: 'chargeback',
-    settlement: 'settlement',
-  },
-  dates: {
-    timezone: 'Asia/Kolkata',
-    occurredAt: { column: 'created_at', format: 'ISO8601' },
-  },
-});
+function loadFixtureProfile(filename: string): MappingProfile {
+  const raw = readFileSync(
+    path.resolve(REPO_ROOT, 'tests/fixtures/mapping-profiles', filename),
+    'utf8',
+  );
+  return mappingProfileSchema.parse(JSON.parse(raw));
+}
 
-const FORMAT_B_PROFILE: MappingProfile = mappingProfileSchema.parse({
-  schemaVersion: 1,
-  sourceKind: 'gateway',
-  fields: {
-    externalId: { column: 'Transaction Id' },
-    reference: { column: 'Payment Ref' },
-    settlementId: { column: 'Settlement Batch' },
-    description: { column: 'Notes' },
-    kind: { column: 'Type' },
-  },
-  referenceOptions: { trim: true, uppercase: true, stripPrefixes: [] },
-  amount: {
-    mode: 'gross_fee_tax_net',
-    grossColumn: 'Amount',
-    feeColumn: 'Fee',
-    taxColumn: 'GST',
-    netColumn: 'Net',
-    unit: 'minor_integer',
-    grouping: 'none',
-    stripSymbols: [],
-  },
-  currency: { column: 'Currency Code' },
-  direction: { source: 'kind' },
-  kindMap: {
-    payment: 'payment',
-    refund: 'refund',
-    chargeback: 'chargeback',
-    settlement: 'settlement',
-  },
-  dates: {
-    timezone: 'Asia/Kolkata',
-    occurredAt: { column: 'Created', format: 'DD-MM-YYYY HH:mm' },
-  },
-});
-
-const BANK_PROFILE: MappingProfile = mappingProfileSchema.parse({
-  schemaVersion: 1,
-  sourceKind: 'bank',
-  fields: {
-    externalId: { column: 'utr' },
-    reference: { column: 'reference' },
-    description: { column: 'narration' },
-  },
-  referenceOptions: { trim: true, uppercase: true, stripPrefixes: [] },
-  amount: {
-    mode: 'debit_credit',
-    debitColumn: 'debit',
-    creditColumn: 'credit',
-    unit: 'major_decimal',
-    grouping: 'auto',
-    stripSymbols: [],
-  },
-  currency: { fixed: 'INR' },
-  direction: { source: 'debit_credit' },
-  dates: {
-    timezone: 'Asia/Kolkata',
-    valueDate: { column: 'value_date', format: 'DD/MM/YYYY' },
-  },
-});
+const FORMAT_A_PROFILE: MappingProfile = loadFixtureProfile('gateway-a.json');
+const FORMAT_B_PROFILE: MappingProfile = loadFixtureProfile('gateway-b.json');
+const BANK_PROFILE: MappingProfile = loadFixtureProfile('bank.json');
 
 async function loginAs(app: Express, email: string) {
   const res = await request(app)

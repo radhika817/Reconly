@@ -8,16 +8,19 @@ import {
   Panel,
   Select,
   Spinner,
+  Tooltip,
 } from '../../components/ui';
 import { ApiError, NetworkError } from '../../lib/api';
 import { usePermission } from '../auth/permissions';
 import { triggerImportValidation } from './api';
+import { formatTimestamp } from './formatters';
 import { VALIDATION_ISSUE_LABELS } from './mapping/mapping-helpers';
 import { useJob } from './useJob';
 
 export interface ValidationSectionProps {
   orgId: string;
   batch: ImportBatch;
+  timeZone: string;
   onBatchUpdated: () => void;
   onJumpToMapping?: () => void;
 }
@@ -25,6 +28,7 @@ export interface ValidationSectionProps {
 export function ValidationSection({
   orgId,
   batch,
+  timeZone,
   onBatchUpdated,
   onJumpToMapping,
 }: ValidationSectionProps) {
@@ -232,6 +236,29 @@ export function ValidationSection({
               {canUploadCommit
                 ? 'Start validation to check all rows for formatting, amount, and date issues.'
                 : 'Waiting for an analyst or admin to run whole-file validation.'}
+            </p>
+          )}
+
+          {!isJobRunning && !job && !triggerError && batch.status === 'validated' && (
+            <p className="text-[13px] text-text-secondary">
+              {report?.allRecordsRejected ? (
+                'Every record was rejected. Fix the mapping and run validation again.'
+              ) : (
+                <>
+                  {batch.validatedAt ? (
+                    <>
+                      Validated on{' '}
+                      <Tooltip content={batch.validatedAt}>
+                        <span className="font-medium text-text-primary tabular-nums">
+                          {formatTimestamp(batch.validatedAt, timeZone)}
+                        </span>
+                      </Tooltip>
+                      {' · '}
+                    </>
+                  ) : null}
+                  Ready to commit.
+                </>
+              )}
             </p>
           )}
         </Panel>

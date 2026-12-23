@@ -118,7 +118,7 @@ describe('ValidationSection & CommitSection', () => {
 
     renderWithProviders(
       <>
-        <ValidationSection orgId={ORG_ID} batch={batch} onBatchUpdated={vi.fn()} />
+        <ValidationSection orgId={ORG_ID} batch={batch} timeZone="Asia/Kolkata" onBatchUpdated={vi.fn()} />
         <CommitSection
           orgId={ORG_ID}
           batch={batch}
@@ -168,6 +168,7 @@ describe('ValidationSection & CommitSection', () => {
       <ValidationSection
         orgId={ORG_ID}
         batch={makeBatch()}
+        timeZone="Asia/Kolkata"
         onBatchUpdated={onBatchUpdated}
       />,
     );
@@ -199,6 +200,7 @@ describe('ValidationSection & CommitSection', () => {
       <ValidationSection
         orgId={ORG_ID}
         batch={batch}
+        timeZone="Asia/Kolkata"
         onBatchUpdated={vi.fn()}
       />,
     );
@@ -242,6 +244,7 @@ describe('ValidationSection & CommitSection', () => {
         <ValidationSection
           orgId={ORG_ID}
           batch={batch}
+          timeZone="Asia/Kolkata"
           onBatchUpdated={vi.fn()}
           onJumpToMapping={vi.fn()}
         />

@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "sourceKind": "bank",
+  "fields": {
+    "externalId": { "column": "utr" },
+    "reference": { "column": "reference" },
+    "description": { "column": "narration" }
+  },
+  "referenceOptions": {
+    "trim": true,
+    "uppercase": true,
+    "stripPrefixes": []
+  },
+  "amount": {
+    "mode": "debit_credit",
+    "debitColumn": "debit",
+    "creditColumn": "credit",
+    "unit": "major_decimal",
+    "grouping": "auto",
+    "stripSymbols": []
+  },
+  "currency": { "fixed": "INR" },
+  "direction": { "source": "debit_credit" },
+  "dates": {
+    "timezone": "Asia/Kolkata",
+    "valueDate": { "column": "value_date", "format": "DD/MM/YYYY" }
+  }
+}
+
