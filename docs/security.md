@@ -72,6 +72,7 @@ Pino is configured to redact `req.headers.cookie`, `req.headers.authorization`, 
 - **Private storage & path safety:** Files are stored with mode `0600` under `0700` directories using random UUID keys (`imports/<orgId>/<uuid>`). Original filenames are sanitized for display metadata only and `storage_key` is never returned in API responses.
 - **Composite tenant FK:** `import_batches` references `data_sources(id, org_id)` via a composite foreign key so a batch can never reference another organization's source.
 - **Upload rate limit:** `POST /api/v1/orgs/:orgId/imports` enforces a per-`(userId, IP)` limit of 20 uploads per hour.
+- **Preview data containment & parser limits:** CSV preview samples are bounded to `PREVIEW_MAX_BYTES` (1 MiB), 50 rows, 200 columns, 200 chars per cell, and 512 KiB JSON. Preview data is stored only in `import_batches.preview` (RLS-protected), returned only to `data.view` callers, and never written to `pgboss` payloads, `jobs.result`, `jobs.error_summary`, `audit_events`, or logs. Parser errors are sanitized to a code and optional record number.
 
 ## Not Yet Implemented
 

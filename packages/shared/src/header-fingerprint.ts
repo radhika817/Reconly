@@ -110,3 +110,4 @@ export function computeHeaderFingerprint(headers: readonly string[]): string {
   const normalized = headers.map(normalizeHeaderName).join('\u001F');
   return sha256HexUtf8(normalized);
 }
+

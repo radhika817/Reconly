@@ -102,3 +102,4 @@ export function detectLineEnding(text: string): DetectedLineEnding {
   if (hasCr) return 'cr';
   return 'lf';
 }
+

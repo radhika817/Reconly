@@ -1,4 +1,12 @@
-# CSV Imports (Upload Phase)
+# CSV Imports (Upload & Preview Phases)
+
+## Lifecycle
+
+```text
+uploaded ──(imports.preview job)──▶ previewed ──▶ mapped ──▶ validated ──▶ committed
+   │                                    │
+   └──────────(structural/missing)──────┴──▶ failed / cancelled
+```
 
 ## Upload Contract
 
@@ -9,8 +17,9 @@
   - `sourceId` (text field, UUID of a `data_sources` row in `:orgId`) — **must precede** `file`.
   - `file` (single CSV/TXT file part; accepted declared types: `text/csv`, `application/csv`, `application/vnd.ms-excel`, `text/plain`).
 - **Optional Header:** `Idempotency-Key` (1–255 printable ASCII characters). Request hash is `sha256("<sourceId>:<file_sha256>")`.
+- **Response:** `201 Created` `{ batch, duplicate: false, jobId }` (enqueues `imports.preview` atomically in the same transaction) or `200 OK` `{ batch, duplicate: true, jobId: null }` with `Idempotent-Replayed: true`.
 
-### Limits & Validation
+### Upload Limits & Validation
 
 | Check | Default | Status | Error Code |
 | --- | --- | ---: | --- |
@@ -24,21 +33,46 @@
 
 Note: `MAX_UPLOAD_LINES_HARD` is an early streaming abuse bound; exact 200k-row CSV validation is enforced in the parse/validate step in a later phase.
 
+## Preview Contract
+
+- **Get preview:** `GET /api/v1/orgs/:orgId/imports/:id/preview` (`data.view`) → `200 OK` `{ status, preview }` (`preview` is `null` until `previewed`; `404` for unknown or cross-org IDs).
+- **Re-trigger preview:** `POST /api/v1/orgs/:orgId/imports/:id/preview` (`imports.upload_commit`, supports `Idempotency-Key`) → `202 Accepted` `{ jobId }` for batches in `uploaded`, `previewed`, or `failed`; `409 import_state_invalid` for later states (`mapped`, `validated`, `committed`, `cancelled`).
+- **Limits:** Reads at most `PREVIEW_MAX_BYTES` (`1048576` / 1 MiB), up to 50 data rows, 200 columns max (`too_many_columns`), 200 chars per cell (`cell_truncated`), and caps serialized preview JSON at 512 KiB (`preview_truncated`).
+- **Encoding policy:** Strict UTF-8 (with or without BOM); falls back to Windows-1252 (`assumed: true`, warning `encoding_assumed`). UTF-16 and UTF-32 are unsupported because uploads reject NUL bytes with `415`.
+- **Header fingerprint:** Each header is normalized (`strip leading U+FEFF` → `NFKC` → `trim` → collapse whitespace → `lowercase`), joined with `U+001F`, and hashed with SHA-256 hex (order-sensitive).
+
+### Preview JSON Shape
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `encoding` | `{ name, hasBom, assumed }` | `"utf-8"` or `"windows-1252"` |
+| `delimiter` | `{ name, confidence }` | `"comma" \| "semicolon" \| "tab" \| "pipe"`, `"high" \| "medium" \| "low"` |
+| `lineEnding` | `string` | `"lf" \| "crlf" \| "cr" \| "mixed"` |
+| `headerFingerprint` | `string` | 64-char lowercase SHA-256 hex |
+| `columns` | `array` | `{ index, name, normalizedName, detectedType, numberFormat?, dateFormatCandidates?, nonEmptyCount, emptyCount, formulaLikeCount }` |
+| `rows` | `string[][]` | Up to 50 data records |
+| `previewRowCount` | `number` | Number of rows in `rows` |
+| `truncated` | `boolean` | `true` if sample exceeded byte, row, or 512 KiB JSON limits |
+| `warnings` | `array` | `{ code, message, record? }` |
+
+### Warning & Failure Codes
+
+- **Warning codes:** `encoding_assumed`, `delimiter_low_confidence`, `single_column`, `duplicate_header`, `empty_header`, `ragged_row`, `formula_like_cells`, `no_data_rows`, `preview_truncated`, `cell_truncated`, `mixed_line_endings`.
+- **Batch failure codes (non-retryable):** `storage_file_missing`, `empty_or_no_header`, `too_many_columns`, `csv_parse_error`, `batch_not_found`.
+
 ## Deduplication & Storage Layout
 
 - Files stream to `STORAGE_DIR/tmp/<uuid>.tmp` and are promoted (`0600`) to `STORAGE_DIR/imports/<orgId>/<uuid>`.
-- `import_batches` enforces `UNIQUE (org_id, source_id, file_sha256)`. Re-uploading the same bytes to the same source returns `200` with `{ batch, duplicate: true }` and `Idempotent-Replayed: true`, and deletes the redundant file.
+- `import_batches` enforces `UNIQUE (org_id, source_id, file_sha256)`. Re-uploading the same bytes to the same source returns `200` with `{ batch, duplicate: true, jobId: null }` and `Idempotent-Replayed: true`, and deletes the redundant file.
 - `storage_key` is internal only and never returned by API responses.
 
 ## Queue Payload Rule
 
-Because `pgboss` schema tables are not covered by PostgreSQL RLS, any background job enqueued for import processing must carry identifiers only (`orgId`, `userId`, `batchId`), never file contents or financial rows.
+Because `pgboss` schema tables are not covered by PostgreSQL RLS, any background job enqueued for import processing carries identifiers only (`orgId`, `userId`, `batchId`), never file contents or financial rows.
 
 ## Intentionally Deferred (Later Phase 2 Steps)
 
-- CSV parsing and preview (`previewed`)
 - Column mapping editor (`mapped`)
 - Row-level validation (`validated`)
 - Idempotent transaction commit (`committed`)
 - Authenticated file download endpoint
-

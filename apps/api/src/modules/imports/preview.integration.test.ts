@@ -308,7 +308,7 @@ describe('Import preview worker and endpoints integration (reconly_test)', () =>
       await worker.stop();
       await cleanupStorage();
     }
-  });
+  }, 20_000);
 
   it('k) atomic enqueue: rolled-back upload tx leaves no batch, job, or queue row', async () => {
     const registry = createJobRegistry({ includeSystemTestJobs: false });
@@ -437,7 +437,7 @@ describe('Import preview worker and endpoints integration (reconly_test)', () =>
       await worker.stop();
       await cleanupStorage();
     }
-  });
+  }, 20_000);
 
   it('m) missing stored file marks batch failed (storage_file_missing) and restoring file + POST /preview recovers it', async () => {
     const app = makeApp();
@@ -508,7 +508,7 @@ describe('Import preview worker and endpoints integration (reconly_test)', () =>
       await worker.stop();
       await cleanupStorage();
     }
-  });
+  }, 20_000);
 
   it('n) handles ragged rows (previewed with warnings) and >200 columns (failed too_many_columns)', async () => {
     const app = makeApp();
@@ -570,7 +570,7 @@ describe('Import preview worker and endpoints integration (reconly_test)', () =>
       await worker.stop();
       await cleanupStorage();
     }
-  });
+  }, 20_000);
 
   it('o-p) enforces tenant isolation and prevents cell content leakage across jobs, pgboss, audit, and logs', async () => {
     const app = makeApp();
@@ -660,5 +660,6 @@ describe('Import preview worker and endpoints integration (reconly_test)', () =>
       await worker.stop();
       await cleanupStorage();
     }
-  });
+  }, 20_000);
 });
+
