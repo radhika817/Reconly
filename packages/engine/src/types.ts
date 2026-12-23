@@ -45,12 +45,16 @@ export interface MatchGroupMember {
   role: MatchMemberRole;
 }
 
-export type MatchRuleId = 'stage1.exact_reference' | 'stage2.amount_date_window';
+export type MatchRuleId =
+  | 'stage1.exact_reference'
+  | 'stage2.amount_date_window'
+  | 'stage3.settlement_batch'
+  | 'stage3.fee_aware_single';
 
 export interface MatchGroup {
   outcome: MatchGroupOutcome;
   ruleId: MatchRuleId;
-  stage: 1 | 2;
+  stage: 1 | 2 | 3;
   members: MatchGroupMember[];
   expectedMinor: bigint;
   observedMinor: bigint;

@@ -1,5 +1,5 @@
 import type { RuleSet } from '@reconly/shared';
-import type { EngineTransaction, MatchGroup } from '../types.js';
+import type { EngineTransaction, MatchGroup, MatchRuleId } from '../types.js';
 
 /**
  * Converts a YYYY-MM-DD civil date string to integer days since 1970-01-01
@@ -17,7 +17,7 @@ export function civilDateToDays(isoDate: string): number {
   return era * 146097 + doe - 719468;
 }
 
-class DisjointSet {
+export class DisjointSet {
   private parent: Int32Array;
   private size: Int32Array;
 
@@ -64,28 +64,57 @@ export interface Stage2Output {
   ambiguousIds: Set<string>;
 }
 
-interface DatedTx {
+interface IndexedTx {
   tx: EngineTransaction;
   day: number;
+  matchAmount: bigint;
+}
+
+export interface AmountDateWindowParams {
+  sortedTransactions: readonly EngineTransaction[];
+  priorClaimedIds: ReadonlySet<string>;
+  priorAmbiguousIds: ReadonlySet<string>;
+  windowDays: number;
+  sameDirection: boolean;
+  gatewayFilter: (tx: EngineTransaction) => boolean;
+  bankFilter: (tx: EngineTransaction) => boolean;
+  gatewayAmountSelector: (tx: EngineTransaction) => bigint;
+  toleranceMinor: bigint;
+  stage: 2 | 3;
+  ruleId: Extract<MatchRuleId, 'stage2.amount_date_window' | 'stage3.fee_aware_single'>;
+  confidenceClass: 'medium' | 'high';
+  buildEvidenceExtra?: (
+    gw: EngineTransaction,
+    bk: EngineTransaction,
+    expectedMinor: bigint,
+  ) => Record<string, unknown>;
 }
 
 /**
- * Stage 2: Amount + Symmetric Date Window (`stage2.amount_date_window`).
+ * Shared bipartite connected-component matcher for amount + symmetric date window.
  *
- * Uses interval-based union-find per bucket:
- * 1. Sort gateway and bank items in each bucket by (day, id).
- * 2. Two-pointer sweep finds each gateway item's contiguous bank index window [lo, hi].
- * 3. Union gateway item i with bk[lo], and sweep-union adjacent bank items within
- *    all non-empty [lo, hi] intervals in O(nB) total time (no quadratic pair materialization).
+ * - When `toleranceMinor === 0n`, buckets by `(currency, [direction,] amountMinor)` and
+ *   computes connected components in O(n log n) via two-pointer sliding window +
+ *   interval-based union-find (zero quadratic pair materialization).
+ * - When `toleranceMinor > 0n`, buckets by `(currency, [direction])` and sweeps a
+ *   two-pointer amount window `[target - tol, target + tol]` before checking `windowDays`.
  */
-export function runAmountDateStage(
-  sortedTransactions: readonly EngineTransaction[],
-  ruleSet: RuleSet,
-  priorClaimedIds: ReadonlySet<string>,
-  priorAmbiguousIds: ReadonlySet<string>,
-): Stage2Output {
-  const windowDays = ruleSet.amountDate.windowDays;
-  const sameDirection = ruleSet.amountDate.sameDirection;
+export function runAmountDateWindowMatch(params: AmountDateWindowParams): Stage2Output {
+  const {
+    sortedTransactions,
+    priorClaimedIds,
+    priorAmbiguousIds,
+    windowDays,
+    sameDirection,
+    gatewayFilter,
+    bankFilter,
+    gatewayAmountSelector,
+    toleranceMinor,
+    stage,
+    ruleId,
+    confidenceClass,
+    buildEvidenceExtra,
+  } = params;
 
   const groups: MatchGroup[] = [];
   const claimedIds = new Set<string>();
@@ -96,22 +125,32 @@ export function runAmountDateStage(
     txOrderIndex.set(tx.id, idx);
   });
 
-  const gwBuckets = new Map<string, DatedTx[]>();
-  const bkBuckets = new Map<string, DatedTx[]>();
+  const gwBuckets = new Map<string, IndexedTx[]>();
+  const bkBuckets = new Map<string, IndexedTx[]>();
 
   for (const tx of sortedTransactions) {
     if (priorClaimedIds.has(tx.id) || priorAmbiguousIds.has(tx.id)) continue;
+
+    let matchAmount: bigint;
     if (tx.sourceKind === 'gateway') {
-      if (tx.kind !== 'payment' && tx.kind !== 'refund' && tx.kind !== 'chargeback') {
-        continue;
-      }
+      if (!gatewayFilter(tx)) continue;
+      matchAmount = gatewayAmountSelector(tx);
+    } else {
+      if (!bankFilter(tx)) continue;
+      matchAmount = tx.amountMinor;
     }
 
-    const bucketKey = sameDirection
-      ? `${tx.currency}\u001f${tx.direction}\u001f${tx.amountMinor.toString()}`
-      : `${tx.currency}\u001f${tx.amountMinor.toString()}`;
+    const dirPart = sameDirection ? `\u001f${tx.direction}` : '';
+    const bucketKey =
+      toleranceMinor === 0n
+        ? `${tx.currency}${dirPart}\u001f${matchAmount.toString()}`
+        : `${tx.currency}${dirPart}`;
 
-    const entry: DatedTx = { tx, day: civilDateToDays(tx.valueDate) };
+    const entry: IndexedTx = {
+      tx,
+      day: civilDateToDays(tx.valueDate),
+      matchAmount,
+    };
     const map = tx.sourceKind === 'gateway' ? gwBuckets : bkBuckets;
     let list = map.get(bucketKey);
     if (!list) {
@@ -125,53 +164,91 @@ export function runAmountDateStage(
     .filter((k) => bkBuckets.has(k))
     .sort();
 
-  const compareDated = (a: DatedTx, b: DatedTx) => {
+  const compareByDay = (a: IndexedTx, b: IndexedTx) => {
     if (a.day !== b.day) return a.day - b.day;
     return a.tx.id < b.tx.id ? -1 : a.tx.id > b.tx.id ? 1 : 0;
   };
 
+  const compareByAmount = (a: IndexedTx, b: IndexedTx) => {
+    if (a.matchAmount < b.matchAmount) return -1;
+    if (a.matchAmount > b.matchAmount) return 1;
+    return compareByDay(a, b);
+  };
+
   for (const bucketKey of commonBucketKeys) {
-    const gwList = gwBuckets.get(bucketKey)!.sort(compareDated);
-    const bkList = bkBuckets.get(bucketKey)!.sort(compareDated);
+    const gwList = gwBuckets.get(bucketKey)!;
+    const bkList = bkBuckets.get(bucketKey)!;
     const nG = gwList.length;
     const nB = bkList.length;
     const dsu = new DisjointSet(nG + nB);
 
-    let lo = 0;
-    let hi = -1;
-    let maxMergedBk = -1;
+    if (toleranceMinor === 0n) {
+      gwList.sort(compareByDay);
+      bkList.sort(compareByDay);
 
-    for (let i = 0; i < nG; i++) {
-      const gDay = gwList[i]!.day;
-      const minDay = gDay - windowDays;
-      const maxDay = gDay + windowDays;
+      let lo = 0;
+      let hi = -1;
+      let maxMergedBk = -1;
 
-      while (lo < nB && bkList[lo]!.day < minDay) {
-        lo++;
-      }
-      if (hi < lo - 1) {
-        hi = lo - 1;
-      }
-      while (hi + 1 < nB && bkList[hi + 1]!.day <= maxDay) {
-        hi++;
-      }
+      for (let i = 0; i < nG; i++) {
+        const gDay = gwList[i]!.day;
+        const minDay = gDay - windowDays;
+        const maxDay = gDay + windowDays;
 
-      if (lo <= hi) {
-        dsu.union(i, nG + lo);
-        let j = lo > maxMergedBk ? lo : maxMergedBk;
-        while (j < hi) {
-          dsu.union(nG + j, nG + j + 1);
-          j++;
+        while (lo < nB && bkList[lo]!.day < minDay) {
+          lo++;
         }
-        if (hi > maxMergedBk) {
-          maxMergedBk = hi;
+        if (hi < lo - 1) {
+          hi = lo - 1;
+        }
+        while (hi + 1 < nB && bkList[hi + 1]!.day <= maxDay) {
+          hi++;
+        }
+
+        if (lo <= hi) {
+          dsu.union(i, nG + lo);
+          let j = lo > maxMergedBk ? lo : maxMergedBk;
+          while (j < hi) {
+            dsu.union(nG + j, nG + j + 1);
+            j++;
+          }
+          if (hi > maxMergedBk) {
+            maxMergedBk = hi;
+          }
+        }
+      }
+    } else {
+      gwList.sort(compareByAmount);
+      bkList.sort(compareByAmount);
+
+      let lo = 0;
+      let hi = -1;
+
+      for (let i = 0; i < nG; i++) {
+        const g = gwList[i]!;
+        const minAmt = g.matchAmount - toleranceMinor;
+        const maxAmt = g.matchAmount + toleranceMinor;
+
+        while (lo < nB && bkList[lo]!.matchAmount < minAmt) {
+          lo++;
+        }
+        if (hi < lo - 1) {
+          hi = lo - 1;
+        }
+        while (hi + 1 < nB && bkList[hi + 1]!.matchAmount <= maxAmt) {
+          hi++;
+        }
+
+        for (let j = lo; j <= hi; j++) {
+          if (Math.abs(bkList[j]!.day - g.day) <= windowDays) {
+            dsu.union(i, nG + j);
+          }
         }
       }
     }
 
-    // Group vertices by DSU root
-    const compGw = new Map<number, DatedTx[]>();
-    const compBk = new Map<number, DatedTx[]>();
+    const compGw = new Map<number, IndexedTx[]>();
+    const compBk = new Map<number, IndexedTx[]>();
 
     for (let i = 0; i < nG; i++) {
       const root = dsu.find(i);
@@ -205,13 +282,14 @@ export function runAmountDateStage(
         const gw = gws[0]!;
         const bk = bks[0]!;
         const dayDiff = Math.abs(bk.day - gw.day);
-        const expectedMinor = gw.tx.grossMinor ?? gw.tx.amountMinor;
+        const expectedMinor = gw.matchAmount;
         const observedMinor = bk.tx.amountMinor;
+        const extra = buildEvidenceExtra ? buildEvidenceExtra(gw.tx, bk.tx, expectedMinor) : {};
 
         groups.push({
           outcome: 'MATCHED',
-          ruleId: 'stage2.amount_date_window',
-          stage: 2,
+          ruleId,
+          stage,
           members: [
             { transactionId: gw.tx.id, role: 'gateway' },
             { transactionId: bk.tx.id, role: 'bank' },
@@ -222,14 +300,15 @@ export function runAmountDateStage(
           evidence: {
             bucketKey,
             currency: gw.tx.currency,
-            amountMinor: gw.tx.amountMinor.toString(),
+            amountMinor: expectedMinor.toString(),
             sameDirection,
             gatewayValueDate: gw.tx.valueDate,
             bankValueDate: bk.tx.valueDate,
             dayDifference: dayDiff,
             windowDays,
+            ...extra,
           },
-          confidenceClass: 'medium',
+          confidenceClass,
         });
         claimedIds.add(gw.tx.id);
         claimedIds.add(bk.tx.id);
@@ -240,8 +319,8 @@ export function runAmountDateStage(
 
         groups.push({
           outcome: 'AMBIGUOUS',
-          ruleId: 'stage2.amount_date_window',
-          stage: 2,
+          ruleId,
+          stage,
           members,
           expectedMinor: 0n,
           observedMinor: 0n,
@@ -249,7 +328,6 @@ export function runAmountDateStage(
           evidence: {
             bucketKey,
             currency: gws[0]!.tx.currency,
-            amountMinor: gws[0]!.tx.amountMinor.toString(),
             sameDirection,
             windowDays,
             gatewayCount: gws.length,
@@ -275,3 +353,25 @@ export function runAmountDateStage(
   return { groups, claimedIds, ambiguousIds };
 }
 
+export function runAmountDateStage(
+  sortedTransactions: readonly EngineTransaction[],
+  ruleSet: RuleSet,
+  priorClaimedIds: ReadonlySet<string>,
+  priorAmbiguousIds: ReadonlySet<string>,
+): Stage2Output {
+  return runAmountDateWindowMatch({
+    sortedTransactions,
+    priorClaimedIds,
+    priorAmbiguousIds,
+    windowDays: ruleSet.amountDate.windowDays,
+    sameDirection: ruleSet.amountDate.sameDirection,
+    gatewayFilter: (tx) =>
+      tx.kind === 'payment' || tx.kind === 'refund' || tx.kind === 'chargeback',
+    bankFilter: () => true,
+    gatewayAmountSelector: (tx) => tx.amountMinor,
+    toleranceMinor: 0n,
+    stage: 2,
+    ruleId: 'stage2.amount_date_window',
+    confidenceClass: 'medium',
+  });
+}

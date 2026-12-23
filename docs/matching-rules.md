@@ -50,3 +50,24 @@ Rule sets are immutable JSON documents validated by `ruleSetSchema` and hashed c
      - **One-sided components:** Stay unclaimed.
    - **Worked example:** Suppose `windowDays = 3` and `g1` (`2026-03-10`), `g2` (`2026-03-12`), `b1` (`2026-03-11`), and `g3` (`2026-03-16`) all share `(INR, credit, 25000)`. `b1` is within 3 days of both `g1` and `g2`, forming one connected component `{g1, g2, b1}` -> emitted as `AMBIGUOUS` (no greedy closest-date pick). `g3` is 5 days from `b1` (`> 3`), so `g3` is a separate one-sided component and stays `unclaimed`.
 
+## Stage 3: Fee-Aware Matching (`stage3.settlement_batch`, `stage3.fee_aware_single`)
+
+Pool consists of records NOT claimed by Stages 1 and 2 and NOT in `ambiguousIds`. Gateway side considers `payment` rows (`direction === 'credit'`) only; refunds and chargebacks never enter Stage 3. Bank side considers `credit` rows only. For each gateway payment, `expected_net = gross - fee - tax` is computed from components (`BigInt`), never read from `netMinor`; if `netMinor` differs from `expected_net`, the flag `net_mismatch` is added to evidence.
+
+### Step A: Settlement-ID Batches (`feeAware.groupBySettlementId === true`)
+1. Group unclaimed gateway payments by `(currency, settlementId)`. Any gateway `settlement` row with the same `(currency, settlementId)` joins the group with role `"gateway"`.
+2. Link unclaimed bank credits whose `reference` or `referenceAlt` equals `settlementId` in the same `currency`.
+3. Evaluate 1-group-to-1-bank-credit components:
+   - `expectedMinor = sum(expected_net)`, `observedMinor = bank.amountMinor`, `diffMinor = observedMinor - expectedMinor`.
+   - Within `toleranceMinor`: `MATCHED` (`stage: 3`, `ruleId: "stage3.settlement_batch"`).
+   - Otherwise, if `observedMinor` equals `sum(gross) - sum(fee)`, `sum(gross) - sum(tax)`, or `sum(gross)` within `toleranceMinor`: `FEE_OR_TAX_DIFFERENCE` with explaining components in evidence.
+   - Otherwise: `AMOUNT_MISMATCH`.
+   - If a gateway `settlement` row is present and its `netMinor` differs from `sum(expected_net)`, `settlement_row_mismatch` is flagged in evidence without changing the outcome.
+4. Multiple bank credits linked to one `settlementId`, or one bank credit linked to multiple `settlementId`s, emit one `AMBIGUOUS` group withheld from Step B and later stages. Payment groups with no linked bank credit remain unclaimed for Step B.
+
+- **Worked batch example:** Two gateway payments of gross `1,000.00`, fee `25.00`, tax `5.00` (computed `expected_net = 970.00` each) share `SET-100`. A bank credit of `1,940.00` with `reference = SET-100` matches the batch (`expectedMinor = 194000`, `observedMinor = 194000`, `diffMinor = 0`, `MATCHED` at `stage3.settlement_batch`). If the bank credit were `1,990.00` (short by tax only), it is classified `FEE_OR_TAX_DIFFERENCE` with `components: ["tax"]`.
+
+### Step B: Single Payments by Net Amount (`stage3.fee_aware_single`)
+1. Remaining unclaimed gateway payments whose `expected_net !== gross` (zero-fee/tax payments are skipped because Stage 2 covers them) are matched against remaining unclaimed bank credits by `(currency, expected_net)` within `toleranceMinor` and symmetric date window `delay.maxDays`.
+2. Reuses Stage 2's connected-component logic: 1-to-1 gives `MATCHED` (`stage: 3`, `ruleId: "stage3.fee_aware_single"`), `>= 2` on a side gives `AMBIGUOUS` (withheld in `ambiguousIds`), and one-sided components stay unclaimed.
+

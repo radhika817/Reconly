@@ -30,3 +30,8 @@
    - Stage 2's date-window comparison `|days(bank.valueDate) - days(gateway.valueDate)| <= windowDays` is symmetric (a bank entry may be dated before or after the gateway date) using pure integer civil-date arithmetic (`civilDateToDays`).
    - Stage 2 never greedily picks the closest date among competing candidates; any connected component with more than one record on either side (and at least one on the other) is emitted as `AMBIGUOUS` and withheld in `ambiguousIds`. Connected components are computed via interval-based union-find (`O(n log n)`) to avoid quadratic blowup on dense amount buckets.
 
+8. **Stage 3 Settlement-Delay Window & Deferred Subset-Sum:**
+   - Stage 3 Step B (`stage3.fee_aware_single`) uses `delay.maxDays` (default `7` days) rather than `amountDate.windowDays` (`3` days) for its symmetric date window; verified against `@reconly/synth`'s `fee_tax_single` scenario, which guarantees `settleDelay` in `1..2` days.
+   - Stage 3 Step B skips zero-fee/tax payments (`expected_net === gross`) so Stages 2 and 3 remain disjoint.
+   - Many-to-one matching without a `settlementId` (subset-sum) and partial settlements are intentionally out of scope for Stage 3 and remain unclaimed to fall through to Stage 4 as candidates.
+

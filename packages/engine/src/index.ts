@@ -1,6 +1,7 @@
 import { ruleSetSchema, type RuleSet } from '@reconly/shared';
 import { runAmountDateStage } from './stages/amount-date.js';
 import { runExactReferenceStage } from './stages/exact-reference.js';
+import { runFeeAwareStage } from './stages/fee-aware.js';
 import type { EngineResult, EngineTransaction } from './types.js';
 
 export type {
@@ -17,6 +18,7 @@ export type {
 } from './types.js';
 export { civilDateToDays, runAmountDateStage } from './stages/amount-date.js';
 export { runExactReferenceStage } from './stages/exact-reference.js';
+export { computeExpectedNet, runFeeAwareStage } from './stages/fee-aware.js';
 
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -50,10 +52,13 @@ export function runEngine(
     stage1.claimedIds,
     stage1.ambiguousIds,
   );
+  const priorClaimed2 = new Set([...stage1.claimedIds, ...stage2.claimedIds]);
+  const priorAmbiguous2 = new Set([...stage1.ambiguousIds, ...stage2.ambiguousIds]);
+  const stage3 = runFeeAwareStage(sorted, validatedRuleSet, priorClaimed2, priorAmbiguous2);
 
-  const claimedIds = new Set([...stage1.claimedIds, ...stage2.claimedIds]);
-  const ambiguousIds = new Set([...stage1.ambiguousIds, ...stage2.ambiguousIds]);
-  const groups = [...stage1.groups, ...stage2.groups];
+  const claimedIds = new Set([...priorClaimed2, ...stage3.claimedIds]);
+  const ambiguousIds = new Set([...priorAmbiguous2, ...stage3.ambiguousIds]);
+  const groups = [...stage1.groups, ...stage2.groups, ...stage3.groups];
   const unclaimed = sorted.filter(
     (tx) => !claimedIds.has(tx.id) && !ambiguousIds.has(tx.id),
   );

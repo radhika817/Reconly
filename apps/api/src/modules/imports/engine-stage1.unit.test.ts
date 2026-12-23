@@ -77,8 +77,8 @@ interface GroundTruthEntry {
   expectedValidation: 'valid' | 'rejected';
 }
 
-describe('Engine Stages 1 & 2 vs sample ground truth', () => {
-  it('reproduces all expectedStage 1 & 2 and ambiguous_pair ground-truth cases identically for Format A and Format B', async () => {
+describe('Engine Stages 1, 2 & 3 vs sample ground truth', () => {
+  it('reproduces all expectedStage 1, 2 & 3 and ambiguous_pair ground-truth cases identically for Format A and Format B', async () => {
     const profileA = loadProfile('gateway-a.json');
     const profileB = loadProfile('gateway-b.json');
     const profileBank = loadProfile('bank.json');
@@ -176,9 +176,53 @@ describe('Engine Stages 1 & 2 vs sample ground truth', () => {
       expect(matchingGroup, `Missing AMBIGUOUS group for ${gt.caseId}`).toBeDefined();
     }
 
-    // Complete claimedIds and ambiguousIds sets must equal the union of expected ones
+    // Stage 3 fee_tax_single & batch_settlement cases
+    const feeTaxSingleCases = groundTruth.filter(
+      (c) => c.expectedValidation === 'valid' && c.scenario === 'fee_tax_single',
+    );
+    expect(feeTaxSingleCases.length).toBeGreaterThan(0);
+
+    for (const gt of feeTaxSingleCases) {
+      expect(gt.gatewayRowIds).toHaveLength(1);
+      expect(gt.bankRowIds).toHaveLength(1);
+      const gwId = gt.gatewayRowIds[0]!;
+      const bkId = gt.bankRowIds[0]!;
+      const group = groupByGatewayId.get(gwId);
+      expect(group, `Missing stage 3 fee_tax_single group for ${gt.caseId}`).toBeDefined();
+      expect(group!.stage).toBe(3);
+      expect(group!.ruleId).toBe('stage3.fee_aware_single');
+      expect(group!.outcome).toBe('MATCHED');
+      expect(group!.members.map((m) => m.transactionId).sort()).toEqual([gwId, bkId].sort());
+      expect(group!.expectedMinor.toString()).toBe(gt.expectedMinor.expected);
+      expect(group!.observedMinor.toString()).toBe(gt.expectedMinor.observed);
+    }
+
+    const batchSettlementCases = groundTruth.filter(
+      (c) => c.expectedValidation === 'valid' && c.scenario === 'batch_settlement',
+    );
+    expect(batchSettlementCases.length).toBeGreaterThan(0);
+
+    for (const gt of batchSettlementCases) {
+      const gwId = gt.gatewayRowIds[0]!;
+      const group = groupByGatewayId.get(gwId);
+      expect(group, `Missing stage 3 batch_settlement group for ${gt.caseId}`).toBeDefined();
+      expect(group!.stage).toBe(3);
+      expect(group!.ruleId).toBe('stage3.settlement_batch');
+      expect(group!.outcome).toBe('MATCHED');
+      const expectedMembers = [...gt.gatewayRowIds, ...gt.bankRowIds].sort();
+      expect(group!.members.map((m) => m.transactionId).sort()).toEqual(expectedMembers);
+      expect(group!.expectedMinor.toString()).toBe(gt.expectedMinor.expected);
+      expect(group!.observedMinor.toString()).toBe(gt.expectedMinor.observed);
+    }
+
+    // Complete claimedIds and ambiguousIds sets must equal the union of expected Stage 1, 2, and 3 ones
     const expectedClaimedIds = new Set<string>();
-    for (const gt of [...stage1Cases, ...stage2MatchCases]) {
+    for (const gt of [
+      ...stage1Cases,
+      ...stage2MatchCases,
+      ...feeTaxSingleCases,
+      ...batchSettlementCases,
+    ]) {
       for (const id of [...gt.gatewayRowIds, ...gt.bankRowIds]) {
         expectedClaimedIds.add(id);
       }
