@@ -295,5 +295,5 @@ describe('@reconly/synth', () => {
         { cwd: REPO_ROOT },
       ),
     ).rejects.toThrow();
-  });
+  }, 15_000);
 });

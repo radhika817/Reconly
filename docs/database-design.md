@@ -77,7 +77,8 @@ Append-only tables must have `UPDATE`, `DELETE`, and `TRUNCATE` revoked from `re
 - [x] `mapping_profiles` (Migration `008`)
 - [x] `raw_records` (Migration `010`)
 - [x] `transactions` (Migration `010`)
-- [ ] `rule_sets` (Phase 3)
+- [x] `rule_sets` (Migration `011`)
+- [x] `rule_set_activations` (Migration `011`)
 - [ ] `exception_events` (Phase 4)
 - [ ] `decisions` (Phase 4)
 

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import type { Role } from '@reconly/shared';
+import { DEFAULT_RULE_SET, hashRuleSet, type Role } from '@reconly/shared';
 import dotenv from 'dotenv';
 import { Pool } from 'pg';
 import { hashPassword } from '../apps/api/src/modules/auth/password.service.js';
@@ -234,19 +234,122 @@ export async function runSeed(migrationDatabaseUrl: string, seedPassword: string
       }
     }
 
+    // 5. Seed default rule_sets (v1) + initial activation per org idempotently
+    const defaultConfigHash = hashRuleSet(DEFAULT_RULE_SET);
+    for (const org of SEED_ORGS) {
+      const orgId = orgIds.get(org.name);
+      const adminMembership = SEED_MEMBERSHIPS.find(
+        (m) => m.orgName === org.name && m.role === 'admin',
+      );
+      const adminUserId = adminMembership
+        ? userIds.get(adminMembership.email.toLowerCase())
+        : undefined;
+      if (!orgId || !adminUserId) {
+        throw new Error(`Missing org or admin user for rule set seed (${org.name})`);
+      }
+
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        await client.query(
+          "SELECT set_config('app.org_id', $1, true), set_config('app.user_id', $2, true)",
+          [orgId, adminUserId],
+        );
+
+        const insertedRuleSet = await client.query<{ id: string }>(
+          `INSERT INTO rule_sets (org_id, version, config, config_hash, note, created_by)
+           VALUES ($1, 1, $2::jsonb, $3, $4, $5)
+           ON CONFLICT (org_id, version) DO NOTHING
+           RETURNING id`,
+          [
+            orgId,
+            JSON.stringify(DEFAULT_RULE_SET),
+            defaultConfigHash,
+            'Default v1 rule set',
+            adminUserId,
+          ],
+        );
+
+        let ruleSetId = insertedRuleSet.rows[0]?.id;
+        if (ruleSetId) {
+          await client.query(
+            `INSERT INTO audit_events (org_id, actor_id, action, entity_type, entity_id, before, after, request_id)
+             VALUES ($1, $2, 'rule_set.created', 'rule_set', $3, NULL, $4::jsonb, $5)`,
+            [
+              orgId,
+              adminUserId,
+              ruleSetId,
+              JSON.stringify({
+                version: 1,
+                configHash: defaultConfigHash,
+                config: DEFAULT_RULE_SET,
+              }),
+              requestId,
+            ],
+          );
+        } else {
+          const existing = await client.query<{ id: string }>(
+            'SELECT id FROM rule_sets WHERE org_id = $1 AND version = 1 LIMIT 1',
+            [orgId],
+          );
+          ruleSetId = existing.rows[0]?.id;
+        }
+
+        if (ruleSetId) {
+          const existingActivation = await client.query<{ id: string }>(
+            'SELECT id FROM rule_set_activations WHERE org_id = $1 LIMIT 1',
+            [orgId],
+          );
+          if (!existingActivation.rows[0]) {
+            await client.query(
+              `INSERT INTO rule_set_activations (org_id, rule_set_id, activated_by, reason)
+               VALUES ($1, $2, $3, $4)`,
+              [orgId, ruleSetId, adminUserId, 'Initial default activation'],
+            );
+            await client.query(
+              `INSERT INTO audit_events (org_id, actor_id, action, entity_type, entity_id, before, after, request_id)
+               VALUES ($1, $2, 'rule_set.activated', 'rule_set', $3, NULL, $4::jsonb, $5)`,
+              [
+                orgId,
+                adminUserId,
+                ruleSetId,
+                JSON.stringify({
+                  id: ruleSetId,
+                  version: 1,
+                  reason: 'Initial default activation',
+                }),
+                requestId,
+              ],
+            );
+          }
+        }
+
+        await client.query('COMMIT');
+      } catch (err) {
+        await client.query('ROLLBACK').catch(() => undefined);
+        throw err;
+      } finally {
+        client.release();
+      }
+    }
+
     const counts = await pool.query<{
       orgs: string;
       users: string;
       memberships: string;
       audits: string;
       dataSources: string;
+      ruleSets: string;
+      ruleSetActivations: string;
     }>(
       `SELECT
         (SELECT COUNT(*)::text FROM organizations) AS orgs,
         (SELECT COUNT(*)::text FROM users) AS users,
         (SELECT COUNT(*)::text FROM memberships) AS memberships,
         (SELECT COUNT(*)::text FROM audit_events) AS audits,
-        (SELECT COUNT(*)::text FROM data_sources) AS "dataSources"`,
+        (SELECT COUNT(*)::text FROM data_sources) AS "dataSources",
+        (SELECT COUNT(*)::text FROM rule_sets) AS "ruleSets",
+        (SELECT COUNT(*)::text FROM rule_set_activations) AS "ruleSetActivations"`,
     );
 
     const summaryRows = SEED_MEMBERSHIPS.map((m) => ({

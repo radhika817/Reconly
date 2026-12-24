@@ -13,6 +13,7 @@ import {
 } from '../auth/auth.middleware.js';
 import { createImportsRouter } from '../imports/imports.router.js';
 import { createJobsRouter } from '../jobs/jobs.router.js';
+import { createRuleSetsRouter } from '../rules/rule-sets.router.js';
 import { organizationsRepo } from '../organizations/organizations.repo.js';
 import { createSourcesRouter } from '../sources/sources.router.js';
 
@@ -202,6 +203,13 @@ export function createOrgsRouter(deps: {
     sessionMiddleware,
     membershipMiddleware,
     createSourcesRouter({ pool: deps.pool, csrfMiddleware }),
+  );
+
+  router.use(
+    '/:orgId/rule-sets',
+    sessionMiddleware,
+    membershipMiddleware,
+    createRuleSetsRouter({ pool: deps.pool, csrfMiddleware }),
   );
 
   router.use(

@@ -15,10 +15,22 @@ export { canonicalJson } from './canonical-json.js';
 export {
   DEFAULT_RULE_SET,
   EXACT_REFERENCE_FIELDS,
+  activateRuleSetRequestSchema,
+  createRuleSetRequestSchema,
+  createRuleSetResponseSchema,
   hashRuleSet,
+  ruleSetConfigSchema,
+  ruleSetResponseSchema,
   ruleSetSchema,
+  ruleSetsListResponseSchema,
+  type ActivateRuleSetRequest,
+  type CreateRuleSetRequest,
+  type CreateRuleSetResponse,
   type ExactReferenceField,
   type RuleSet,
+  type RuleSetConfig,
+  type RuleSetResponse,
+  type RuleSetsListResponse,
 } from './rules.js';
 export { healthResponseSchema, type HealthResponse } from './health.js';
 export {
