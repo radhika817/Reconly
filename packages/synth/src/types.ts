@@ -14,6 +14,7 @@ export const SCENARIO_NAMES = [
   'ambiguous_pair',
   'refund_match',
   'refund_missing',
+  'candidate_suggestion',
   'malformed_rows',
 ] as const;
 
@@ -33,6 +34,7 @@ export const DEFAULT_RATES_BPS: Record<ScenarioName, number> = {
   ambiguous_pair: 150,
   refund_match: 300,
   refund_missing: 100,
+  candidate_suggestion: 100,
   malformed_rows: 100,
 };
 

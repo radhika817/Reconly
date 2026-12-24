@@ -140,6 +140,11 @@ describe('Full 5-Stage Engine vs sample ground truth', () => {
       if (gt.scenario === 'pending_or_delayed' && gt.ageDays !== null) {
         expect(group.evidence.ageDays, gt.caseId).toBe(gt.ageDays);
       }
+      if (gt.scenario === 'candidate_suggestion' && gt.expectedMinor) {
+        expect(group.expectedMinor.toString(), gt.caseId).toBe(gt.expectedMinor.expected);
+        expect(group.observedMinor.toString(), gt.caseId).toBe(gt.expectedMinor.observed);
+        expect(group.diffMinor.toString(), gt.caseId).toBe(gt.expectedMinor.diff);
+      }
     }
   });
 });

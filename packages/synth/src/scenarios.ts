@@ -56,6 +56,54 @@ function pickBankNumberStyle(
   return 'plain';
 }
 
+interface AmountBand {
+  min: bigint;
+  max: bigint;
+}
+
+const STAGE5_BANDS: AmountBand[] = (() => {
+  const bands: AmountBand[] = [];
+  let min = 5_000n; // ₹50.00
+  for (let i = 0; i < 22; i++) {
+    const max = (min * 120n) / 100n;
+    bands.push({ min, max });
+    min = (max * 126n) / 100n + 10n;
+  }
+  return bands;
+})();
+
+const STAGE5_GATEWAY_BANDS = STAGE5_BANDS.filter((_, idx) => idx % 2 === 0);
+const STAGE5_BANK_BANDS = STAGE5_BANDS.filter((_, idx) => idx % 2 === 1);
+const STAGE4_BANDS: AmountBand[] = (() => {
+  const bands: AmountBand[] = [];
+  let min = (STAGE5_BANDS[STAGE5_BANDS.length - 1]!.max * 135n) / 100n + 100n;
+  for (let i = 0; i < 40; i++) {
+    const max = min + min / 50n; // 2% width
+    bands.push({ min, max });
+    min = (min * 135n) / 100n;
+  }
+  return bands;
+})();
+
+function pickBandAmount(rng: Prng, band: AmountBand): bigint {
+  const span = band.max - band.min;
+  if (span <= 1_000_000_000n) {
+    return band.min + BigInt(rng.nextInt(0, Number(span)));
+  }
+  const scaled = (span * BigInt(rng.nextInt(0, 1_000_000))) / 1_000_000n;
+  return band.min + scaled;
+}
+
+function pickStage5GatewayAmount(rng: Prng): bigint {
+  const band = STAGE5_GATEWAY_BANDS[rng.nextInt(0, STAGE5_GATEWAY_BANDS.length - 1)]!;
+  return pickBandAmount(rng, band);
+}
+
+function pickStage5BankAmount(rng: Prng): bigint {
+  const band = STAGE5_BANK_BANDS[rng.nextInt(0, STAGE5_BANK_BANDS.length - 1)]!;
+  return pickBandAmount(rng, band);
+}
+
 function pickUniqueAmountMinor(ctx: ScenarioContext): bigint {
   // Use paise 11..49 or 51..99 so amount_date_match never collides with
   // 00/50-paise amounts used by other scenarios.
@@ -519,7 +567,7 @@ export function generateMissingInBank(
   ctx: ScenarioContext,
   caseCounter: number,
 ): ScenarioOutput {
-  const gross = pickSkewedAmountMinor(ctx.rng);
+  const gross = pickStage5GatewayAmount(ctx.rng);
   const ageDays = ctx.rng.nextInt(8, 25);
   const txnId = ctx.nextTxnId();
   const reference = `PAY-${String(caseCounter).padStart(6, '0')}-${ctx.rng.nextAlphaNum(4)}`;
@@ -571,7 +619,7 @@ export function generatePendingOrDelayed(
   ctx: ScenarioContext,
   caseCounter: number,
 ): ScenarioOutput {
-  const gross = pickSkewedAmountMinor(ctx.rng);
+  const gross = pickStage5GatewayAmount(ctx.rng);
   const ageDays = ctx.rng.nextInt(1, 7);
   const txnId = ctx.nextTxnId();
   const reference = `PAY-${String(caseCounter).padStart(6, '0')}-${ctx.rng.nextAlphaNum(4)}`;
@@ -623,7 +671,7 @@ export function generateMissingInGateway(
   ctx: ScenarioContext,
   caseCounter: number,
 ): ScenarioOutput {
-  const amount = pickSkewedAmountMinor(ctx.rng);
+  const amount = pickStage5BankAmount(ctx.rng);
   const utr = ctx.nextUtr();
   const direction = ctx.rng.nextInt(0, 4) === 0 ? 'debit' : 'credit';
   const dayOffset = ctx.rng.nextInt(1, 25);
@@ -901,7 +949,7 @@ export function generateRefundMissing(
   ctx: ScenarioContext,
   caseCounter: number,
 ): ScenarioOutput {
-  const gross = pickSkewedAmountMinor(ctx.rng);
+  const gross = pickStage5GatewayAmount(ctx.rng);
   const ageDays = ctx.rng.nextInt(2, 18);
   const expectedOutcome = ageDays > 7 ? 'MISSING_IN_BANK' : 'PENDING_OR_DELAYED';
   const txnId = ctx.nextTxnId();
@@ -1070,6 +1118,88 @@ export function generateMalformedRows(
         ageDays: null,
         expectedValidation: validationCode,
         notes: `Rejected by import validation (${validationCode})`,
+      },
+    ],
+  };
+}
+
+function mutateReferenceEdit(ref: string, edits: 1 | 2): string {
+  const chars = ref.split('');
+  const flip = (ch: string) => (ch === 'X' ? 'Y' : 'X');
+  chars[chars.length - 1] = flip(chars[chars.length - 1]!);
+  if (edits === 2 && chars.length >= 2) {
+    chars[chars.length - 2] = flip(chars[chars.length - 2]!);
+  }
+  return chars.join('');
+}
+
+export function generateCandidateSuggestion(
+  ctx: ScenarioContext,
+  caseCounter: number,
+  candidateIndex: number,
+): ScenarioOutput {
+  const band = STAGE4_BANDS[candidateIndex % STAGE4_BANDS.length]!;
+  const gross = pickBandAmount(ctx.rng, band);
+  const diffBps = BigInt(ctx.rng.nextInt(40, 180)); // 0.4%..1.8%
+  const bankAmount = gross - (gross * diffBps) / 10000n;
+  const diff = bankAmount - gross;
+
+  const txnId = ctx.nextTxnId();
+  const utr = ctx.nextUtr();
+  const reference = `PAY-${String(caseCounter).padStart(6, '0')}-${ctx.rng.nextAlphaNum(4)}`;
+  const edits = (candidateIndex % 2 === 0 ? 1 : 2) as 1 | 2;
+  const bankReference = mutateReferenceEdit(reference, edits);
+  const orderRef = `REF-${ctx.rng.nextAlphaNum(6)}`;
+  const dayOffset = ctx.rng.nextInt(4, 25);
+  const settleDelay = ctx.rng.nextInt(1, 3);
+
+  return {
+    paymentCount: 1,
+    gatewayRows: [
+      {
+        txnId,
+        kind: 'payment',
+        status: 'captured',
+        reference,
+        orderRef,
+        settlementId: '',
+        currency: 'INR',
+        grossMinor: gross.toString(),
+        feeMinor: '0',
+        taxMinor: '0',
+        netMinor: gross.toString(),
+        createdAtEpochDay: ctx.asOfEpochDay - dayOffset,
+        createdAtMinuteOfDay: ctx.rng.nextInt(480, 1200),
+        description: pickDescription(ctx.rng),
+      },
+    ],
+    bankRows: [
+      {
+        valueDateEpochDay: ctx.asOfEpochDay - dayOffset + settleDelay,
+        utr,
+        reference: bankReference,
+        narration: `CANDIDATE ${bankReference}`,
+        direction: 'credit',
+        amountMinor: bankAmount,
+        numberStyle: pickBankNumberStyle(ctx.rng, bankAmount),
+      },
+    ],
+    groundTruth: [
+      {
+        caseId: makeCaseId('candidate_suggestion', caseCounter),
+        scenario: 'candidate_suggestion',
+        expectedOutcome: 'REQUIRES_REVIEW',
+        expectedStage: 4,
+        gatewayRowIds: [txnId],
+        bankRowIds: [utr],
+        expectedMinor: {
+          expected: gross.toString(),
+          observed: bankAmount.toString(),
+          diff: diff.toString(),
+        },
+        ageDays: null,
+        expectedValidation: 'valid',
+        notes: `Stage 4 candidate suggestion (${diffBps.toString()} bps diff, ${settleDelay}d apart, edit distance ${edits})`,
       },
     ],
   };

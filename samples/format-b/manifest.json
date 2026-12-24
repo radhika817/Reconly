@@ -1,5 +1,5 @@
 {
-  "generatorVersion": "0.1.0",
+  "generatorVersion": "0.2.0",
   "seed": 42,
   "volume": 300,
   "gatewayFormat": "b",
@@ -19,10 +19,11 @@
     "ambiguous_pair": 150,
     "refund_match": 300,
     "refund_missing": 100,
+    "candidate_suggestion": 100,
     "malformed_rows": 100
   },
   "realisedCounts": {
-    "clean_exact_match": 148,
+    "clean_exact_match": 145,
     "amount_date_match": 36,
     "fee_tax_single": 45,
     "batch_settlement": 3,
@@ -35,6 +36,7 @@
     "ambiguous_pair": 2,
     "refund_match": 9,
     "refund_missing": 3,
+    "candidate_suggestion": 3,
     "malformed_rows": 9
   },
   "batchSettlement": {
@@ -47,8 +49,8 @@
     "groundTruth": 300
   },
   "sha256": {
-    "gatewayCsv": "f30750a0c764f2f39eedd39a6313cb18406fb664a2f60a86bbf90089899a364d",
-    "bankCsv": "844ef5bb6263d15f3679b971bd46d1abc51f9d5547ffdef6abcb16504a5df419",
-    "groundTruthJson": "f7c7ad3411e80469be8992a189b011082ddb994f6cc84141b2a39367e18acc85"
+    "gatewayCsv": "5789bfbd93e604d63c28ea4c18b3880442105b47a1fda3aa0a78f9b44d385b52",
+    "bankCsv": "20b06dca146844d4efec54762fb21a000d53535d6301ca86de785eaf889dc7ea",
+    "groundTruthJson": "268c85172f9ce35726e9fe73e5d427d615770a6fc06b4438fd858b4f0b94d5c6"
   }
 }

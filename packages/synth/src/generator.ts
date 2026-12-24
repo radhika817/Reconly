@@ -17,6 +17,7 @@ import {
   generateAmountDateMatch,
   generateAmountMismatch,
   generateBatchSettlement,
+  generateCandidateSuggestion,
   generateCleanExactMatch,
   generateDuplicateGateway,
   generateFeeDifference,
@@ -39,7 +40,7 @@ import {
   type ScenarioName,
 } from './types.js';
 
-export const GENERATOR_VERSION = '0.1.0';
+export const GENERATOR_VERSION = '0.2.0';
 
 function emptyCounts(): Record<ScenarioName, number> {
   return {
@@ -56,6 +57,7 @@ function emptyCounts(): Record<ScenarioName, number> {
     ambiguous_pair: 0,
     refund_match: 0,
     refund_missing: 0,
+    candidate_suggestion: 0,
     malformed_rows: 0,
   };
 }
@@ -137,6 +139,8 @@ function runSingleScenario(
       return generateRefundMatch(ctx, caseCounter);
     case 'refund_missing':
       return generateRefundMissing(ctx, caseCounter);
+    case 'candidate_suggestion':
+      return generateCandidateSuggestion(ctx, caseCounter, malformedIndex);
     case 'malformed_rows':
       return generateMalformedRows(ctx, caseCounter, malformedIndex);
   }
@@ -230,7 +234,7 @@ async function iterateScenarioOutputs(
         item.scenario,
         ctx,
         caseCounter,
-        item.scenario === 'malformed_rows' ? malformedIndex++ : 0,
+        item.scenario === 'malformed_rows' ? malformedIndex++ : i,
       );
       if (item.scenario !== 'amount_date_match') {
         for (const bk of out.bankRows) {

@@ -96,10 +96,13 @@ There is no currency column on `bank-statement.csv`; the Phase 2 mapping profile
 | `ambiguous_pair` | 150 | 2 gateway payments + 2 bank credits with identical amount, nearby dates, blank bank `reference` | `AMBIGUOUS` | 2 |
 | `refund_match` | 300 | Gateway `refund` + bank `debit` with equal amount and shared `reference` | `MATCHED` | 1 |
 | `refund_missing` | 100 | Gateway `refund` aged 2–18 days with no bank debit | `MISSING_IN_BANK` / `PENDING_OR_DELAYED` | 5 |
+| `candidate_suggestion` | 100 | Gateway payment & bank credit differing by 0.4%–1.8%, 1–3 days apart, 1–2 char reference edit, >20% isolated from other unmatched records | `REQUIRES_REVIEW` | 4 |
 | `malformed_rows` | 100 | Invalid rows (`invalid_amount`, `excess_decimal_precision`, `unsupported_currency`, `invalid_date`, `missing_required_reference`) plus valid formula-prefix rows | `null` (rejected) / `MATCHED` (valid) | `null` / 1 |
 
 ## Ground Truth & Determinism
 
+- **Generator version (`0.2.0`):** Bumped from `0.1.0` when adding `candidate_suggestion` and the Stage 4/5 amount separation guarantee.
+- **Stage 4/5 Separation Guarantee:** Stage 5 gateway rows (`missing_in_bank`, `pending_or_delayed`, `refund_missing`) and Stage 5 bank rows (`missing_in_gateway`) are allocated from alternating 26%-separated amount bands, and `candidate_suggestion` pairs are allocated from disjoint high bands (`1.35x` spaced), guaranteeing every Stage-5-bound record differs by **more than 20%** from every opposite-side Stage 5 or Stage 4 record. `synth:verify` proves this independently using a sorted two-pointer sweep.
 - **Minimum-coverage rule (`volume >= 100`):** Every scenario receives at least `1` case, `batch_settlement` receives at least `1` batch (`3` payments), and `malformed_rows` receives at least `9` cases covering all `5` invalid rejection kinds (`invalid_amount`, `excess_decimal_precision`, `unsupported_currency`, `invalid_date`, `missing_required_reference`) and all `4` valid formula-injection variants (`=HYPERLINK(...)`, `+1+1`, `-2+3`, `@SUM(1)`). Minimums are drawn from the `clean_exact_match` remainder pool so total gateway payment rows remain equal to `--volume`.
 - `manifest.json` records `realisedCounts` per scenario as well as `batchSettlement: { batches, payments }` so both batch count and total payments inside batches are explicit.
 - `ground-truth.json` records `{ caseId, scenario, expectedOutcome, expectedStage, gatewayRowIds, bankRowIds, expectedMinor, ageDays, expectedValidation, notes }` for every row in the dataset.

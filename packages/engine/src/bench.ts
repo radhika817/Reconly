@@ -1,5 +1,16 @@
 import { DEFAULT_RULE_SET } from '@reconly/shared';
-import { runEngine, type EngineTransaction } from './index.js';
+import {
+  convertAmbiguousDuplicates,
+  detectUnclaimedDuplicates,
+  runAmountDateStage,
+  runCandidateSuggestionsStage,
+  runClassifyRemainderStage,
+  runExactReferenceStage,
+  runFeeAwareStage,
+  sortTransactionsDeterministic,
+  type EngineTransaction,
+  type MatchGroupOutcome,
+} from './index.js';
 
 function createMulberry32(seed: number) {
   let state = seed >>> 0;
@@ -11,7 +22,7 @@ function createMulberry32(seed: number) {
   };
 }
 
-const PER_SIDE = 200_000;
+const PER_SIDE = Number(process.argv[2] ?? 200_000);
 const rng = createMulberry32(2026);
 const transactions: EngineTransaction[] = [];
 
@@ -152,8 +163,8 @@ while (i < PER_SIDE) {
     });
     i += 5;
   } else if (mod === 7) {
-    // Stage 4 candidate suggestion (approx 5%, ~1% amount diff, 5 days apart)
-    const gross = BigInt(30_000_000 + i * 100);
+    // Stage 4 candidate suggestion (5%, ~1% amount diff, 5 days apart)
+    const gross = BigInt(300_000_000 + i * 100);
     const dayNum = 1 + (i % 15);
     const day = String(dayNum).padStart(2, '0');
     const bkDay = String(dayNum + 5).padStart(2, '0');
@@ -193,7 +204,9 @@ while (i < PER_SIDE) {
     });
     i++;
   } else if (mod === 8) {
-    // Stage 5 unmatched (missing in bank + missing in gateway)
+    // Stage 5: alternating missing_in_bank (old) + pending_or_delayed (recent) + missing_in_gateway (separated >20%)
+    const isPending = i % 2 === 0;
+    const gwDay = isPending ? '2026-03-28' : '2026-03-10';
     transactions.push({
       id: `gw-${i}`,
       sourceKind: 'gateway',
@@ -203,13 +216,13 @@ while (i < PER_SIDE) {
       referenceAlt: null,
       settlementId: null,
       currency: 'INR',
-      amountMinor: BigInt(40_000_000 + i * 1000),
-      grossMinor: BigInt(40_000_000 + i * 1000),
+      amountMinor: 5_000n,
+      grossMinor: 5_000n,
       feeMinor: 0n,
       taxMinor: 0n,
-      netMinor: BigInt(40_000_000 + i * 1000),
-      occurredAt: '2026-03-05T10:00:00.000Z',
-      valueDate: '2026-03-05',
+      netMinor: 5_000n,
+      occurredAt: `${gwDay}T10:00:00.000Z`,
+      valueDate: gwDay,
     });
     transactions.push({
       id: `bk-${i}`,
@@ -220,7 +233,7 @@ while (i < PER_SIDE) {
       referenceAlt: null,
       settlementId: null,
       currency: 'INR',
-      amountMinor: BigInt(50_000_000 + i * 1000),
+      amountMinor: 9_000n,
       grossMinor: null,
       feeMinor: null,
       taxMinor: null,
@@ -272,24 +285,118 @@ while (i < PER_SIDE) {
   }
 }
 
-const startNs = process.hrtime.bigint();
-const result = runEngine(transactions, DEFAULT_RULE_SET, '2026-03-31');
-const elapsedMs = Number(process.hrtime.bigint() - startNs) / 1_000_000;
-const mem = process.memoryUsage();
+const msSince = (t0: bigint) => Number((process.hrtime.bigint() - t0) / 10_000n) / 100;
 
+const totalStart = process.hrtime.bigint();
+
+const tSort = process.hrtime.bigint();
+const sorted = sortTransactionsDeterministic(transactions);
+const txById = new Map<string, EngineTransaction>();
+for (const tx of sorted) txById.set(tx.id, tx);
+const sortMs = msSince(tSort);
+
+const tS1 = process.hrtime.bigint();
+const stage1Raw = runExactReferenceStage(sorted, DEFAULT_RULE_SET);
+const stage1Ms = msSince(tS1);
+
+const tDup1 = process.hrtime.bigint();
+const dupPass1 = convertAmbiguousDuplicates(stage1Raw.groups, txById);
+const dupPass1Ms = msSince(tDup1);
+
+const tS2 = process.hrtime.bigint();
+const stage2 = runAmountDateStage(
+  sorted,
+  DEFAULT_RULE_SET,
+  stage1Raw.claimedIds,
+  new Set([...dupPass1.ambiguousIds, ...dupPass1.duplicateIds]),
+);
+const stage2Ms = msSince(tS2);
+
+const tS3 = process.hrtime.bigint();
+const priorClaimed2 = new Set([...stage1Raw.claimedIds, ...stage2.claimedIds]);
+const priorAmbiguous2 = new Set([
+  ...dupPass1.ambiguousIds,
+  ...dupPass1.duplicateIds,
+  ...stage2.ambiguousIds,
+]);
+const stage3 = runFeeAwareStage(sorted, DEFAULT_RULE_SET, priorClaimed2, priorAmbiguous2);
+const stage3Ms = msSince(tS3);
+
+const tDup2 = process.hrtime.bigint();
+const claimedIds = new Set([...priorClaimed2, ...stage3.claimedIds]);
+const ambiguousIds = new Set([
+  ...dupPass1.ambiguousIds,
+  ...stage2.ambiguousIds,
+  ...stage3.ambiguousIds,
+]);
+const dupPass2 = detectUnclaimedDuplicates(
+  sorted,
+  new Set([...claimedIds, ...ambiguousIds, ...dupPass1.duplicateIds]),
+);
+const duplicateIds = new Set([...dupPass1.duplicateIds, ...dupPass2.duplicateIds]);
+const dupPass2Ms = msSince(tDup2);
+
+const tS4 = process.hrtime.bigint();
+const stage4 = runCandidateSuggestionsStage(
+  sorted,
+  DEFAULT_RULE_SET,
+  new Set([...claimedIds, ...ambiguousIds, ...duplicateIds]),
+);
+const stage4Ms = msSince(tS4);
+
+const tS5 = process.hrtime.bigint();
+const stage5 = runClassifyRemainderStage(
+  sorted,
+  DEFAULT_RULE_SET,
+  '2026-03-31',
+  new Set([...claimedIds, ...ambiguousIds, ...duplicateIds, ...stage4.reviewIds]),
+);
+const stage5Ms = msSince(tS5);
+
+const totalMs = msSince(totalStart);
+
+const summary: Record<MatchGroupOutcome, number> = {
+  MATCHED: 0,
+  FEE_OR_TAX_DIFFERENCE: 0,
+  AMOUNT_MISMATCH: 0,
+  AMBIGUOUS: 0,
+  REQUIRES_REVIEW: 0,
+  MISSING_IN_BANK: 0,
+  MISSING_IN_GATEWAY: 0,
+  PENDING_OR_DELAYED: 0,
+  DUPLICATE: 0,
+};
+
+const allGroups = [
+  ...dupPass1.groups.filter((g) => g.stage === 1),
+  ...stage2.groups,
+  ...stage3.groups,
+  ...stage4.groups,
+  ...dupPass1.groups.filter((g) => g.stage === 5),
+  ...dupPass2.groups,
+  ...stage5,
+];
+for (const g of allGroups) summary[g.outcome] += 1;
+
+const mem = process.memoryUsage();
 console.log(
   JSON.stringify(
     {
       perSide: PER_SIDE,
       totalRecords: transactions.length,
-      groups: result.groups.length,
-      claimed: result.claimedIds.size,
-      ambiguous: result.ambiguousIds.size,
-      duplicates: result.duplicateIds.size,
-      requiresReview: result.reviewIds.size,
-      unclaimed: result.unclaimed.length,
-      summary: result.summary,
-      elapsedMs: Number(elapsedMs.toFixed(2)),
+      groups: allGroups.length,
+      timingsMs: {
+        sortMs,
+        stage1Ms,
+        dupPass1Ms,
+        stage2Ms,
+        stage3Ms,
+        dupPass2Ms,
+        stage4Ms,
+        stage5Ms,
+        totalMs,
+      },
+      summary,
       rssMb: Number((mem.rss / (1024 * 1024)).toFixed(1)),
       heapUsedMb: Number((mem.heapUsed / (1024 * 1024)).toFixed(1)),
     },
@@ -297,4 +404,3 @@ console.log(
     2,
   ),
 );
-

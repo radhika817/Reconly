@@ -43,6 +43,59 @@ interface ParsedBankRow {
 
 const FLOAT_ARTEFACT_REGEX = /(?:0000000|9999999|e[+-]?\d+)/i;
 
+function levenshteinAscii(a: string, b: string): number {
+  const m = a.length;
+  const n = b.length;
+  if (m === 0) return n;
+  if (n === 0) return m;
+  let prev = Array.from({ length: n + 1 }, (_, j) => j);
+  let curr = new Array<number>(n + 1).fill(0);
+  for (let i = 1; i <= m; i++) {
+    curr[0] = i;
+    for (let j = 1; j <= n; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      curr[j] = Math.min(prev[j]! + 1, curr[j - 1]! + 1, prev[j - 1]! + cost);
+    }
+    const tmp = prev;
+    prev = curr;
+    curr = tmp;
+  }
+  return prev[n]!;
+}
+
+interface AmountEntry {
+  caseId: string;
+  id: string;
+  amount: bigint;
+}
+
+function checkAmountSeparation(
+  sideA: AmountEntry[],
+  sideB: AmountEntry[],
+  label: string,
+  errors: string[],
+): void {
+  if (sideA.length === 0 || sideB.length === 0) return;
+  sideA.sort((x, y) => (x.amount < y.amount ? -1 : x.amount > y.amount ? 1 : 0));
+  sideB.sort((x, y) => (x.amount < y.amount ? -1 : x.amount > y.amount ? 1 : 0));
+
+  let lo = 0;
+  let reported = 0;
+  for (const a of sideA) {
+    while (lo < sideB.length && sideB[lo]!.amount * 5n < a.amount * 4n) {
+      lo++;
+    }
+    for (let j = lo; j < sideB.length && sideB[j]!.amount * 4n <= a.amount * 5n; j++) {
+      const b = sideB[j]!;
+      errors.push(
+        `Separation violation (${label}): ${a.caseId} (${a.id}=${a.amount}) and ${b.caseId} (${b.id}=${b.amount}) are within 20%`,
+      );
+      reported++;
+      if (reported >= 10) return;
+    }
+  }
+}
+
 async function sha256File(filePath: string): Promise<string> {
   const hash = createHash('sha256');
   await new Promise<void>((resolve, reject) => {
@@ -328,6 +381,93 @@ export async function verifyDatasetDir(dir: string): Promise<VerifyResult> {
         const age = asOfEpochDay - gw.epochDay;
         if (age < 0 || age > 7) {
           errors.push(`pending_or_delayed ${entry.caseId}: age ${age} out of [0, 7] bounds`);
+        }
+      }
+    }
+
+    if (entry.scenario === 'candidate_suggestion') {
+      const gw = gatewayRows.get(entry.gatewayRowIds[0]!);
+      const bk = bankRows.get(entry.bankRowIds[0]!);
+      if (gw && bk) {
+        const gwAmt = parseGatewayAmount(gw.grossRaw, manifest.gatewayFormat);
+        const maxAmt = gwAmt > bk.amountMinor ? gwAmt : bk.amountMinor;
+        const absDiff = gwAmt > bk.amountMinor ? gwAmt - bk.amountMinor : bk.amountMinor - gwAmt;
+        const diffBps = (absDiff * 10000n) / maxAmt;
+        if (diffBps < 30n || diffBps > 200n) {
+          errors.push(
+            `candidate_suggestion ${entry.caseId}: amount diff ${diffBps} bps out of [30, 200]`,
+          );
+        }
+        if (gw.epochDay !== null && bk.epochDay !== null) {
+          const dayDiff = Math.abs(bk.epochDay - gw.epochDay);
+          if (dayDiff < 1 || dayDiff > 3) {
+            errors.push(
+              `candidate_suggestion ${entry.caseId}: date diff ${dayDiff} out of [1, 3]`,
+            );
+          }
+        }
+        const editDist = levenshteinAscii(gw.reference, bk.reference);
+        if (editDist < 1 || editDist > 2) {
+          errors.push(
+            `candidate_suggestion ${entry.caseId}: reference edit distance ${editDist} not in [1, 2]`,
+          );
+        }
+      }
+    }
+  }
+
+  // Separation guarantee: Stage 5 and Stage 4 opposite-side amounts must differ by > 20%
+  const stage5Gw: AmountEntry[] = [];
+  const stage5Bk: AmountEntry[] = [];
+  const stage4Gw: AmountEntry[] = [];
+  const stage4Bk: AmountEntry[] = [];
+
+  for (const entry of groundTruth) {
+    if (
+      entry.scenario === 'missing_in_bank' ||
+      entry.scenario === 'pending_or_delayed' ||
+      entry.scenario === 'refund_missing'
+    ) {
+      const gw = gatewayRows.get(entry.gatewayRowIds[0]!);
+      if (gw) {
+        stage5Gw.push({
+          caseId: entry.caseId,
+          id: gw.txnId,
+          amount: parseGatewayAmount(gw.grossRaw, manifest.gatewayFormat),
+        });
+      }
+    } else if (entry.scenario === 'missing_in_gateway') {
+      const bk = bankRows.get(entry.bankRowIds[0]!);
+      if (bk) {
+        stage5Bk.push({ caseId: entry.caseId, id: bk.utr, amount: bk.amountMinor });
+      }
+    } else if (entry.scenario === 'candidate_suggestion') {
+      const gw = gatewayRows.get(entry.gatewayRowIds[0]!);
+      const bk = bankRows.get(entry.bankRowIds[0]!);
+      if (gw && bk) {
+        stage4Gw.push({
+          caseId: entry.caseId,
+          id: gw.txnId,
+          amount: parseGatewayAmount(gw.grossRaw, manifest.gatewayFormat),
+        });
+        stage4Bk.push({ caseId: entry.caseId, id: bk.utr, amount: bk.amountMinor });
+      }
+    }
+  }
+
+  checkAmountSeparation(stage5Gw, [...stage5Bk, ...stage4Bk], 'stage5-gw vs stage5/4-bk', errors);
+  checkAmountSeparation(stage5Bk, stage4Gw, 'stage5-bk vs stage4-gw', errors);
+
+  if (stage4Gw.length <= 40) {
+    for (let i = 0; i < stage4Gw.length; i++) {
+      for (let j = 0; j < stage4Bk.length; j++) {
+        if (i === j) continue;
+        const g = stage4Gw[i]!;
+        const b = stage4Bk[j]!;
+        if (g.amount * 4n <= b.amount * 5n && b.amount * 4n <= g.amount * 5n) {
+          errors.push(
+            `candidate_suggestion isolation failed: ${g.caseId} (${g.amount}) within 20% of ${b.caseId} (${b.amount})`,
+          );
         }
       }
     }
