@@ -117,3 +117,46 @@ Pool consists of records NOT claimed by Stages 1 and 2 and NOT in `ambiguousIds`
 - **Identity by member transactions:** Every non-`MATCHED` group maps to an exception keyed by `sha256` of its sorted member transaction IDs (excluding `outcome`). When a `PENDING_OR_DELAYED` payment is re-evaluated on a later `asOf` date past `delay.maxDays`, it transitions to `MISSING_IN_BANK` on the **same** exception row with an `outcome_changed` event (preserving its ID, `created_at`, and history).
 - **Auto-resolve & supersede:** Unresolved exceptions not produced by the current run are closed as `auto_resolved_by_match` when all their member transactions are in scope and every one is `MATCHED` in this run, or `superseded_by_run` when all members are in scope with changed exception membership. Narrower-scope runs leave out-of-scope exceptions untouched, and terminal `resolved` states are never reopened by a run.
 
+## Golden-File Verification & Updates
+
+- The end-to-end default dataset (`seed: 42`, `volume: 300`, `gatewayFormat: "a"`, `asOf: "2026-03-31"`) is pinned in `tests/fixtures/golden/recon-default.json` and `tests/fixtures/golden/recon-default.sha256` (using external IDs rather than random UUIDs).
+- Any intentional change to engine matching, scoring, or classification **must** bump `ENGINE_VERSION` in `@reconly/engine` and regenerate the golden fixture with:
+  `CONFIRM_GOLDEN_UPDATE=1 npm run recon:golden:update`
+  (the script refuses to run without `CONFIRM_GOLDEN_UPDATE=1`).
+
+## Performance Baseline
+
+- **Date:** 2026-12-25
+- **Machine:** AMD Ryzen 5 5600H with Radeon Graphics (12 cores), 15.0 GiB RAM, Node `v24.19.0`, PostgreSQL `16.15`.
+
+### Pure Engine (`npm run engine:bench`, 200k per side / 360,000 total records, 164,417 groups)
+
+| Phase | Elapsed (ms) |
+| :--- | ---: |
+| Input sort | 448.88 |
+| Stage 1 (exact reference) | 1188.96 |
+| Duplicate post-pass 1 | 8.49 |
+| Stage 2 (amount & date window) | 351.47 |
+| Stage 3 (fee-aware) | 854.20 |
+| Duplicate post-pass 2 | 236.16 |
+| Stage 4 (candidate suggestions) | 5798.21 |
+| Stage 5 (classify remainder) | 290.68 |
+| **Total (`runEngine`)** | **9177.14** |
+
+- **Peak memory (`engine:bench`):** `861.5 MiB` RSS (`676.7 MiB` heap used).
+- **Full DB Pipeline (`reconly_test`, 200,000 transactions, 105,000 groups, 20,000 exceptions):** `loadMs: 1151 ms`, `engineMs: 1659 ms`, `writeMs: 17785 ms`, `exceptionSyncMs: 4204 ms`, `totalMs: 24798 ms` (`633.6 MiB` RSS) when PostgreSQL planner statistics are warm. *Audit note:* when `match_groups` / `match_group_members` statistics are stale after a fresh `TRUNCATE` + bulk insert, `syncExceptionsForRun`'s `match_group_members JOIN match_groups` query can exceed 120s due to a nested-loop plan.
+
+## Known Limitations and Deliberate Decisions
+
+- **No subset-sum many-to-one matching without a settlement ID:** Multiple gateway payments without a shared `settlementId` are never combined to match a single lump-sum bank credit; they fall through to Stage 4/5.
+- **No partial settlements:** A single gateway payment settled across multiple partial bank credits is not split or partially matched in Stage 3.
+- **Ambiguity is withheld, never forced:** When multiple candidates exist on either side in Stages 1, 2, or 3, all involved records are emitted as `AMBIGUOUS` and withheld from all later stages.
+- **Narration is never used for matching:** Bank narration/description text is never parsed or compared by deterministic stages (1–3) or Stage 4 scoring.
+- **INR-only synthetic testing:** End-to-end sample and fuzz datasets exercise `INR` (exponent 2); multi-currency isolation is unit/integration tested with `INR` and `USD`, while 0- and 3-decimal currencies are not yet exercised at scale.
+- **Symmetric date windows:** Stage 2 (`windowDays`) and Stage 3 (`delay.maxDays`) allow bank value dates both before and after gateway value dates within the window.
+- **Default rule set numbers are placeholders:** `DEFAULT_RULE_SET` values (`windowDays: 3`, `expectedDays: 3`, `maxDays: 7`, `toleranceMinor: "0"`, `maxPerRecord: 3`, `minScore: 6000`, `reviewerRequiredAboveMinor: "5000000"`) are design-doc placeholders to be tuned per organization.
+- **Severity policy constants are placeholders:** `SEVERITY_POLICY_VERSION = 1` thresholds (tenth of `reviewerRequiredAboveMinor` and `> 14` days age bump) live in `@reconly/shared` and will move into rule sets later.
+- **Stage 4 suggestions never confirm matches:** `REQUIRES_REVIEW` groups own their members for tracking but require human review in Phase 4 and never auto-claim transactions.
+- **Gateway refunds pair only with bank debits:** Stage 1 requires `gateway.direction === bank.direction` (`payment` = `credit`, `refund`/`chargeback` = `debit`).
+- **Same-currency partitions only:** Transactions are partitioned strictly by `currency`; cross-currency FX matching is out of scope.
+

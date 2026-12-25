@@ -29,6 +29,7 @@
     "db:seed": "tsx scripts/db-seed.ts",
     "demo:load": "tsx scripts/dev-load-demo-data.ts",
     "exceptions:backfill": "tsx scripts/dev-backfill-exceptions.ts",
+    "recon:golden:update": "tsx scripts/recon-golden-update.ts",
     "engine:bench": "tsx packages/engine/src/bench.ts"
   },
   "devDependencies": {
