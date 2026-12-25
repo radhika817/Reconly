@@ -96,7 +96,8 @@ sequenceDiagram
     Worker->>DB: Claim recon.run + SET LOCAL app.org_id + mark running
     Worker->>DB: REPEATABLE READ cursor (10k chunks) -> transactions + input_fingerprint
     Worker->>Engine: Partition by currency -> runEngine(txs, ruleSet, asOf)
-    Worker->>DB: BEGIN -> UPDATE recon_runs (succeeded) + INSERT match_groups & members (1k chunks) + audit_events + COMMIT
+    Worker->>DB: BEGIN -> UPDATE recon_runs (succeeded) + INSERT match_groups & members (1k chunks)
+    Worker->>DB: syncExceptionsForRun (advisory lock) -> exceptions + exception_events + audit_events + COMMIT
   end
 ```
 

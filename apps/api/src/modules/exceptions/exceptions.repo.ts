@@ -792,10 +792,10 @@ export async function listExceptions(
   const nextCursor =
     hasMore && last
       ? encodeExceptionsCursor({
-        severityRank: last.severity_rank,
-        createdAt: last.cursor_created_at,
-        id: last.id,
-      })
+          severityRank: last.severity_rank,
+          createdAt: last.cursor_created_at,
+          id: last.id,
+        })
       : null;
 
   return { items, nextCursor };

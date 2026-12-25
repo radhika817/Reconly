@@ -598,7 +598,7 @@ describe('Auth, CSRF, Lockout, Tenancy & RBAC integration (reconly_test)', () =>
       }
 
       let nonMemberReq = request(app)
-      [endpoint.method](acmePath)
+        [endpoint.method](acmePath)
         .set('Cookie', nonMemberSession.cookie);
       if (endpoint.method === 'post' || endpoint.method === 'put') {
         nonMemberReq = nonMemberReq

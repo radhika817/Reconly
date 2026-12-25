@@ -57,6 +57,7 @@ RLS is **enabled and forced** on `organizations`, `memberships`, and `audit_even
 - **`mapping_profiles`:** Forced RLS by `app.org_id`. Append-only (`SELECT` and `INSERT` only granted to `reconly_app`; `UPDATE`, `DELETE`, and `TRUNCATE` revoked). Keyed by `(org_id, source_id, header_fingerprint, version)` and deduplicated on `(org_id, source_id, header_fingerprint, config_hash)` with composite FK `(source_id, org_id) REFERENCES data_sources(id, org_id)`.
 - **`raw_records` & `transactions`:** Forced RLS by `app.org_id`. Append-only (`SELECT` and `INSERT` only granted to `reconly_app`; `UPDATE`, `DELETE`, and `TRUNCATE` revoked). `raw_records` enforces `UNIQUE (org_id, source_id, row_hash)` and composite FKs `(source_id, org_id)` and `(batch_id, org_id, source_id)`. `transactions` enforces `amount_minor > 0`, `currency ~ '^[A-Z]{3}$'`, `UNIQUE (id, org_id)` (for composite FKs), and indexes on `(org_id, reference)`, `(org_id, currency, amount_minor, value_date)`, `(org_id, source_id, occurred_at)`, `(org_id, settlement_id) WHERE settlement_id IS NOT NULL`, and `(org_id, batch_id)`. `net_minor = gross_minor - fee_minor - tax_minor` is intentionally not a `CHECK` constraint so `net_mismatch` rows can be imported with their flag.
 - **`recon_runs`, `match_groups` & `match_group_members` (Migration `012_recon_runs.sql`):** Forced RLS by `app.org_id`. `recon_runs` grants `SELECT`, `INSERT`, `UPDATE` (status transitions only; `DELETE`/`TRUNCATE` revoked) and enforces a partial unique index `(org_id, input_fingerprint) WHERE status = 'succeeded'`. `match_groups` and `match_group_members` are append-only (`SELECT` and `INSERT` only granted to `reconly_app`; `UPDATE`, `DELETE`, `TRUNCATE` revoked) with composite FKs `(run_id, org_id)` and `(transaction_id, org_id)`. Pre-creates the `recon.run` queue in `pgboss`.
+- **`exceptions` & `exception_events` (Migration `013_exceptions.sql`):** Forced RLS by `app.org_id`. `exceptions` grants `SELECT`, `INSERT`, `UPDATE` (`DELETE`/`TRUNCATE` revoked) with `UNIQUE (org_id, fingerprint)` and composite FKs to `match_groups` and `recon_runs`. `exception_events` is append-only (`SELECT`, `INSERT` only granted to `reconly_app`; `UPDATE`, `DELETE`, `TRUNCATE` revoked). `recon_runs.exceptions_synced_at` tracks exception sync completion.
 
 ## Checklist: Adding a Tenant Table Safely (Examples: `data_sources`, `import_batches`)
 
@@ -82,6 +83,6 @@ Append-only tables must have `UPDATE`, `DELETE`, and `TRUNCATE` revoked from `re
 - [x] `rule_set_activations` (Migration `011`)
 - [x] `match_groups` (Migration `012`)
 - [x] `match_group_members` (Migration `012`)
-- [ ] `exception_events` (Phase 4)
+- [x] `exception_events` (Migration `013`)
 - [ ] `decisions` (Phase 4)
 

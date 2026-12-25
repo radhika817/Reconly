@@ -59,9 +59,9 @@ function mapReconRunRow(row: ReconRunRow, fromCache: boolean): ReconRunResponse 
     failure:
       row.failure_code !== null || row.failure_message !== null
         ? {
-          code: row.failure_code ?? 'recon_failed',
-          message: row.failure_message ?? 'Reconciliation run failed',
-        }
+            code: row.failure_code ?? 'recon_failed',
+            message: row.failure_message ?? 'Reconciliation run failed',
+          }
         : null,
     createdBy: {
       id: row.created_by,
@@ -550,9 +550,9 @@ export async function listReconRuns(
   const nextCursor =
     hasMore && last
       ? encodeReconRunsCursor({
-        createdAt: last.created_at.toISOString(),
-        id: last.id,
-      })
+          createdAt: last.created_at.toISOString(),
+          id: last.id,
+        })
       : null;
 
   return { items, nextCursor };
