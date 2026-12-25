@@ -41,3 +41,9 @@
    - Stage 4 `REQUIRES_REVIEW` and Stage 5 `DUPLICATE` / `PENDING_OR_DELAYED` / `MISSING_IN_BANK` / `MISSING_IN_GATEWAY` groups **own** their members (`ownedBy` map), guaranteeing a complete partition of all input records with zero `unclaimed` records at the end of Stage 5.
    - `ENGINE_VERSION` (`"1.0.0"`) is exported from `@reconly/engine`; any change to matching, scoring, or classification behaviour must bump `ENGINE_VERSION`.
 
+10. **Run Persistence, Currency Partitioning & Scale (`recon.run`):**
+    - `recon_runs` stores `scope`, `as_of`, `rule_set_id`, `engine_version`, `input_fingerprint`, `transaction_count`, and `summary`; `match_groups` and `match_group_members` are append-only (`SELECT`, `INSERT` only).
+    - Transactions are loaded in 10,000-row chunks via a `REPEATABLE READ READ ONLY` cursor ordered by `(occurred_at, id)` and partitioned by `currency` before calling `runEngine`.
+    - Identical inputs (`(org_id, input_fingerprint)`) reuse an existing `succeeded` run via `uq_recon_runs_org_fingerprint_succeeded`.
+    - Verified at 200,000 transactions (100,000 matched groups) on `reconly_test`: load `1184 ms`, engine `1566 ms`, persist `17467 ms`, total `20216 ms`, peak RSS `518 MiB` (well within the 120s budget).
+

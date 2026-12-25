@@ -76,3 +76,27 @@ sequenceDiagram
   end
 ```
 
+## Reconciliation Run Flow (Phase 3)
+
+```mermaid
+sequenceDiagram
+  participant Client
+  participant API
+  participant DB as PostgreSQL (RLS + pgboss)
+  participant Worker
+  participant Engine as "@reconly/engine"
+
+  Client->>API: POST /orgs/:orgId/recon-runs (asOf, scope, ruleSetId?)
+  API->>DB: Resolve rule set + validate sources + compute input_fingerprint
+  alt Matching succeeded run exists
+    API-->>Client: 200 OK (reused: true, jobId: null)
+  else New run
+    API->>DB: INSERT recon_runs (queued) + enqueue recon.run + audit_events + COMMIT
+    API-->>Client: 202 Accepted (reused: false, jobId)
+    Worker->>DB: Claim recon.run + SET LOCAL app.org_id + mark running
+    Worker->>DB: REPEATABLE READ cursor (10k chunks) -> transactions + input_fingerprint
+    Worker->>Engine: Partition by currency -> runEngine(txs, ruleSet, asOf)
+    Worker->>DB: BEGIN -> UPDATE recon_runs (succeeded) + INSERT match_groups & members (1k chunks) + audit_events + COMMIT
+  end
+```
+

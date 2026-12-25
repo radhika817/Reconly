@@ -106,3 +106,9 @@ Pool consists of records NOT claimed by Stages 1 and 2 and NOT in `ambiguousIds`
 - `IGNORED_OR_EXCLUDED` is never produced by the engine.
 - **Final partition guarantee:** After Stage 5, `unclaimed` is empty (`[]`) and every input transaction ID is owned by exactly one group (`ownedBy.size === transactions.length`).
 
+## Reconciliation Run Execution (`recon.run`)
+
+- **Scope & explicit `asOf`:** Runs require an explicit `asOf` (`YYYY-MM-DD`, never read from the wall clock) and optional `dateFrom`/`dateTo` (`value_date` inclusive) and `gatewaySourceIds`/`bankSourceIds` filters, evaluated against a resolved immutable rule set (defaulting to the organization's active rule set).
+- **Deterministic input fingerprint & reuse:** `input_fingerprint` hashes `ENGINE_VERSION`, `asOf`, `rule_sets.config_hash`, and the sorted transaction IDs in `(occurred_at, id)` order. If a `succeeded` run already exists for `(org_id, input_fingerprint)`, `POST /recon-runs` returns `200 { reused: true, jobId: null }`. Concurrent duplicate runs are resolved in the worker via the partial unique index `uq_recon_runs_org_fingerprint_succeeded`.
+- **Per-currency partitioning & atomic persistence:** The worker loads transactions in 10,000-row chunks inside a `REPEATABLE READ READ ONLY` transaction, partitions by `currency` in sorted order, executes `runEngine`, and persists `recon_runs` (`succeeded`), `match_groups`, `match_group_members`, and `audit_events` (`recon_run.completed`) in a single transaction.
+

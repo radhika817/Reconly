@@ -189,7 +189,7 @@ describe('Reconciliation runs & match groups integration (reconly_test)', () => 
     northwindId = '10000000-0000-4000-8000-000000000002';
 
     await ownerPool.query(
-      `INSERT INTO organizations (id, name, default_currency, default_timezone)
+      `INSERT INTO organizations (id, name, default_currency, timezone)
        VALUES
          ($1, 'Acme Payments Pvt Ltd', 'INR', 'Asia/Kolkata'),
          ($2, 'Northwind Retail', 'INR', 'Asia/Kolkata')`,
@@ -243,13 +243,20 @@ describe('Reconciliation runs & match groups integration (reconly_test)', () => 
   function buildAppAndWorker() {
     const fileStore = new LocalFileStore(storageDir);
     const app = createApp({
+      checkDb: async () => true,
       pool: appPool,
       boss,
-      fileStore,
-      webOrigin: WEB_ORIGIN,
-      cookieSecret: 'test-cookie-secret',
-      isProduction: false,
-      disableRateLimit: true,
+      disableIpRateLimit: true,
+      env: {
+        NODE_ENV: 'test',
+        WEB_ORIGIN,
+        SESSION_IDLE_MINUTES: 30,
+        SESSION_ABSOLUTE_HOURS: 12,
+        TRUST_PROXY: false,
+        STORAGE_DIR: storageDir,
+        MAX_UPLOAD_BYTES: 52_428_800,
+        MAX_UPLOAD_LINES_HARD: 400_000,
+      },
     });
     const silentLogger = pino({ level: 'silent' }, new Writable({ write(_c, _e, cb) { cb(); } }));
     return { app, fileStore, silentLogger };
@@ -261,9 +268,12 @@ describe('Reconciliation runs & match groups integration (reconly_test)', () => 
       databaseUrl: appUrl,
       pool: appPool,
       logger: silentLogger,
+      concurrency: 2,
+      shutdownSeconds: 5,
       fileStore,
       includeSystemTestJobs: false,
-      pollIntervalSeconds: 0.05,
+      previewMaxBytes: 1_048_576,
+      maxImportRows: 200_000,
     });
 
     try {
@@ -383,11 +393,9 @@ describe('Reconciliation runs & match groups integration (reconly_test)', () => 
       // Verify summary matches samples/ground-truth.json outcome counts
       const gtRaw = JSON.parse(
         readFileSync(path.resolve(REPO_ROOT, 'samples/ground-truth.json'), 'utf8'),
-      ) as {
-        cases: Array<{ expectedOutcome: string }>;
-      };
+      ) as Array<{ expectedOutcome: string }>;
       const expectedGtCounts: Record<string, number> = {};
-      for (const c of gtRaw.cases) {
+      for (const c of gtRaw) {
         if (c.expectedOutcome === 'REJECTED_AT_IMPORT') continue;
         expectedGtCounts[c.expectedOutcome] = (expectedGtCounts[c.expectedOutcome] ?? 0) + 1;
       }
