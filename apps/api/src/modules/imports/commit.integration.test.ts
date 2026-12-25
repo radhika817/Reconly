@@ -87,7 +87,7 @@ describe('Idempotent import commit (raw_records & transactions) integration (rec
   beforeEach(async () => {
     storageDir = await mkdtemp(path.join(os.tmpdir(), 'reconly-commit-test-'));
     await ownerPool.query(
-      'TRUNCATE rule_set_activations, rule_sets, transactions, raw_records, import_batches, mapping_profiles, data_sources, idempotency_keys, jobs, auth_events, sessions, audit_events, memberships, users, organizations',
+      'TRUNCATE match_group_members, match_groups, recon_runs, rule_set_activations, rule_sets, transactions, raw_records, import_batches, mapping_profiles, data_sources, idempotency_keys, jobs, auth_events, sessions, audit_events, memberships, users, organizations',
     );
     await ownerPool.query('DELETE FROM pgboss.job');
     await ownerPool.query('DELETE FROM pgboss.instance');

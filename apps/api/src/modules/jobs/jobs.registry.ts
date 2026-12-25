@@ -6,6 +6,7 @@ import type { FileStore } from '../../storage/file-store.js';
 import { handleImportCommitJob } from '../imports/commit/commit-job.js';
 import { handleImportPreviewJob } from '../imports/preview/preview-job.js';
 import { handleImportValidateJob } from '../imports/validate/validate-job.js';
+import { handleReconRunJob } from '../recon/recon.job.js';
 import { NonRetryableError } from './jobs.errors.js';
 
 export interface JobMetadata {
@@ -70,6 +71,10 @@ export const importsValidatePayloadSchema = baseJobPayloadSchema.extend({
 
 export const importsCommitPayloadSchema = baseJobPayloadSchema.extend({
   batchId: z.string().uuid(),
+});
+
+export const reconRunPayloadSchema = baseJobPayloadSchema.extend({
+  runId: z.string().uuid(),
 });
 
 export function assertSameTenant(ctx: TenantContext, targetOrgId: string): void {
@@ -160,6 +165,20 @@ export function createJobRegistry(options: {
         jobCtx,
         payload,
       );
+    },
+  });
+
+  register({
+    type: 'recon.run',
+    payloadSchema: reconRunPayloadSchema,
+    retryLimit: 3,
+    retryDelaySeconds: 1,
+    expireInSeconds: 900,
+    handler: async (jobCtx, payload) => {
+      if (!options.pool) {
+        throw new Error('recon.run handler requires pool');
+      }
+      return handleReconRunJob({ pool: options.pool }, jobCtx, payload);
     },
   });
 
