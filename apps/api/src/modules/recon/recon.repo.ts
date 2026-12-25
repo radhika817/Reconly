@@ -13,6 +13,12 @@ import {
   type TenantContext,
 } from '@reconly/shared';
 import type { Pool, PoolClient } from 'pg';
+import {
+  cursorTimestampSql,
+  decodeTimestampCursor,
+  encodeTimestampCursor,
+  type TimestampCursor,
+} from '../../http/cursor.js';
 import { writeAuditEvent } from '../audit/audit.repo.js';
 import { syncExceptionsForRun } from '../exceptions/exceptions.repo.js';
 
@@ -38,6 +44,7 @@ interface ReconRunRow {
   created_by_email: string;
   created_by_display_name: string;
   created_at: Date;
+  cursor_created_at: string;
   started_at: Date | null;
   finished_at: Date | null;
 }
@@ -95,6 +102,7 @@ const RECON_RUN_SELECT = `
     u.email AS created_by_email,
     u.display_name AS created_by_display_name,
     r.created_at,
+    ${cursorTimestampSql('r.created_at')},
     r.started_at,
     r.finished_at
   FROM recon_runs r
@@ -480,32 +488,14 @@ export async function createQueuedReconRun(
   return created;
 }
 
-export interface ReconRunsCursor {
-  createdAt: string;
-  id: string;
-}
+export type ReconRunsCursor = TimestampCursor;
 
 export function encodeReconRunsCursor(cursor: ReconRunsCursor): string {
-  return Buffer.from(JSON.stringify(cursor), 'utf8').toString('base64url');
+  return encodeTimestampCursor(cursor.createdAt, cursor.id);
 }
 
 export function decodeReconRunsCursor(raw: string): ReconRunsCursor | null {
-  try {
-    const parsed = JSON.parse(Buffer.from(raw, 'base64url').toString('utf8')) as {
-      createdAt?: unknown;
-      id?: unknown;
-    };
-    if (
-      typeof parsed.createdAt === 'string' &&
-      typeof parsed.id === 'string' &&
-      !Number.isNaN(Date.parse(parsed.createdAt))
-    ) {
-      return { createdAt: parsed.createdAt, id: parsed.id };
-    }
-    return null;
-  } catch {
-    return null;
-  }
+  return decodeTimestampCursor(raw);
 }
 
 export async function listReconRuns(
@@ -550,7 +540,7 @@ export async function listReconRuns(
   const nextCursor =
     hasMore && last
       ? encodeReconRunsCursor({
-          createdAt: last.created_at.toISOString(),
+          createdAt: last.cursor_created_at,
           id: last.id,
         })
       : null;

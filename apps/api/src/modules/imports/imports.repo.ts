@@ -11,6 +11,11 @@ import type {
 } from '@reconly/shared';
 import type { Pool, PoolClient } from 'pg';
 import { withTenant } from '../../db/tenant.js';
+import {
+  cursorTimestampSql,
+  decodeTimestampCursor,
+  encodeTimestampCursor,
+} from '../../http/cursor.js';
 
 interface ImportBatchJoinRow {
   id: string;
@@ -39,6 +44,7 @@ interface ImportBatchJoinRow {
   uploader_email: string;
   uploader_display_name: string;
   created_at: Date;
+  cursor_created_at: string;
   updated_at: Date;
   version: number;
 }
@@ -83,36 +89,6 @@ function mapBatchRow(row: ImportBatchJoinRow): ImportBatch {
   };
 }
 
-function encodeCursor(createdAt: Date, id: string): string {
-  return Buffer.from(
-    JSON.stringify({ createdAt: createdAt.toISOString(), id }),
-    'utf8',
-  ).toString('base64url');
-}
-
-function decodeCursor(raw: unknown): { createdAt: string; id: string } | null {
-  if (typeof raw !== 'string' || raw.length === 0) {
-    return null;
-  }
-  try {
-    const parsed = JSON.parse(Buffer.from(raw, 'base64url').toString('utf8')) as {
-      createdAt?: unknown;
-      id?: unknown;
-    };
-    if (
-      typeof parsed.createdAt === 'string' &&
-      typeof parsed.id === 'string' &&
-      !Number.isNaN(Date.parse(parsed.createdAt)) &&
-      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(parsed.id)
-    ) {
-      return { createdAt: parsed.createdAt, id: parsed.id };
-    }
-    return null;
-  } catch {
-    return null;
-  }
-}
-
 const SELECT_JOIN_SQL = `
   SELECT ib.id, ib.source_id, ds.name AS source_name, ds.kind AS source_kind,
          ib.original_filename, ib.size_bytes, ib.file_sha256, ib.status,
@@ -121,7 +97,7 @@ const SELECT_JOIN_SQL = `
          ib.validation_report, ib.validated_at, ib.valid_row_count, ib.duplicate_row_count,
          ib.committed_at, ib.committed_row_count, ib.skipped_existing_count, ib.skipped_rejected_count,
          ib.uploaded_by, u.email AS uploader_email, u.display_name AS uploader_display_name,
-         ib.created_at, ib.updated_at, ib.version
+         ib.created_at, ${cursorTimestampSql('ib.created_at')}, ib.updated_at, ib.version
   FROM import_batches ib
   INNER JOIN data_sources ds ON ds.id = ib.source_id AND ds.org_id = ib.org_id
   INNER JOIN users u ON u.id = ib.uploaded_by
@@ -263,7 +239,7 @@ export const importsRepo = {
     const rawLimit = params.limit === undefined ? DEFAULT_LIMIT : Number(params.limit);
     const limit =
       Number.isInteger(rawLimit) && rawLimit >= 1 ? Math.min(rawLimit, MAX_LIMIT) : DEFAULT_LIMIT;
-    const cursor = decodeCursor(params.cursor);
+    const cursor = decodeTimestampCursor(params.cursor);
 
     const conditions: string[] = [];
     const values: unknown[] = [];
@@ -300,7 +276,8 @@ export const importsRepo = {
     const hasMore = rows.length > limit;
     const pageRows = hasMore ? rows.slice(0, limit) : rows;
     const lastRow = pageRows[pageRows.length - 1];
-    const nextCursor = hasMore && lastRow ? encodeCursor(lastRow.created_at, lastRow.id) : null;
+    const nextCursor =
+      hasMore && lastRow ? encodeTimestampCursor(lastRow.cursor_created_at, lastRow.id) : null;
 
     return {
       items: pageRows.map(mapBatchRow),

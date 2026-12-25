@@ -25,6 +25,7 @@ export interface DataTableProps<T> {
   emptyTitle?: string;
   emptyDescription?: string;
   onRowClick?: (row: T) => void;
+  ariaLabel?: string;
   className?: string;
 }
 
@@ -40,6 +41,7 @@ export function DataTable<T>({
   emptyTitle = 'No records found',
   emptyDescription = 'Adjust your filters or import new data to see records here.',
   onRowClick,
+  ariaLabel = 'Data table',
   className,
 }: DataTableProps<T>) {
   if (!loading && data.length === 0) {
@@ -48,6 +50,9 @@ export function DataTable<T>({
 
   return (
     <div
+      tabIndex={0}
+      role="region"
+      aria-label={ariaLabel}
       className={clsx(
         'w-full overflow-x-auto rounded-[var(--radius-lg)] border border-border bg-surface',
         className,

@@ -19,6 +19,11 @@ import {
 } from '@reconly/shared';
 import type { Pool, PoolClient } from 'pg';
 import { withTenant } from '../../db/tenant.js';
+import {
+  cursorTimestampSql,
+  decodeCursorPayload,
+  encodeCursorPayload,
+} from '../../http/cursor.js';
 import { NonRetryableError } from '../jobs/jobs.errors.js';
 import { buildScopeWhereClause } from '../recon/recon.repo.js';
 
@@ -614,33 +619,25 @@ export interface ExceptionsCursor {
 }
 
 export function encodeExceptionsCursor(cursor: ExceptionsCursor): string {
-  return Buffer.from(JSON.stringify(cursor), 'utf8').toString('base64url');
+  return encodeCursorPayload({
+    severityRank: cursor.severityRank,
+    createdAt: cursor.createdAt,
+    id: cursor.id,
+  });
 }
 
 export function decodeExceptionsCursor(raw: string): ExceptionsCursor | null {
-  try {
-    const parsed = JSON.parse(Buffer.from(raw, 'base64url').toString('utf8')) as {
-      severityRank?: unknown;
-      createdAt?: unknown;
-      id?: unknown;
-    };
-    if (
-      typeof parsed.severityRank === 'number' &&
-      Number.isInteger(parsed.severityRank) &&
-      typeof parsed.createdAt === 'string' &&
-      typeof parsed.id === 'string' &&
-      !Number.isNaN(Date.parse(parsed.createdAt))
-    ) {
-      return {
-        severityRank: parsed.severityRank,
-        createdAt: parsed.createdAt,
-        id: parsed.id,
-      };
-    }
-    return null;
-  } catch {
-    return null;
-  }
+  return decodeCursorPayload(raw, (val): val is ExceptionsCursor => {
+    if (!val || typeof val !== 'object') return false;
+    const obj = val as { severityRank?: unknown; createdAt?: unknown; id?: unknown };
+    return (
+      typeof obj.severityRank === 'number' &&
+      Number.isInteger(obj.severityRank) &&
+      typeof obj.createdAt === 'string' &&
+      typeof obj.id === 'string' &&
+      !Number.isNaN(Date.parse(obj.createdAt))
+    );
+  });
 }
 
 interface ExceptionListRow {
@@ -750,7 +747,7 @@ export async function listExceptions(
        e.opened_run_id,
        e.last_run_id,
        to_char(r_open.as_of, 'YYYY-MM-DD') AS opened_as_of,
-       to_char(e.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_created_at,
+       ${cursorTimestampSql('e.created_at')},
        e.created_at,
        e.updated_at,
        e.resolved_at
@@ -858,7 +855,7 @@ export async function getExceptionDetail(
        e.opened_run_id,
        e.last_run_id,
        to_char(r_open.as_of, 'YYYY-MM-DD') AS opened_as_of,
-       to_char(e.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_created_at,
+       ${cursorTimestampSql('e.created_at')},
        e.created_at,
        e.updated_at,
        e.resolved_at,

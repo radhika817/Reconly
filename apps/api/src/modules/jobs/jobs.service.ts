@@ -4,6 +4,7 @@ import type { PgBoss } from 'pg-boss';
 import { withTenant } from '../../db/tenant.js';
 import { AppError } from '../../http/errors.js';
 import { writeAuditEvent } from '../audit/audit.repo.js';
+import { cursorTimestampSql } from '../../http/cursor.js';
 import { decodeJobCursor, encodeJobCursor } from './jobs.cursor.js';
 import { sendWithClient } from './jobs.queue.js';
 import type { JobDefinition } from './jobs.registry.js';
@@ -23,6 +24,7 @@ interface JobRow {
   request_id: string;
   attempts: number;
   created_at: Date;
+  cursor_created_at: string;
   started_at: Date | null;
   finished_at: Date | null;
 }
@@ -165,7 +167,8 @@ export async function getJob(
   return withTenant(pool, ctx, async (client) => {
     const res = await client.query<JobRow>(
       `SELECT id, org_id, type, status, progress_done, progress_total, error_code, error_summary,
-              result, queue_job_id, created_by, request_id, attempts, created_at, started_at, finished_at
+              result, queue_job_id, created_by, request_id, attempts, created_at,
+              ${cursorTimestampSql('created_at')}, started_at, finished_at
        FROM jobs
        WHERE id = $1`,
       [jobId],
@@ -215,7 +218,8 @@ export async function listJobs(
   const rows = await withTenant(pool, ctx, async (client) => {
     const res = await client.query<JobRow>(
       `SELECT id, org_id, type, status, progress_done, progress_total, error_code, error_summary,
-              result, queue_job_id, created_by, request_id, attempts, created_at, started_at, finished_at
+              result, queue_job_id, created_by, request_id, attempts, created_at,
+              ${cursorTimestampSql('created_at')}, started_at, finished_at
        FROM jobs
        ${whereClause}
        ORDER BY created_at DESC, id DESC
@@ -228,7 +232,8 @@ export async function listJobs(
   const hasMore = rows.length > limit;
   const pageRows = hasMore ? rows.slice(0, limit) : rows;
   const lastRow = pageRows[pageRows.length - 1];
-  const nextCursor = hasMore && lastRow ? encodeJobCursor(lastRow.created_at, lastRow.id) : null;
+  const nextCursor =
+    hasMore && lastRow ? encodeJobCursor(lastRow.cursor_created_at, lastRow.id) : null;
 
   return {
     items: pageRows.map(mapJobRow),

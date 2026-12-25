@@ -2,7 +2,6 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   AlertTriangle,
   ArrowLeftRight,
-  GitCompareArrows,
   Scale,
 } from 'lucide-react';
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
@@ -17,6 +16,8 @@ import { ImportsPage } from './pages/ImportsPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { OverviewPage } from './pages/OverviewPage';
 import { PhasePlaceholderPage } from './pages/PhasePlaceholderPage';
+import { ReconciliationPage } from './pages/ReconciliationPage';
+import { ReconciliationRunDetailPage } from './pages/ReconciliationRunDetailPage';
 import { SelectOrganizationPage } from './pages/SelectOrganizationPage';
 import { SignInPage, resolvePostLoginPath } from './pages/SignInPage';
 
@@ -130,18 +131,8 @@ export function AppRoutes() {
               />
             }
           />
-          <Route
-            path="reconciliation"
-            element={
-              <PhasePlaceholderPage
-                title="Reconciliation"
-                description="Run deterministic matching and inspect match groups."
-                phaseLabel="Arrives in Phase 3"
-                emptyDescription="Fingerprinted reconciliation runs, stage-by-stage matching results, and group inspection will be available in Phase 3."
-                icon={<GitCompareArrows className="h-4 w-4" strokeWidth={1.5} />}
-              />
-            }
-          />
+          <Route path="reconciliation" element={<ReconciliationPage />} />
+          <Route path="reconciliation/:runId" element={<ReconciliationRunDetailPage />} />
           <Route
             path="exceptions"
             element={

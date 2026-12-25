@@ -3,6 +3,11 @@ import { Router } from 'express';
 import type { Pool } from 'pg';
 import type { PgBoss } from 'pg-boss';
 import { withTenant } from '../../db/tenant.js';
+import {
+  cursorTimestampSql,
+  decodeTimestampCursor,
+  encodeTimestampCursor,
+} from '../../http/cursor.js';
 import { AppError } from '../../http/errors.js';
 import type { LocalFileStore } from '../../storage/file-store.js';
 import {
@@ -35,6 +40,7 @@ interface AuditEventRow {
   after: Record<string, unknown> | null;
   request_id: string;
   created_at: Date;
+  cursor_created_at: string;
 }
 
 function parseLimit(raw: unknown): number {
@@ -46,30 +52,6 @@ function parseLimit(raw: unknown): number {
     return DEFAULT_LIMIT;
   }
   return Math.min(n, MAX_LIMIT);
-}
-
-function decodeCursor(raw: unknown): { createdAt: string; id: string } | null {
-  if (typeof raw !== 'string' || raw.length === 0) {
-    return null;
-  }
-  try {
-    const decoded = JSON.parse(Buffer.from(raw, 'base64url').toString('utf8')) as {
-      createdAt?: unknown;
-      id?: unknown;
-    };
-    if (typeof decoded.createdAt === 'string' && typeof decoded.id === 'string') {
-      return { createdAt: decoded.createdAt, id: decoded.id };
-    }
-    return null;
-  } catch {
-    return null;
-  }
-}
-
-function encodeCursor(createdAt: Date, id: string): string {
-  return Buffer.from(JSON.stringify({ createdAt: createdAt.toISOString(), id })).toString(
-    'base64url',
-  );
 }
 
 export function createOrgsRouter(deps: {
@@ -133,13 +115,14 @@ export function createOrgsRouter(deps: {
       try {
         const tenant = req.tenant!;
         const limit = parseLimit(req.query.limit);
-        const cursor = decodeCursor(req.query.cursor);
+        const cursor = decodeTimestampCursor(req.query.cursor);
 
         const rows = await withTenant(deps.pool, tenant, async (client) => {
           if (cursor) {
             const result = await client.query<AuditEventRow>(
               `SELECT ae.id, ae.org_id, ae.actor_id, u.email AS actor_email, u.display_name AS actor_display_name,
-                      ae.action, ae.entity_type, ae.entity_id, ae.before, ae.after, ae.request_id, ae.created_at
+                      ae.action, ae.entity_type, ae.entity_id, ae.before, ae.after, ae.request_id, ae.created_at,
+                      ${cursorTimestampSql('ae.created_at')}
                FROM audit_events ae
                LEFT JOIN users u ON u.id = ae.actor_id
                WHERE (ae.created_at, ae.id) < ($1::timestamptz, $2::uuid)
@@ -152,7 +135,8 @@ export function createOrgsRouter(deps: {
 
           const result = await client.query<AuditEventRow>(
             `SELECT ae.id, ae.org_id, ae.actor_id, u.email AS actor_email, u.display_name AS actor_display_name,
-                    ae.action, ae.entity_type, ae.entity_id, ae.before, ae.after, ae.request_id, ae.created_at
+                    ae.action, ae.entity_type, ae.entity_id, ae.before, ae.after, ae.request_id, ae.created_at,
+                    ${cursorTimestampSql('ae.created_at')}
              FROM audit_events ae
              LEFT JOIN users u ON u.id = ae.actor_id
              ORDER BY ae.created_at DESC, ae.id DESC
@@ -165,7 +149,8 @@ export function createOrgsRouter(deps: {
         const hasMore = rows.length > limit;
         const pageRows = hasMore ? rows.slice(0, limit) : rows;
         const lastRow = pageRows[pageRows.length - 1];
-        const nextCursor = hasMore && lastRow ? encodeCursor(lastRow.created_at, lastRow.id) : null;
+        const nextCursor =
+          hasMore && lastRow ? encodeTimestampCursor(lastRow.cursor_created_at, lastRow.id) : null;
 
         res.status(200).json(
           auditEventsResponseSchema.parse({
