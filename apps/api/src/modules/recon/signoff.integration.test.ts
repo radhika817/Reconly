@@ -599,12 +599,12 @@ describe('Phase 3 Sign-Off Audit: Golden file, Determinism, Invariants & 30-seed
       skipBank?: boolean;
       skipGateway?: boolean;
     }> = [
-        { seed: 1001, volume: 60, label: 'all_duplicates', ratesBps: { ...zeroRates(), duplicate_gateway: 10000 } },
-        { seed: 1002, volume: 60, label: 'all_ambiguous', ratesBps: { ...zeroRates(), ambiguous_pair: 10000 } },
-        { seed: 1003, volume: 60, label: 'only_bank_rows', ratesBps: { ...zeroRates(), missing_in_gateway: 10000 }, skipGateway: true },
-        { seed: 1004, volume: 60, label: 'only_gateway_rows', ratesBps: { ...zeroRates(), missing_in_bank: 10000 }, skipBank: true },
-        { seed: 1005, volume: 60, label: 'empty_bank_file', skipBank: true },
-      ];
+      { seed: 1001, volume: 60, label: 'all_duplicates', ratesBps: { ...zeroRates(), duplicate_gateway: 10000 } },
+      { seed: 1002, volume: 60, label: 'all_ambiguous', ratesBps: { ...zeroRates(), ambiguous_pair: 10000 } },
+      { seed: 1003, volume: 60, label: 'only_bank_rows', ratesBps: { ...zeroRates(), missing_in_gateway: 10000 }, skipGateway: true },
+      { seed: 1004, volume: 60, label: 'only_gateway_rows', ratesBps: { ...zeroRates(), missing_in_bank: 10000 }, skipBank: true },
+      { seed: 1005, volume: 60, label: 'empty_bank_file', skipBank: true },
+    ];
 
     while (fuzzCases.length < 30) {
       const seed = 2000 + fuzzCases.length * 17;
