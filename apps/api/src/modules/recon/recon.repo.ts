@@ -14,6 +14,7 @@ import {
 } from '@reconly/shared';
 import type { Pool, PoolClient } from 'pg';
 import { writeAuditEvent } from '../audit/audit.repo.js';
+import { syncExceptionsForRun } from '../exceptions/exceptions.repo.js';
 
 export const RECON_TX_FETCH_CHUNK = 10_000;
 export const RECON_INSERT_CHUNK = 1_000;
@@ -58,9 +59,9 @@ function mapReconRunRow(row: ReconRunRow, fromCache: boolean): ReconRunResponse 
     failure:
       row.failure_code !== null || row.failure_message !== null
         ? {
-            code: row.failure_code ?? 'recon_failed',
-            message: row.failure_message ?? 'Reconciliation run failed',
-          }
+          code: row.failure_code ?? 'recon_failed',
+          message: row.failure_message ?? 'Reconciliation run failed',
+        }
         : null,
     createdBy: {
       id: row.created_by,
@@ -147,7 +148,7 @@ export function createInputFingerprintHasher(params: {
   };
 }
 
-function buildScopeWhereClause(
+export function buildScopeWhereClause(
   orgId: string,
   scope: ReconRunScope,
 ): { whereSql: string; params: unknown[] } {
@@ -549,9 +550,9 @@ export async function listReconRuns(
   const nextCursor =
     hasMore && last
       ? encodeReconRunsCursor({
-          createdAt: last.created_at.toISOString(),
-          id: last.id,
-        })
+        createdAt: last.created_at.toISOString(),
+        id: last.id,
+      })
       : null;
 
   return { items, nextCursor };
@@ -810,6 +811,11 @@ export async function persistSucceededRunResults(
     }
   }
 
+  const exceptionCounts = await syncExceptionsForRun(client, {
+    orgId: params.ctx.orgId,
+    runId: params.runId,
+  });
+
   await writeAuditEvent(client, params.ctx, {
     action: 'recon_run.completed',
     entityType: 'recon_run',
@@ -822,7 +828,10 @@ export async function persistSucceededRunResults(
       engineVersion: params.engineVersion,
       asOf: params.asOf,
       transactionCount: params.transactionCount,
-      summary: params.summary,
+      summary: {
+        ...params.summary,
+        ...(exceptionCounts ? { exceptions: exceptionCounts } : {}),
+      },
     },
   });
 }

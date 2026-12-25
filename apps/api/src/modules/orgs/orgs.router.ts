@@ -15,6 +15,7 @@ import { createImportsRouter } from '../imports/imports.router.js';
 import { createJobsRouter } from '../jobs/jobs.router.js';
 import { createRuleSetsRouter } from '../rules/rule-sets.router.js';
 import { createReconRunsRouter } from '../recon/recon.router.js';
+import { createExceptionsRouter } from '../exceptions/exceptions.router.js';
 import { organizationsRepo } from '../organizations/organizations.repo.js';
 import { createSourcesRouter } from '../sources/sources.router.js';
 
@@ -218,6 +219,13 @@ export function createOrgsRouter(deps: {
     sessionMiddleware,
     membershipMiddleware,
     createReconRunsRouter({ pool: deps.pool, boss: deps.boss, csrfMiddleware }),
+  );
+
+  router.use(
+    '/:orgId/exceptions',
+    sessionMiddleware,
+    membershipMiddleware,
+    createExceptionsRouter({ pool: deps.pool }),
   );
 
   router.use(

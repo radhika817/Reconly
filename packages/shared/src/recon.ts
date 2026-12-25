@@ -69,6 +69,16 @@ export const reconRunScopeSchema = z.object({
 
 export type ReconRunScope = z.infer<typeof reconRunScopeSchema>;
 
+export const reconRunExceptionCountsSchema = z.object({
+  opened: z.number().int().nonnegative(),
+  reappeared: z.number().int().nonnegative(),
+  autoResolved: z.number().int().nonnegative(),
+  superseded: z.number().int().nonnegative(),
+  openTotal: z.number().int().nonnegative(),
+});
+
+export type ReconRunExceptionCounts = z.infer<typeof reconRunExceptionCountsSchema>;
+
 export const reconRunSummarySchema = z.object({
   MATCHED: z.number().int().nonnegative(),
   FEE_OR_TAX_DIFFERENCE: z.number().int().nonnegative(),
@@ -80,6 +90,7 @@ export const reconRunSummarySchema = z.object({
   PENDING_OR_DELAYED: z.number().int().nonnegative(),
   DUPLICATE: z.number().int().nonnegative(),
   IGNORED: z.number().int().nonnegative().optional(),
+  exceptions: reconRunExceptionCountsSchema.optional(),
 });
 
 export type ReconRunSummary = z.infer<typeof reconRunSummarySchema>;

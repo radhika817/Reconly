@@ -65,7 +65,7 @@ describe('Rule sets & activations (integration)', () => {
 
   beforeEach(async () => {
     await adminPool.query(
-      'TRUNCATE match_group_members, match_groups, recon_runs, rule_set_activations, rule_sets, audit_events, sessions, memberships, users, organizations RESTART IDENTITY CASCADE',
+      'TRUNCATE exception_events, exceptions, match_group_members, match_groups, recon_runs, rule_set_activations, rule_sets, audit_events, sessions, memberships, users, organizations RESTART IDENTITY CASCADE',
     );
 
     const pwHash = await passwordService.hashPassword(TEST_PASSWORD);

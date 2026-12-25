@@ -47,7 +47,7 @@ describe('Auth, CSRF, Lockout, Tenancy & RBAC integration (reconly_test)', () =>
 
   beforeEach(async () => {
     await ownerPool.query(
-      'TRUNCATE match_group_members, match_groups, recon_runs, rule_set_activations, rule_sets, transactions, raw_records, import_batches, mapping_profiles, data_sources, idempotency_keys, jobs, auth_events, sessions, audit_events, memberships, users, organizations',
+      'TRUNCATE exception_events, exceptions, match_group_members, match_groups, recon_runs, rule_set_activations, rule_sets, transactions, raw_records, import_batches, mapping_profiles, data_sources, idempotency_keys, jobs, auth_events, sessions, audit_events, memberships, users, organizations',
     );
 
     acmeId = '10000000-0000-4000-8000-000000000001';
@@ -556,6 +556,22 @@ describe('Auth, CSRF, Lockout, Tenancy & RBAC integration (reconly_test)', () =>
         action: 'data.view',
         expectedSuccessStatus: 404,
       },
+      {
+        method: 'get',
+        pathTemplate: '/api/v1/orgs/:orgId/exceptions',
+        action: 'data.view',
+      },
+      {
+        method: 'get',
+        pathTemplate: '/api/v1/orgs/:orgId/exceptions/summary',
+        action: 'data.view',
+      },
+      {
+        method: 'get',
+        pathTemplate: '/api/v1/orgs/:orgId/exceptions/00000000-0000-4000-8000-000000000099',
+        action: 'data.view',
+        expectedSuccessStatus: 404,
+      },
     ];
 
     for (const endpoint of endpoints) {
@@ -582,7 +598,7 @@ describe('Auth, CSRF, Lockout, Tenancy & RBAC integration (reconly_test)', () =>
       }
 
       let nonMemberReq = request(app)
-        [endpoint.method](acmePath)
+      [endpoint.method](acmePath)
         .set('Cookie', nonMemberSession.cookie);
       if (endpoint.method === 'post' || endpoint.method === 'put') {
         nonMemberReq = nonMemberReq
