@@ -25,7 +25,7 @@ import { getTestDbConfig } from '../../test/test-db.js';
 import { startWorker, type WorkerHandle } from '../../worker.js';
 import * as passwordService from '../auth/password.service.js';
 import { createQueueClient } from '../jobs/jobs.queue.js';
-import { backfillExceptionsForOrg, syncExceptionsForRun } from './exceptions.repo.js';
+import { backfillExceptionsForOrg, syncExceptionsFromDbRun } from './exceptions.repo.js';
 import { withTenant } from '../../db/tenant.js';
 
 const WEB_ORIGIN = 'http://localhost:5173';
@@ -647,10 +647,10 @@ describe('Exceptions & continuity integration (reconly_test)', () => {
 
     const ctx = { orgId: acmeId, userId: userIds.analyst!, role: 'analyst' as const };
 
-    // Atomicity rollback test: run syncExceptionsForRun then throw inside transaction
+    // Atomicity rollback test: run syncExceptionsFromDbRun then throw inside transaction
     await expect(
       withTenant(appPool, ctx, async (client) => {
-        await syncExceptionsForRun(client, { orgId: acmeId, runId: runId1 });
+        await syncExceptionsFromDbRun(client, { orgId: acmeId, runId: runId1 });
         throw new Error('forced rollback');
       }),
     ).rejects.toThrow('forced rollback');
@@ -663,8 +663,8 @@ describe('Exceptions & continuity integration (reconly_test)', () => {
 
     // Concurrency test: run both syncs concurrently
     await Promise.all([
-      withTenant(appPool, ctx, (client) => syncExceptionsForRun(client, { orgId: acmeId, runId: runId1 })),
-      withTenant(appPool, ctx, (client) => syncExceptionsForRun(client, { orgId: acmeId, runId: runId2 })),
+      withTenant(appPool, ctx, (client) => syncExceptionsFromDbRun(client, { orgId: acmeId, runId: runId1 })),
+      withTenant(appPool, ctx, (client) => syncExceptionsFromDbRun(client, { orgId: acmeId, runId: runId2 })),
     ]);
 
     const afterConcurrent = await ownerPool.query<{ cnt: number }>(

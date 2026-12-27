@@ -144,7 +144,20 @@ Pool consists of records NOT claimed by Stages 1 and 2 and NOT in `ambiguousIds`
 | **Total (`runEngine`)** | **9177.14** |
 
 - **Peak memory (`engine:bench`):** `861.5 MiB` RSS (`676.7 MiB` heap used).
-- **Full DB Pipeline (`reconly_test`, 200,000 transactions, 105,000 groups, 20,000 exceptions):** `loadMs: 1151 ms`, `engineMs: 1659 ms`, `writeMs: 17785 ms`, `exceptionSyncMs: 4204 ms`, `totalMs: 24798 ms` (`633.6 MiB` RSS) when PostgreSQL planner statistics are warm. *Audit note:* when `match_groups` / `match_group_members` statistics are stale after a fresh `TRUNCATE` + bulk insert, `syncExceptionsForRun`'s `match_group_members JOIN match_groups` query can exceed 120s due to a nested-loop plan.
+
+### Full DB Pipeline (`reconly_test`, 200,000 transactions, 105,000 groups, 20,000 exceptions)
+
+- **Warm stats baseline:** `loadMs: 1151 ms`, `engineMs: 1659 ms`, `writeMs: 17785 ms`, `exceptionSyncMs: 4204 ms`, `totalMs: 24798 ms`, `633.6 MiB` RSS.
+- **Cold un-analysed baseline (`npm run perf:recon:cold`, 3 runs with `autovacuum_enabled = false`, no `ANALYZE`):**
+
+| Phase | Min | Median | Max |
+| :--- | ---: | ---: | ---: |
+| `loadMs` | 1332 ms | 1347 ms | 1479 ms |
+| `engineMs` | 1605 ms | 1617 ms | 1625 ms |
+| `writeMs` | 17865 ms | 18013 ms | 18121 ms |
+| `exceptionSyncMs` | 3402 ms | 3406 ms | 3463 ms |
+| **Total** | **24215 ms** | **24372 ms** | **24687 ms** |
+| Peak RSS | 549.8 MiB | 588.7 MiB | 589.6 MiB |
 
 ## Known Limitations and Deliberate Decisions
 
@@ -159,4 +172,5 @@ Pool consists of records NOT claimed by Stages 1 and 2 and NOT in `ambiguousIds`
 - **Stage 4 suggestions never confirm matches:** `REQUIRES_REVIEW` groups own their members for tracking but require human review in Phase 4 and never auto-claim transactions.
 - **Gateway refunds pair only with bank debits:** Stage 1 requires `gateway.direction === bank.direction` (`payment` = `credit`, `refund`/`chargeback` = `debit`).
 - **Same-currency partitions only:** Transactions are partitioned strictly by `currency`; cross-currency FX matching is out of scope.
+- **Planner-statistics independence:** Run performance does not depend on planner statistics; see [ADR 0009](file:///home/radhika/Programming/Reconly/docs/decisions/0009-reconciliation-engine-design.md).
 

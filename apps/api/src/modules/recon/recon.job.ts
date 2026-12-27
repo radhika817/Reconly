@@ -230,6 +230,7 @@ export async function handleReconRunJob(
           transactionCount: transactions.length,
           summary: totalSummary,
           groups: allGroups,
+          inScopeTxIds: new Set(transactions.map((t) => t.id)),
           requestId: jobCtx.job.requestId,
         }),
       );

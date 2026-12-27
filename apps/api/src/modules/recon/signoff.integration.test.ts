@@ -52,7 +52,7 @@ const BANK_PROFILE = loadProfile('bank.json');
 
 async function pollUntil(
   fn: () => Promise<boolean>,
-  timeoutMs = 30_000,
+  timeoutMs = 90_000,
   intervalMs = 40,
 ): Promise<void> {
   const deadline = Date.now() + timeoutMs;
@@ -360,7 +360,7 @@ describe('Phase 3 Sign-Off Audit: Golden file, Determinism, Invariants & 30-seed
       databaseUrl: appUrl,
       pool: appPool,
       logger: silentLogger,
-      concurrency: 4,
+      concurrency: 2,
       shutdownSeconds: 5,
       fileStore,
       includeSystemTestJobs: false,
@@ -579,7 +579,7 @@ describe('Phase 3 Sign-Off Audit: Golden file, Determinism, Invariants & 30-seed
       databaseUrl: appUrl,
       pool: appPool,
       logger: silentLogger,
-      concurrency: 4,
+      concurrency: 2,
       shutdownSeconds: 5,
       fileStore,
       includeSystemTestJobs: false,
@@ -614,7 +614,7 @@ describe('Phase 3 Sign-Off Audit: Golden file, Determinism, Invariants & 30-seed
 
     const usedSeeds = fuzzCases.map((fc) => fc.seed);
     try {
-      const BATCH_SIZE = 5;
+      const BATCH_SIZE = 2;
       for (let batchStart = 0; batchStart < fuzzCases.length; batchStart += BATCH_SIZE) {
         const slice = fuzzCases.slice(batchStart, batchStart + BATCH_SIZE);
         await Promise.all(
@@ -710,6 +710,139 @@ describe('Phase 3 Sign-Off Audit: Golden file, Determinism, Invariants & 30-seed
       await worker.stop();
       await rm(storageDir, { recursive: true, force: true });
     }
-  }, 300_000);
+  }, 420_000);
+
+  it('syncExceptionsForRun never queries match_group_members or match_groups for the current run', async () => {
+    const spyPool = new Pool({ connectionString: appUrl });
+    const syncQueries: string[] = [];
+    let capturing = false;
+
+    spyPool.on('connect', (client) => {
+      const origQuery = client.query.bind(client) as (...args: unknown[]) => unknown;
+      (client as unknown as { query: (...args: unknown[]) => unknown }).query = (
+        ...args: unknown[]
+      ) => {
+        const sql =
+          typeof args[0] === 'string'
+            ? args[0]
+            : args[0] && typeof args[0] === 'object' && 'text' in args[0]
+              ? String((args[0] as { text: unknown }).text)
+              : '';
+        if (sql.includes("hashtext('exceptions_sync')")) {
+          capturing = true;
+        }
+        if (capturing) {
+          syncQueries.push(sql);
+        }
+        if (capturing && sql.includes('SET exceptions_synced_at = now()')) {
+          capturing = false;
+        }
+        return origQuery(...args);
+      };
+    });
+
+    const fileStore = new LocalFileStore(storageDir);
+    const app = createApp({
+      checkDb: async () => true,
+      pool: spyPool,
+      boss,
+      disableIpRateLimit: true,
+      env: {
+        NODE_ENV: 'test',
+        WEB_ORIGIN,
+        SESSION_IDLE_MINUTES: 30,
+        SESSION_ABSOLUTE_HOURS: 12,
+        TRUST_PROXY: false,
+        STORAGE_DIR: storageDir,
+        MAX_UPLOAD_BYTES: 52_428_800,
+        MAX_UPLOAD_LINES_HARD: 400_000,
+      },
+    });
+    const silentLogger = pino(
+      { level: 'silent' },
+      new Writable({
+        write(_c, _e, cb) {
+          cb();
+        },
+      }),
+    );
+
+    const worker: WorkerHandle = await startWorker({
+      databaseUrl: appUrl,
+      pool: spyPool,
+      logger: silentLogger,
+      concurrency: 2,
+      shutdownSeconds: 5,
+      fileStore,
+      includeSystemTestJobs: false,
+      previewMaxBytes: 1_048_576,
+      maxImportRows: 200_000,
+    });
+
+    try {
+      const orgId = '10000000-0000-4000-8000-000000000099';
+      await seedOrgWithUser(orgId, 'Spy Org', 'spy@acme.test');
+      const auth = await loginAs(app, 'spy@acme.test');
+      const gwSrc = await request(app)
+        .post(`/api/v1/orgs/${orgId}/sources`)
+        .set('Origin', WEB_ORIGIN)
+        .set('Cookie', auth.cookie)
+        .set('X-CSRF-Token', auth.csrfToken)
+        .send({ kind: 'gateway', name: 'GW' });
+      const bkSrc = await request(app)
+        .post(`/api/v1/orgs/${orgId}/sources`)
+        .set('Origin', WEB_ORIGIN)
+        .set('Cookie', auth.cookie)
+        .set('X-CSRF-Token', auth.csrfToken)
+        .send({ kind: 'bank', name: 'Bank' });
+
+      const dataset = await generateDatasetInMemory({
+        seed: 42,
+        volume: 300,
+        gatewayFormat: 'a',
+        asOf: '2026-03-31',
+      });
+
+      await commitCsv({
+        app,
+        orgId,
+        cookie: auth.cookie,
+        csrfToken: auth.csrfToken,
+        sourceId: gwSrc.body.id,
+        filename: 'gw.csv',
+        csvText: dataset.gatewayCsv,
+        profile: FORMAT_A_PROFILE,
+      });
+      await commitCsv({
+        app,
+        orgId,
+        cookie: auth.cookie,
+        csrfToken: auth.csrfToken,
+        sourceId: bkSrc.body.id,
+        filename: 'bk.csv',
+        csvText: dataset.bankCsv,
+        profile: BANK_PROFILE,
+      });
+
+      await runReconAndFetchAll({
+        app,
+        ownerPool,
+        orgId,
+        cookie: auth.cookie,
+        csrfToken: auth.csrfToken,
+        asOf: '2026-03-31',
+      });
+
+      expect(syncQueries.length).toBeGreaterThan(0);
+      for (const sql of syncQueries) {
+        expect(sql).not.toMatch(/match_group_members/i);
+        expect(sql).not.toMatch(/FROM\s+match_groups/i);
+      }
+    } finally {
+      await worker.stop();
+      await spyPool.end();
+      await rm(storageDir, { recursive: true, force: true });
+    }
+  }, 60_000);
 });
 

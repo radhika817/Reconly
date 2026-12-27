@@ -47,3 +47,7 @@
     - Identical inputs (`(org_id, input_fingerprint)`) reuse an existing `succeeded` run via `uq_recon_runs_org_fingerprint_succeeded`.
     - Verified at 200,000 transactions (100,000 matched groups) on `reconly_test`: load `1184 ms`, engine `1566 ms`, persist `17467 ms`, total `20216 ms`, peak RSS `518 MiB` (well within the 120s budget).
 
+11. **In-Memory Exception Sync (No Same-Transaction Read-Back):**
+    - `reconly_app` is a least-privilege role without table ownership and therefore cannot execute `ANALYZE` on newly bulk-inserted rows. Re-reading `match_groups` and `match_group_members` in the same transaction that inserted them caused PostgreSQL to pick nested-loop plans from stale `pg_statistic` estimates (> 150s stall at 200k rows).
+    - `syncExceptionsForRun` therefore receives the current run's groups, member transaction IDs, and `inScopeTxIds` directly from memory and only queries existing `exceptions` (by `org_id` + `fingerprint`) and prior unresolved groups' `match_group_members` (by `org_id` + `group_id = ANY(...)`). Run performance does not depend on planner statistics.
+

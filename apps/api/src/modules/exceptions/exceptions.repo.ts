@@ -28,19 +28,20 @@ import { NonRetryableError } from '../jobs/jobs.errors.js';
 import { buildScopeWhereClause } from '../recon/recon.repo.js';
 
 const CHUNK_SIZE = 1_000;
+const LOOKUP_CHUNK_SIZE = 5_000;
 
-export function computeExceptionFingerprint(memberTransactionIds: readonly string[]): string {
-  const sorted = [...memberTransactionIds].sort();
-  return createHash('sha256').update(sorted.join('\u001F'), 'utf8').digest('hex');
-}
-
-interface SyncGroupInput {
+export interface SyncExceptionGroupInput {
   id: string;
   outcome: MatchGroupOutcomeSchema;
   expectedMinor: bigint;
   observedMinor: bigint;
   diffMinor: bigint;
   memberTxIds: string[];
+}
+
+export function computeExceptionFingerprint(memberTransactionIds: readonly string[]): string {
+  const sorted = [...memberTransactionIds].sort();
+  return createHash('sha256').update(sorted.join('\u001F'), 'utf8').digest('hex');
 }
 
 interface ExistingExceptionRow {
@@ -65,6 +66,8 @@ export async function syncExceptionsForRun(
   params: {
     orgId: string;
     runId: string;
+    groups: readonly SyncExceptionGroupInput[];
+    inScopeTxIds: ReadonlySet<string>;
   },
 ): Promise<ReconRunExceptionCounts | null> {
   // Serialize concurrent exception syncs per organization.
@@ -76,7 +79,6 @@ export async function syncExceptionsForRun(
     id: string;
     status: string;
     as_of: string;
-    scope: unknown;
     exceptions_synced_at: Date | null;
     rule_set_config: unknown;
   }>(
@@ -84,7 +86,6 @@ export async function syncExceptionsForRun(
        r.id,
        r.status,
        to_char(r.as_of, 'YYYY-MM-DD') AS as_of,
-       r.scope,
        r.exceptions_synced_at,
        rs.config AS rule_set_config
      FROM recon_runs r
@@ -105,71 +106,26 @@ export async function syncExceptionsForRun(
     return null;
   }
 
-  const scope: ReconRunScope = reconRunScopeSchema.parse(runRow.scope);
   const ruleSet = ruleSetSchema.parse(runRow.rule_set_config);
   const approvalThresholdMinor = BigInt(ruleSet.approval.reviewerRequiredAboveMinor);
   const currentAsOf = runRow.as_of;
   const currentAsOfDays = civilDateToDays(currentAsOf);
 
-  // Load match_groups and members for this run.
-  const groupsRes = await client.query<{
-    id: string;
-    outcome: MatchGroupOutcomeSchema;
-    expected_minor: string;
-    observed_minor: string;
-    diff_minor: string;
-  }>(
-    `SELECT
-       id,
-       outcome,
-       expected_minor::text AS expected_minor,
-       observed_minor::text AS observed_minor,
-       diff_minor::text AS diff_minor
-     FROM match_groups
-     WHERE org_id = $1 AND run_id = $2
-     ORDER BY group_index ASC`,
-    [params.orgId, params.runId],
-  );
-
-  const membersRes = await client.query<{
-    group_id: string;
-    transaction_id: string;
-  }>(
-    `SELECT m.group_id, m.transaction_id
-     FROM match_group_members m
-     JOIN match_groups g ON g.id = m.group_id AND g.org_id = m.org_id
-     WHERE m.org_id = $1 AND g.run_id = $2`,
-    [params.orgId, params.runId],
-  );
-
-  const membersByGroupId = new Map<string, string[]>();
-  const groupOutcomeById = new Map<string, MatchGroupOutcomeSchema>();
-  for (const g of groupsRes.rows) {
-    groupOutcomeById.set(g.id, g.outcome);
-  }
-
+  // Build maps purely from the in-memory groups & members passed by the caller.
   const txToOutcome = new Map<string, MatchGroupOutcomeSchema>();
   const txToGroupId = new Map<string, string>();
-  for (const m of membersRes.rows) {
-    const arr = membersByGroupId.get(m.group_id);
-    if (arr) arr.push(m.transaction_id);
-    else membersByGroupId.set(m.group_id, [m.transaction_id]);
-
-    const outcome = groupOutcomeById.get(m.group_id);
-    if (outcome) {
-      txToOutcome.set(m.transaction_id, outcome);
-      txToGroupId.set(m.transaction_id, m.group_id);
-    }
-  }
-
-  const nonMatchedGroups: Array<SyncGroupInput & { fingerprint: string }> = [];
+  const nonMatchedGroups: Array<SyncExceptionGroupInput & { fingerprint: string }> = [];
   const seenFingerprints = new Set<string>();
   const groupIdToFingerprint = new Map<string, string>();
 
-  for (const g of groupsRes.rows) {
+  for (const g of params.groups) {
+    for (const txId of g.memberTxIds) {
+      txToOutcome.set(txId, g.outcome);
+      txToGroupId.set(txId, g.id);
+    }
     if (g.outcome === 'MATCHED') continue;
-    const memberTxIds = membersByGroupId.get(g.id) ?? [];
-    const fingerprint = computeExceptionFingerprint(memberTxIds);
+
+    const fingerprint = computeExceptionFingerprint(g.memberTxIds);
     if (seenFingerprints.has(fingerprint)) {
       throw new NonRetryableError(
         'duplicate_exception_fingerprint',
@@ -179,23 +135,18 @@ export async function syncExceptionsForRun(
     seenFingerprints.add(fingerprint);
     groupIdToFingerprint.set(g.id, fingerprint);
     nonMatchedGroups.push({
-      id: g.id,
-      outcome: g.outcome,
-      expectedMinor: BigInt(g.expected_minor),
-      observedMinor: BigInt(g.observed_minor),
-      diffMinor: BigInt(g.diff_minor),
-      memberTxIds,
+      ...g,
       fingerprint,
     });
   }
 
   const fingerprints = nonMatchedGroups.map((g) => g.fingerprint);
 
-  // Load existing exceptions for reappearing fingerprints.
+  // Load existing exceptions for reappearing fingerprints in chunks of 5000.
   const existingByFingerprint = new Map<string, ExistingExceptionRow>();
   if (fingerprints.length > 0) {
-    for (let i = 0; i < fingerprints.length; i += CHUNK_SIZE) {
-      const slice = fingerprints.slice(i, i + CHUNK_SIZE);
+    for (let i = 0; i < fingerprints.length; i += LOOKUP_CHUNK_SIZE) {
+      const slice = fingerprints.slice(i, i + LOOKUP_CHUNK_SIZE);
       const exRes = await client.query<ExistingExceptionRow>(
         `SELECT
            e.id,
@@ -375,39 +326,23 @@ export async function syncExceptionsForRun(
 
   if (missingUnresolvedRes.rows.length > 0) {
     const oldGroupIds = missingUnresolvedRes.rows.map((r) => r.match_group_id);
-    const oldMembersRes = await client.query<{
-      group_id: string;
-      transaction_id: string;
-    }>(
-      `SELECT group_id, transaction_id
-       FROM match_group_members
-       WHERE org_id = $1 AND group_id = ANY($2::uuid[])`,
-      [params.orgId, oldGroupIds],
-    );
-
     const oldMembersByGroup = new Map<string, string[]>();
-    const allOldTxIds = new Set<string>();
-    for (const row of oldMembersRes.rows) {
-      allOldTxIds.add(row.transaction_id);
-      const list = oldMembersByGroup.get(row.group_id);
-      if (list) list.push(row.transaction_id);
-      else oldMembersByGroup.set(row.group_id, [row.transaction_id]);
-    }
 
-    const inScopeTxIds = new Set<string>();
-    if (allOldTxIds.size > 0) {
-      const { whereSql, params: scopeParams } = buildScopeWhereClause(params.orgId, scope);
-      scopeParams.push([...allOldTxIds]);
-      const txFilterIdx = scopeParams.length;
-      const inScopeRes = await client.query<{ id: string }>(
-        `SELECT t.id
-         FROM transactions t
-         JOIN data_sources ds ON ds.id = t.source_id AND ds.org_id = t.org_id
-         WHERE ${whereSql} AND t.id = ANY($${txFilterIdx}::uuid[])`,
-        scopeParams,
+    for (let i = 0; i < oldGroupIds.length; i += LOOKUP_CHUNK_SIZE) {
+      const slice = oldGroupIds.slice(i, i + LOOKUP_CHUNK_SIZE);
+      const oldMembersRes = await client.query<{
+        group_id: string;
+        transaction_id: string;
+      }>(
+        `SELECT group_id, transaction_id
+         FROM match_group_members
+         WHERE org_id = $1 AND group_id = ANY($2::uuid[])`,
+        [params.orgId, slice],
       );
-      for (const r of inScopeRes.rows) {
-        inScopeTxIds.add(r.id);
+      for (const row of oldMembersRes.rows) {
+        const list = oldMembersByGroup.get(row.group_id);
+        if (list) list.push(row.transaction_id);
+        else oldMembersByGroup.set(row.group_id, [row.transaction_id]);
       }
     }
 
@@ -415,7 +350,7 @@ export async function syncExceptionsForRun(
       const memberIds = oldMembersByGroup.get(ex.match_group_id) ?? [];
       if (memberIds.length === 0) continue;
 
-      const allInScope = memberIds.every((txId) => inScopeTxIds.has(txId));
+      const allInScope = memberIds.every((txId) => params.inScopeTxIds.has(txId));
       if (!allInScope) {
         // Narrower run: leave untouched.
         continue;
@@ -1023,6 +958,112 @@ export async function getExceptionsSummary(
   };
 }
 
+export async function syncExceptionsFromDbRun(
+  client: PoolClient,
+  params: { orgId: string; runId: string },
+): Promise<ReconRunExceptionCounts | null> {
+  const runMetaRes = await client.query<{
+    scope: unknown;
+    exceptions_synced_at: Date | null;
+  }>(
+    `SELECT scope, exceptions_synced_at
+     FROM recon_runs
+     WHERE org_id = $1 AND id = $2`,
+    [params.orgId, params.runId],
+  );
+  const runMeta = runMetaRes.rows[0];
+  if (!runMeta || runMeta.exceptions_synced_at !== null) {
+    return null;
+  }
+
+  const scope: ReconRunScope = reconRunScopeSchema.parse(runMeta.scope);
+  const { whereSql, params: scopeParams } = buildScopeWhereClause(params.orgId, scope);
+  const inScopeTxIds = new Set<string>();
+
+  await client.query(
+    `DECLARE backfill_scope_cursor NO SCROLL CURSOR FOR
+     SELECT t.id
+     FROM transactions t
+     JOIN data_sources ds ON ds.id = t.source_id AND ds.org_id = t.org_id
+     WHERE ${whereSql}`,
+    scopeParams,
+  );
+  try {
+    while (true) {
+      const res = await client.query<{ id: string }>(
+        `FETCH ${LOOKUP_CHUNK_SIZE} FROM backfill_scope_cursor`,
+      );
+      if (res.rows.length === 0) break;
+      for (const r of res.rows) inScopeTxIds.add(r.id);
+      if (res.rows.length < LOOKUP_CHUNK_SIZE) break;
+    }
+  } finally {
+    await client.query('CLOSE backfill_scope_cursor').catch(() => undefined);
+  }
+
+  const groups: SyncExceptionGroupInput[] = [];
+  await client.query(
+    `DECLARE backfill_groups_cursor NO SCROLL CURSOR FOR
+     SELECT
+       id,
+       outcome,
+       expected_minor::text AS expected_minor,
+       observed_minor::text AS observed_minor,
+       diff_minor::text AS diff_minor
+     FROM match_groups
+     WHERE org_id = $1 AND run_id = $2
+     ORDER BY group_index ASC`,
+    [params.orgId, params.runId],
+  );
+  try {
+    while (true) {
+      const gRes = await client.query<{
+        id: string;
+        outcome: MatchGroupOutcomeSchema;
+        expected_minor: string;
+        observed_minor: string;
+        diff_minor: string;
+      }>(`FETCH ${LOOKUP_CHUNK_SIZE} FROM backfill_groups_cursor`);
+      if (gRes.rows.length === 0) break;
+
+      const groupIds = gRes.rows.map((g) => g.id);
+      const mRes = await client.query<{ group_id: string; transaction_id: string }>(
+        `SELECT group_id, transaction_id
+         FROM match_group_members
+         WHERE org_id = $1 AND group_id = ANY($2::uuid[])`,
+        [params.orgId, groupIds],
+      );
+      const membersByGroup = new Map<string, string[]>();
+      for (const m of mRes.rows) {
+        const list = membersByGroup.get(m.group_id);
+        if (list) list.push(m.transaction_id);
+        else membersByGroup.set(m.group_id, [m.transaction_id]);
+      }
+
+      for (const g of gRes.rows) {
+        groups.push({
+          id: g.id,
+          outcome: g.outcome,
+          expectedMinor: BigInt(g.expected_minor),
+          observedMinor: BigInt(g.observed_minor),
+          diffMinor: BigInt(g.diff_minor),
+          memberTxIds: membersByGroup.get(g.id) ?? [],
+        });
+      }
+      if (gRes.rows.length < LOOKUP_CHUNK_SIZE) break;
+    }
+  } finally {
+    await client.query('CLOSE backfill_groups_cursor').catch(() => undefined);
+  }
+
+  return syncExceptionsForRun(client, {
+    orgId: params.orgId,
+    runId: params.runId,
+    groups,
+    inScopeTxIds,
+  });
+}
+
 export async function backfillExceptionsForOrg(
   appPool: Pool,
   ctx: import('@reconly/shared').TenantContext,
@@ -1040,7 +1081,7 @@ export async function backfillExceptionsForOrg(
 
     const results: Array<{ runId: string; counts: ReconRunExceptionCounts | null }> = [];
     for (const r of runsRes.rows) {
-      const counts = await syncExceptionsForRun(client, {
+      const counts = await syncExceptionsFromDbRun(client, {
         orgId: ctx.orgId,
         runId: r.id,
       });

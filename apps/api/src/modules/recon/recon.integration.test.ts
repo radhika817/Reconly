@@ -734,6 +734,7 @@ describe('Reconciliation runs & match groups integration (reconly_test)', () => 
               members: [{ transactionId: '99999999-9999-4000-8000-000000000099', role: 'gateway' }],
             },
           ],
+          inScopeTxIds: new Set(['99999999-9999-4000-8000-000000000099']),
           requestId: 'req-rollback',
         }),
       ).rejects.toThrow();

@@ -30,6 +30,7 @@
     "demo:load": "tsx scripts/dev-load-demo-data.ts",
     "exceptions:backfill": "tsx scripts/dev-backfill-exceptions.ts",
     "recon:golden:update": "tsx scripts/recon-golden-update.ts",
+    "perf:recon:cold": "tsx scripts/perf-recon-cold.ts",
     "engine:bench": "tsx packages/engine/src/bench.ts"
   },
   "devDependencies": {

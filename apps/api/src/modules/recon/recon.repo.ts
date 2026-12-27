@@ -20,7 +20,10 @@ import {
   type TimestampCursor,
 } from '../../http/cursor.js';
 import { writeAuditEvent } from '../audit/audit.repo.js';
-import { syncExceptionsForRun } from '../exceptions/exceptions.repo.js';
+import {
+  syncExceptionsForRun,
+  type SyncExceptionGroupInput,
+} from '../exceptions/exceptions.repo.js';
 
 export const RECON_TX_FETCH_CHUNK = 10_000;
 export const RECON_INSERT_CHUNK = 1_000;
@@ -699,6 +702,7 @@ export async function persistSucceededRunResults(
     transactionCount: number;
     summary: ReconRunSummary;
     groups: readonly MatchGroup[];
+    inScopeTxIds: ReadonlySet<string>;
     requestId: string;
   },
 ): Promise<void> {
@@ -718,6 +722,8 @@ export async function persistSucceededRunResults(
       JSON.stringify(params.summary),
     ],
   );
+
+  const groupsWithIds: SyncExceptionGroupInput[] = [];
 
   for (let offset = 0; offset < params.groups.length; offset += RECON_INSERT_CHUNK) {
     const chunk = params.groups.slice(offset, offset + RECON_INSERT_CHUNK);
@@ -778,6 +784,14 @@ export async function persistSucceededRunResults(
     for (let i = 0; i < chunk.length; i++) {
       const groupId = groupIdByIndex.get(offset + i)!;
       const g = chunk[i]!;
+      groupsWithIds.push({
+        id: groupId,
+        outcome: g.outcome,
+        expectedMinor: g.expectedMinor,
+        observedMinor: g.observedMinor,
+        diffMinor: g.diffMinor,
+        memberTxIds: g.members.map((m) => m.transactionId),
+      });
       for (const m of g.members) {
         memberGroupIds.push(groupId);
         memberTxIds.push(m.transactionId);
@@ -804,6 +818,8 @@ export async function persistSucceededRunResults(
   const exceptionCounts = await syncExceptionsForRun(client, {
     orgId: params.ctx.orgId,
     runId: params.runId,
+    groups: groupsWithIds,
+    inScopeTxIds: params.inScopeTxIds,
   });
 
   await writeAuditEvent(client, params.ctx, {
