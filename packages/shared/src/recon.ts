@@ -15,6 +15,7 @@ export const MATCH_GROUP_OUTCOMES = [
   'PENDING_OR_DELAYED',
   'DUPLICATE',
   'IGNORED',
+  'IGNORED_OR_EXCLUDED',
 ] as const;
 export type MatchGroupOutcomeSchema = (typeof MATCH_GROUP_OUTCOMES)[number];
 export const matchGroupOutcomeSchema = z.enum(MATCH_GROUP_OUTCOMES);

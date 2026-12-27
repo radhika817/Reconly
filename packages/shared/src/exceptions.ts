@@ -1,5 +1,9 @@
 import { z } from 'zod';
 import {
+  decisionRecordSchema,
+  workflowActionSchema,
+} from './exception-workflow.js';
+import {
   isoDateSchema,
   matchGroupMemberResponseSchema,
   matchGroupOutcomeSchema,
@@ -43,6 +47,16 @@ export const EXCEPTION_EVENT_TYPES = [
   'severity_changed',
   'auto_resolved_by_match',
   'superseded_by_run',
+  'started',
+  'assigned',
+  'unassigned',
+  'note_added',
+  'proposed',
+  'approved',
+  'rejected',
+  'resolved',
+  'excluded',
+  'reopened',
 ] as const;
 export type ExceptionEventType = (typeof EXCEPTION_EVENT_TYPES)[number];
 export const exceptionEventTypeSchema = z.enum(EXCEPTION_EVENT_TYPES);
@@ -147,6 +161,17 @@ export const exceptionDetailResponseSchema = z.object({
     fingerprint: z.string().regex(/^[0-9a-f]{64}$/),
     version: z.number().int().positive(),
     matchGroupId: z.string().uuid(),
+    assignee: z
+      .object({
+        id: z.string().uuid(),
+        email: z.string(),
+        displayName: z.string(),
+      })
+      .nullable()
+      .optional(),
+    pendingDecisionId: z.string().uuid().nullable().optional(),
+    resolutionAction: z.enum(['resolve', 'exclude']).nullable().optional(),
+    resolutionReason: z.string().nullable().optional(),
   }),
   group: z.object({
     id: z.string().uuid(),
@@ -162,6 +187,9 @@ export const exceptionDetailResponseSchema = z.object({
     members: z.array(matchGroupMemberResponseSchema),
   }),
   events: z.array(exceptionEventSchema),
+  pendingDecision: decisionRecordSchema.nullable().optional(),
+  decisions: z.array(decisionRecordSchema).optional(),
+  availableActions: z.array(workflowActionSchema).optional(),
 });
 
 export type ExceptionDetailResponse = z.infer<typeof exceptionDetailResponseSchema>;

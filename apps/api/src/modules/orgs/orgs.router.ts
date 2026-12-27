@@ -1,4 +1,8 @@
-import { auditEventsResponseSchema, orgCurrentResponseSchema } from '@reconly/shared';
+import {
+  assigneesListResponseSchema,
+  auditEventsResponseSchema,
+  orgCurrentResponseSchema,
+} from '@reconly/shared';
 import { Router } from 'express';
 import type { Pool } from 'pg';
 import type { PgBoss } from 'pg-boss';
@@ -21,6 +25,7 @@ import { createJobsRouter } from '../jobs/jobs.router.js';
 import { createRuleSetsRouter } from '../rules/rule-sets.router.js';
 import { createReconRunsRouter } from '../recon/recon.router.js';
 import { createExceptionsRouter } from '../exceptions/exceptions.router.js';
+import { listAssignees } from '../exceptions/exception-workflow.repo.js';
 import { organizationsRepo } from '../organizations/organizations.repo.js';
 import { createSourcesRouter } from '../sources/sources.router.js';
 
@@ -206,11 +211,29 @@ export function createOrgsRouter(deps: {
     createReconRunsRouter({ pool: deps.pool, boss: deps.boss, csrfMiddleware }),
   );
 
+  router.get(
+    '/:orgId/assignees',
+    sessionMiddleware,
+    membershipMiddleware,
+    requirePermission('data.view'),
+    async (req, res, next) => {
+      try {
+        const tenant = req.tenant!;
+        const items = await withTenant(deps.pool, tenant, (client) =>
+          listAssignees(client, tenant.orgId),
+        );
+        res.status(200).json(assigneesListResponseSchema.parse({ items }));
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
+
   router.use(
     '/:orgId/exceptions',
     sessionMiddleware,
     membershipMiddleware,
-    createExceptionsRouter({ pool: deps.pool }),
+    createExceptionsRouter({ pool: deps.pool, csrfMiddleware }),
   );
 
   router.use(

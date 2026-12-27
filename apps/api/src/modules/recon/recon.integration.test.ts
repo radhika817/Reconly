@@ -22,6 +22,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../../http/app.js';
 import { LocalFileStore } from '../../storage/file-store.js';
 import { getTestDbConfig } from '../../test/test-db.js';
+import { pollUntil } from '../../test/poll.js';
 import { startWorker, type WorkerHandle } from '../../worker.js';
 import * as passwordService from '../auth/password.service.js';
 import { createQueueClient } from '../jobs/jobs.queue.js';
@@ -56,21 +57,6 @@ async function loginAs(app: Express, email: string) {
     csrfToken: res.body.csrfToken as string,
     userId: res.body.user.id as string,
   };
-}
-
-async function pollUntil(
-  fn: () => Promise<boolean>,
-  timeoutMs = 30_000,
-  intervalMs = 50,
-): Promise<void> {
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
-    if (await fn()) {
-      return;
-    }
-    await new Promise((r) => setTimeout(r, intervalMs));
-  }
-  throw new Error(`Timed out after ${timeoutMs}ms waiting for condition`);
 }
 
 async function uploadMapValidateCommit(params: {
@@ -177,7 +163,7 @@ describe('Reconciliation runs & match groups integration (reconly_test)', () => 
   beforeEach(async () => {
     storageDir = await mkdtemp(path.join(os.tmpdir(), 'reconly-recon-test-'));
     await ownerPool.query(
-      'TRUNCATE exception_events, exceptions, match_group_members, match_groups, recon_runs, rule_set_activations, rule_sets, transactions, raw_records, import_batches, mapping_profiles, data_sources, idempotency_keys, jobs, auth_events, sessions, audit_events, memberships, users, organizations',
+      'TRUNCATE decisions, exception_events, exceptions, match_group_members, match_groups, recon_runs, rule_set_activations, rule_sets, transactions, raw_records, import_batches, mapping_profiles, data_sources, idempotency_keys, jobs, auth_events, sessions, audit_events, memberships, users, organizations',
     );
     await ownerPool.query('DELETE FROM pgboss.job');
     await ownerPool.query('DELETE FROM pgboss.instance');

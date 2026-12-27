@@ -1,9 +1,13 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { civilDateToDays } from '@reconly/engine';
 import {
+  availableActions,
   deriveSeverity,
   reconRunScopeSchema,
   ruleSetSchema,
+  type DecisionAction,
+  type DecisionKind,
+  type DecisionRecord,
   type ExceptionDetailResponse,
   type ExceptionEvent,
   type ExceptionEventType,
@@ -16,6 +20,7 @@ import {
   type MatchMemberRoleSchema,
   type ReconRunExceptionCounts,
   type ReconRunScope,
+  type Role,
 } from '@reconly/shared';
 import type { Pool, PoolClient } from 'pg';
 import { withTenant } from '../../db/tenant.js';
@@ -481,6 +486,7 @@ export async function syncExceptionsForRun(
       `UPDATE exceptions
        SET status = 'resolved',
            resolution_kind = 'auto_resolved_by_match',
+           pending_decision_id = NULL,
            last_run_id = $2::uuid,
            resolved_at = now(),
            updated_at = now(),
@@ -496,6 +502,7 @@ export async function syncExceptionsForRun(
       `UPDATE exceptions
        SET status = 'resolved',
            resolution_kind = 'superseded_by_run',
+           pending_decision_id = NULL,
            last_run_id = $2::uuid,
            resolved_at = now(),
            updated_at = now(),
@@ -608,6 +615,7 @@ export async function listExceptions(
     severity?: ExceptionSeverity;
     assigneeId?: string;
     runId?: string;
+    pending?: 'approval';
   },
 ): Promise<{ items: ExceptionListItem[]; nextCursor: string | null }> {
   const latestRunRes = await client.query<{ as_of: string | null }>(
@@ -643,6 +651,9 @@ export async function listExceptions(
   if (options.runId) {
     params.push(options.runId);
     clauses.push(`e.last_run_id = $${params.length}`);
+  }
+  if (options.pending === 'approval') {
+    clauses.push(`e.status = 'pending_approval'`);
   }
   if (options.cursor) {
     params.push(options.cursor.severityRank);
@@ -737,6 +748,7 @@ export async function getExceptionDetail(
   client: PoolClient,
   orgId: string,
   exceptionId: string,
+  caller?: { userId: string; role: Role },
 ): Promise<ExceptionDetailResponse | null> {
   const latestRunRes = await client.query<{ as_of: string | null }>(
     `SELECT to_char(as_of, 'YYYY-MM-DD') AS as_of
@@ -756,6 +768,11 @@ export async function getExceptionDetail(
     status: ExceptionStatus;
     resolution_kind: 'auto_resolved_by_match' | 'superseded_by_run' | 'human' | null;
     assignee_id: string | null;
+    assignee_email: string | null;
+    assignee_display_name: string | null;
+    pending_decision_id: string | null;
+    resolution_action: DecisionAction | null;
+    resolution_reason: string | null;
     fingerprint: string;
     version: number;
     match_group_id: string;
@@ -783,6 +800,11 @@ export async function getExceptionDetail(
        e.status,
        e.resolution_kind,
        e.assignee_id,
+       u_assignee.email AS assignee_email,
+       u_assignee.display_name AS assignee_display_name,
+       e.pending_decision_id,
+       e.resolution_action,
+       e.resolution_reason,
        e.fingerprint,
        e.version,
        e.match_group_id,
@@ -806,6 +828,7 @@ export async function getExceptionDetail(
      FROM exceptions e
      JOIN match_groups mg ON mg.id = e.match_group_id AND mg.org_id = e.org_id
      JOIN recon_runs r_open ON r_open.id = e.opened_run_id AND r_open.org_id = e.org_id
+     LEFT JOIN users u_assignee ON u_assignee.id = e.assignee_id
      WHERE e.org_id = $1 AND e.id = $2
      LIMIT 1`,
     [orgId, exceptionId],
@@ -879,6 +902,80 @@ export async function getExceptionDetail(
     createdAt: ev.created_at.toISOString(),
   }));
 
+  const decisionsRes = await client.query<{
+    id: string;
+    exception_id: string;
+    kind: DecisionKind;
+    action: DecisionAction;
+    reason_code: string;
+    note: string | null;
+    actor_id: string;
+    actor_email: string;
+    actor_display_name: string;
+    proposal_id: string | null;
+    requires_approval: boolean;
+    basis_minor: string;
+    threshold_minor: string;
+    original_outcome: MatchGroupOutcomeSchema;
+    created_at: Date;
+  }>(
+    `SELECT
+       d.id,
+       d.exception_id,
+       d.kind,
+       d.action,
+       d.reason_code,
+       d.note,
+       d.actor_id,
+       u.email AS actor_email,
+       u.display_name AS actor_display_name,
+       d.proposal_id,
+       d.requires_approval,
+       d.basis_minor::text AS basis_minor,
+       d.threshold_minor::text AS threshold_minor,
+       d.original_outcome,
+       d.created_at
+     FROM decisions d
+     JOIN users u ON u.id = d.actor_id
+     WHERE d.org_id = $1 AND d.exception_id = $2
+     ORDER BY d.created_at DESC, d.id DESC`,
+    [orgId, row.id],
+  );
+
+  const decisions: DecisionRecord[] = decisionsRes.rows.map((d) => ({
+    id: d.id,
+    kind: d.kind,
+    action: d.action,
+    reasonCode: d.reason_code,
+    note: d.note,
+    actor: {
+      id: d.actor_id,
+      email: d.actor_email,
+      displayName: d.actor_display_name,
+    },
+    proposalId: d.proposal_id,
+    requiresApproval: d.requires_approval,
+    basisMinor: d.basis_minor,
+    thresholdMinor: d.threshold_minor,
+    originalOutcome: d.original_outcome,
+    createdAt: d.created_at.toISOString(),
+  }));
+
+  const pendingDecision = row.pending_decision_id
+    ? (decisions.find((d) => d.id === row.pending_decision_id) ?? null)
+    : null;
+
+  const actions = caller
+    ? availableActions({
+        status: row.status,
+        role: caller.role,
+        userId: caller.userId,
+        proposerId: pendingDecision?.actor.id ?? null,
+        assigneeId: row.assignee_id,
+        resolutionKind: row.resolution_kind,
+      })
+    : [];
+
   return {
     exception: {
       id: row.id,
@@ -887,6 +984,16 @@ export async function getExceptionDetail(
       status: row.status,
       resolutionKind: row.resolution_kind,
       assigneeId: row.assignee_id,
+      assignee: row.assignee_id
+        ? {
+            id: row.assignee_id,
+            email: row.assignee_email ?? '',
+            displayName: row.assignee_display_name ?? '',
+          }
+        : null,
+      pendingDecisionId: row.pending_decision_id,
+      resolutionAction: row.resolution_action,
+      resolutionReason: row.resolution_reason,
       expectedMinor: row.expected_minor,
       observedMinor: row.observed_minor,
       diffMinor: row.diff_minor,
@@ -918,6 +1025,9 @@ export async function getExceptionDetail(
       members,
     },
     events,
+    pendingDecision,
+    decisions,
+    availableActions: actions,
   };
 }
 

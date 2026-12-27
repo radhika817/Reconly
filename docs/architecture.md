@@ -101,3 +101,20 @@ sequenceDiagram
   end
 ```
 
+## Exception Workflow State Machine (Phase 4)
+
+```mermaid
+stateDiagram-v2
+    [*] --> open: Reconciliation run creates exception
+    open --> in_investigation: assign / start
+    open --> resolution_proposed: propose (moves via in_investigation)
+    in_investigation --> resolution_proposed: propose (resolve or exclude)
+    resolution_proposed --> resolved: "basis_minor <= threshold (direct)"
+    resolution_proposed --> pending_approval: "basis_minor > threshold"
+    pending_approval --> resolved: "approve (different user, exceptions.decide)"
+    pending_approval --> in_investigation: "reject with reason (different user)"
+    resolved --> open: "reopen with reason (human resolutions only)"
+    pending_approval --> resolved: "auto_resolved_by_match / superseded_by_run (clears pending_decision_id)"
+```
+
+

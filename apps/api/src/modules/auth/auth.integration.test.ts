@@ -47,7 +47,7 @@ describe('Auth, CSRF, Lockout, Tenancy & RBAC integration (reconly_test)', () =>
 
   beforeEach(async () => {
     await ownerPool.query(
-      'TRUNCATE exception_events, exceptions, match_group_members, match_groups, recon_runs, rule_set_activations, rule_sets, transactions, raw_records, import_batches, mapping_profiles, data_sources, idempotency_keys, jobs, auth_events, sessions, audit_events, memberships, users, organizations',
+      'TRUNCATE decisions, exception_events, exceptions, match_group_members, match_groups, recon_runs, rule_set_activations, rule_sets, transactions, raw_records, import_batches, mapping_profiles, data_sources, idempotency_keys, jobs, auth_events, sessions, audit_events, memberships, users, organizations',
     );
 
     acmeId = '10000000-0000-4000-8000-000000000001';
@@ -571,6 +571,60 @@ describe('Auth, CSRF, Lockout, Tenancy & RBAC integration (reconly_test)', () =>
         pathTemplate: '/api/v1/orgs/:orgId/exceptions/00000000-0000-4000-8000-000000000099',
         action: 'data.view',
         expectedSuccessStatus: 404,
+      },
+      {
+        method: 'get',
+        pathTemplate: '/api/v1/orgs/:orgId/assignees',
+        action: 'data.view',
+      },
+      {
+        method: 'post',
+        pathTemplate: '/api/v1/orgs/:orgId/exceptions/00000000-0000-4000-8000-000000000099/assign',
+        action: 'exceptions.work',
+        expectedSuccessStatus: 428,
+        body: () => ({ assigneeId: null }),
+      },
+      {
+        method: 'post',
+        pathTemplate: '/api/v1/orgs/:orgId/exceptions/00000000-0000-4000-8000-000000000099/start',
+        action: 'exceptions.work',
+        expectedSuccessStatus: 428,
+        body: () => ({}),
+      },
+      {
+        method: 'post',
+        pathTemplate: '/api/v1/orgs/:orgId/exceptions/00000000-0000-4000-8000-000000000099/notes',
+        action: 'exceptions.work',
+        expectedSuccessStatus: 428,
+        body: () => ({ note: 'rbac check' }),
+      },
+      {
+        method: 'post',
+        pathTemplate: '/api/v1/orgs/:orgId/exceptions/00000000-0000-4000-8000-000000000099/propose',
+        action: 'exceptions.work',
+        expectedSuccessStatus: 428,
+        body: () => ({ action: 'resolve', reasonCode: 'other' }),
+      },
+      {
+        method: 'post',
+        pathTemplate: '/api/v1/orgs/:orgId/exceptions/00000000-0000-4000-8000-000000000099/approve',
+        action: 'exceptions.decide',
+        expectedSuccessStatus: 428,
+        body: () => ({}),
+      },
+      {
+        method: 'post',
+        pathTemplate: '/api/v1/orgs/:orgId/exceptions/00000000-0000-4000-8000-000000000099/reject',
+        action: 'exceptions.decide',
+        expectedSuccessStatus: 428,
+        body: () => ({ reason: 'rbac check' }),
+      },
+      {
+        method: 'post',
+        pathTemplate: '/api/v1/orgs/:orgId/exceptions/00000000-0000-4000-8000-000000000099/reopen',
+        action: 'exceptions.work',
+        expectedSuccessStatus: 428,
+        body: () => ({ reason: 'rbac check' }),
       },
     ];
 
