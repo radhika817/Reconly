@@ -25,4 +25,19 @@ export const queryKeys = {
     runId: string,
     filters?: { outcome?: string; stage?: string },
   ) => ['org', orgId, 'recon-runs', runId, 'groups', filters ?? {}] as const,
+  exceptionsSummary: (orgId: string) => ['org', orgId, 'exceptions', 'summary'] as const,
+  exceptions: (
+    orgId: string,
+    filters?: {
+      status?: string;
+      outcome?: string;
+      severity?: string;
+      assigneeId?: string;
+      pending?: string;
+      runId?: string;
+    },
+  ) => ['org', orgId, 'exceptions', 'list', filters ?? {}] as const,
+  exceptionDetail: (orgId: string, exceptionId: string) =>
+    ['org', orgId, 'exceptions', 'detail', exceptionId] as const,
+  assignees: (orgId: string) => ['org', orgId, 'assignees'] as const,
 };

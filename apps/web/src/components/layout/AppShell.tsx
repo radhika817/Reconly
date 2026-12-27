@@ -13,11 +13,14 @@ import {
   Search,
   X,
 } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../../features/auth/AuthProvider';
 import { formatRoleLabel } from '../../features/auth/permissions';
+import { getExceptionsSummary } from '../../features/exceptions/api';
 import { useOrg } from '../../features/orgs/OrgContext';
+import { queryKeys } from '../../lib/queryKeys';
 import { DropdownMenu } from '../ui/DropdownMenu';
 import { IconButton } from '../ui/IconButton';
 import { Kbd } from '../ui/Kbd';
@@ -78,6 +81,12 @@ export function AppShell({ children }: AppShellProps) {
   const visibleNavItems = NAV_ITEMS.filter(
     (item) => !item.requiredAction || can(role, item.requiredAction),
   );
+
+  const exceptionsSummaryQuery = useQuery({
+    queryKey: queryKeys.exceptionsSummary(orgId),
+    queryFn: () => getExceptionsSummary(orgId),
+  });
+  const openExceptionsCount = exceptionsSummaryQuery.data?.openTotal ?? 0;
 
   const hasMultipleOrgs = memberships.length > 1;
   const displayName = user?.displayName ?? 'User';
@@ -187,6 +196,14 @@ export function AppShell({ children }: AppShellProps) {
                       strokeWidth={1.5}
                     />
                     <span className="truncate">{item.label}</span>
+                    {item.section === 'exceptions' && openExceptionsCount > 0 && (
+                      <span
+                        aria-label={`${openExceptionsCount} open exceptions`}
+                        className="ml-auto rounded-full border border-border bg-surface-subtle px-1.5 py-0.5 text-[11px] font-medium tabular-nums leading-none text-text-secondary"
+                      >
+                        {openExceptionsCount}
+                      </span>
+                    )}
                   </Link>
                 </li>
               );

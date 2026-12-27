@@ -34,6 +34,6 @@ export const OUTCOME_META: Record<ReconciliationOutcome, OutcomeMeta> = {
 };
 
 export function getOutcomeMeta(outcome: ReconciliationOutcome): OutcomeMeta {
-  return OUTCOME_META[outcome];
+  return OUTCOME_META[outcome] ?? { label: outcome, variant: 'neutral' };
 }
 

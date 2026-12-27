@@ -1,6 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
-  AlertTriangle,
   ArrowLeftRight,
   Scale,
 } from 'lucide-react';
@@ -11,6 +10,8 @@ import { AuthProvider, hadActiveSession, useAuth } from './features/auth/AuthPro
 import { OrgProvider, useCurrentOrgMembership } from './features/orgs/OrgContext';
 import { AuditLogPage } from './pages/AuditLogPage';
 import { DesignSystemPage } from './pages/DesignSystemPage';
+import { ExceptionWorkspacePage } from './pages/ExceptionWorkspacePage';
+import { ExceptionsPage } from './pages/ExceptionsPage';
 import { ImportDetailPage } from './pages/ImportDetailPage';
 import { ImportsPage } from './pages/ImportsPage';
 import { NotFoundPage } from './pages/NotFoundPage';
@@ -133,18 +134,8 @@ export function AppRoutes() {
           />
           <Route path="reconciliation" element={<ReconciliationPage />} />
           <Route path="reconciliation/:runId" element={<ReconciliationRunDetailPage />} />
-          <Route
-            path="exceptions"
-            element={
-              <PhasePlaceholderPage
-                title="Exceptions"
-                description="Investigate discrepancies, assign owners, and record approvals."
-                phaseLabel="Arrives in Phase 4"
-                emptyDescription="Exception queues, four-eyes resolution workflows, and evidence-backed investigation will be available in Phase 4."
-                icon={<AlertTriangle className="h-4 w-4" strokeWidth={1.5} />}
-              />
-            }
-          />
+          <Route path="exceptions" element={<ExceptionsPage />} />
+          <Route path="exceptions/:exceptionId" element={<ExceptionWorkspacePage />} />
           <Route
             path="rules"
             element={

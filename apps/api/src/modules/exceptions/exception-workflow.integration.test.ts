@@ -442,7 +442,7 @@ describe('Exception workflow & four-eyes integration', () => {
     expect(proposeRes.status).toBe(200);
     const proposalId = proposeRes.body.exception.pendingDecisionId as string;
 
-    // 1. Service layer check
+    // 1. Service layer check + HTTP check after role change to reviewer
     await expect(
       withTenant(appPool, { orgId: acmeId, userId: analystId, role: 'reviewer' }, (client) =>
         approveExceptionDecision(client, {
@@ -454,6 +454,21 @@ describe('Exception workflow & four-eyes integration', () => {
         }),
       ),
     ).rejects.toMatchObject({ status: 403, code: 'four_eyes_violation' });
+
+    await ownerPool.query(
+      `UPDATE memberships SET role = 'reviewer' WHERE org_id = $1 AND user_id = $2`,
+      [acmeId, analystId],
+    );
+    const promotedAnalyst = await loginAs(app, 'analyst@acme.test');
+    const httpSelfApprove = await request(app)
+      .post(`/api/v1/orgs/${acmeId}/exceptions/${exceptionId}/approve`)
+      .set('Origin', WEB_ORIGIN)
+      .set('Cookie', promotedAnalyst.cookie)
+      .set('X-CSRF-Token', promotedAnalyst.csrfToken)
+      .set('If-Match', '2')
+      .send({});
+    expect(httpSelfApprove.status).toBe(403);
+    expect(httpSelfApprove.body.code).toBe('four_eyes_violation');
 
     // 2. Database trigger check (direct SQL insert bypassing service)
     await expect(
@@ -647,6 +662,76 @@ describe('Exception workflow & four-eyes integration', () => {
       .send({ reason: 'try reopen auto' });
     expect(reopenAuto.status).toBe(409);
     expect(reopenAuto.body.code).toBe('exception_state_invalid');
+
+    // Human-resolved excluded exception is never changed beyond relinking by a subsequent run
+    const { exceptionId: humanExId, txId: humanTxId } = await seedException({
+      basisMinor: 5000n,
+      outcome: 'MISSING_IN_BANK',
+    });
+    const excludeRes = await request(app)
+      .post(`/api/v1/orgs/${acmeId}/exceptions/${humanExId}/propose`)
+      .set('Origin', WEB_ORIGIN)
+      .set('Cookie', analyst.cookie)
+      .set('X-CSRF-Token', analyst.csrfToken)
+      .set('If-Match', '1')
+      .send({ action: 'exclude', reasonCode: 'test_transaction' });
+    expect(excludeRes.status).toBe(200);
+    expect(excludeRes.body.exception.status).toBe('resolved');
+    expect(excludeRes.body.exception.outcome).toBe('IGNORED_OR_EXCLUDED');
+
+    const run3Id = randomUUID();
+    const group3Id = randomUUID();
+    await ownerPool.query(
+      `INSERT INTO recon_runs (
+         id, org_id, rule_set_id, engine_version, scope, as_of, input_fingerprint,
+         status, transaction_count, created_by, started_at, finished_at
+       )
+       VALUES ($1, $2, $3, '1.0.0', '{"dateFrom":null,"dateTo":null,"gatewaySourceIds":null,"bankSourceIds":null}'::jsonb, '2026-04-02', $4, 'succeeded', 1, $5, now(), now())`,
+      [run3Id, acmeId, ruleSetId, randomUUID().replace(/-/g, '') + randomUUID().replace(/-/g, ''), analystId],
+    );
+    await ownerPool.query(
+      `INSERT INTO match_groups (
+         id, org_id, run_id, group_index, outcome, rule_id, stage, confidence_class,
+         evidence, expected_minor, observed_minor, diff_minor
+       )
+       VALUES ($1, $2, $3, 0, 'MISSING_IN_BANK', 'stage5.unmatched', 5, 'high', '{}'::jsonb, 5000, 0, -5000)`,
+      [group3Id, acmeId, run3Id],
+    );
+    await ownerPool.query(
+      `INSERT INTO match_group_members (group_id, org_id, transaction_id, role)
+       VALUES ($1, $2, $3, 'gateway')`,
+      [group3Id, acmeId, humanTxId],
+    );
+
+    await withTenant(appPool, { orgId: acmeId, userId: analystId, role: 'analyst' }, (client) =>
+      syncExceptionsForRun(client, {
+        orgId: acmeId,
+        runId: run3Id,
+        inScopeTxIds: new Set([humanTxId]),
+        groups: [
+          {
+            id: group3Id,
+            outcome: 'MISSING_IN_BANK',
+            expectedMinor: 5000n,
+            observedMinor: 0n,
+            diffMinor: -5000n,
+            memberTxIds: [humanTxId],
+          },
+        ],
+      }),
+    );
+
+    const afterRun3 = await request(app)
+      .get(`/api/v1/orgs/${acmeId}/exceptions/${humanExId}`)
+      .set('Cookie', analyst.cookie);
+    expect(afterRun3.status).toBe(200);
+    expect(afterRun3.body.exception.status).toBe('resolved');
+    expect(afterRun3.body.exception.resolutionKind).toBe('human');
+    expect(afterRun3.body.exception.resolutionAction).toBe('exclude');
+    expect(afterRun3.body.exception.resolutionReason).toBe('test_transaction');
+    expect(afterRun3.body.exception.outcome).toBe('IGNORED_OR_EXCLUDED');
+    expect(afterRun3.body.exception.lastRunId).toBe(run3Id);
+    expect(afterRun3.body.exception.matchGroupId).toBe(group3Id);
   });
 
   it('f) validates inputs, enforces decisions immutability/RLS, and isolates tenants', async () => {
@@ -664,6 +749,17 @@ describe('Exception workflow & four-eyes integration', () => {
       .send({ action: 'resolve', reasonCode: 'test_transaction' });
     expect(badReason.status).toBe(422);
     expect(badReason.body.code).toBe('validation_failed');
+
+    // "other" requires a note of at least 3 chars
+    const otherNoNote = await request(app)
+      .post(`/api/v1/orgs/${acmeId}/exceptions/${exceptionId}/propose`)
+      .set('Origin', WEB_ORIGIN)
+      .set('Cookie', analyst.cookie)
+      .set('X-CSRF-Token', analyst.csrfToken)
+      .set('If-Match', '1')
+      .send({ action: 'resolve', reasonCode: 'other' });
+    expect(otherNoNote.status).toBe(422);
+    expect(otherNoNote.body.code).toBe('validation_failed');
 
     // Assigning a reviewer (lacks exceptions.work) fails with 422
     const badAssignee = await request(app)
