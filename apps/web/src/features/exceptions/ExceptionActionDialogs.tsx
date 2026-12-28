@@ -277,13 +277,13 @@ export function ExceptionActionDialogs({
   const reasonOptions =
     proposeAction === 'exclude'
       ? EXCLUDE_REASON_CODES.map((code) => ({
-          value: code,
-          label: EXCLUDE_REASON_LABELS[code],
-        }))
+        value: code,
+        label: EXCLUDE_REASON_LABELS[code],
+      }))
       : RESOLVE_REASON_CODES.map((code) => ({
-          value: code,
-          label: RESOLVE_REASON_LABELS[code],
-        }));
+        value: code,
+        label: RESOLVE_REASON_LABELS[code],
+      }));
 
   const thresholdMinor = activeRuleSetQuery.data?.config.approval.reviewerRequiredAboveMinor;
   const needsApprovalPreview =

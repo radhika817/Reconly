@@ -43,6 +43,8 @@ export const envSchema = z.object({
   MAX_UPLOAD_LINES_HARD: z.coerce.number().int().min(1).max(5_000_000).default(400_000),
   PREVIEW_MAX_BYTES: z.coerce.number().int().min(128).max(10_485_760).default(1_048_576),
   MAX_IMPORT_ROWS: z.coerce.number().int().min(1).max(2_000_000).default(200_000),
+  EXPORT_TTL_HOURS: z.coerce.number().int().min(1).max(720).default(24),
+  EXPORT_MAX_ROWS: z.coerce.number().int().min(1).max(5_000_000).default(1_000_000),
 });
 
 export type Env = z.infer<typeof envSchema>;

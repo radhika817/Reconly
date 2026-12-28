@@ -32,6 +32,8 @@ export async function startWorker(deps: {
   fileStore?: FileStore;
   previewMaxBytes?: number;
   maxImportRows?: number;
+  exportTtlHours?: number;
+  exportMaxRows?: number;
 }): Promise<WorkerHandle> {
   await assertQueueSchemaMigrated(deps.pool);
 
@@ -41,6 +43,8 @@ export async function startWorker(deps: {
     fileStore: deps.fileStore ?? new LocalFileStore('./.storage'),
     previewMaxBytes: deps.previewMaxBytes ?? 1_048_576,
     maxImportRows: deps.maxImportRows ?? 200_000,
+    exportTtlHours: deps.exportTtlHours ?? 24,
+    exportMaxRows: deps.exportMaxRows ?? 1_000_000,
   });
 
   const boss = createQueueClient(deps.databaseUrl);
@@ -244,6 +248,8 @@ if (isMain) {
     fileStore,
     previewMaxBytes: env.PREVIEW_MAX_BYTES,
     maxImportRows: env.MAX_IMPORT_ROWS,
+    exportTtlHours: env.EXPORT_TTL_HOURS,
+    exportMaxRows: env.EXPORT_MAX_ROWS,
   })
     .then((handle) => {
       logger.info(

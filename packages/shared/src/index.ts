@@ -98,7 +98,12 @@ export {
   type JobStatus,
   type JobsListResponse,
 } from './jobs.js';
-export { currencyExponent, formatMinorUnits, MoneyFormatError } from './money.js';
+export {
+  currencyExponent,
+  formatMinorUnits,
+  formatMinorUnitsPlain,
+  MoneyFormatError,
+} from './money.js';
 export {
   AMOUNT_GROUPINGS,
   AMOUNT_UNITS,
@@ -268,4 +273,42 @@ export {
   type WorkflowResolutionKind,
   type WorkflowStatus,
 } from './exception-workflow.js';
+export {
+  EXPORT_KINDS,
+  EXPORT_STATUSES,
+  createExportRequestSchema,
+  createExportResponseSchema,
+  currencyMinorAmountSchema,
+  dashboardSummaryResponseSchema,
+  dashboardTrendsPointSchema,
+  dashboardTrendsResponseSchema,
+  exceptionsExportParamsSchema,
+  exportKindSchema,
+  exportResponseSchema,
+  exportStatusSchema,
+  exportsListResponseSchema,
+  runResultsExportParamsSchema,
+  transactionDetailResponseSchema,
+  transactionDirectionSchema,
+  transactionKindSchema,
+  transactionListItemSchema,
+  transactionSourceKindSchema,
+  transactionsExportParamsSchema,
+  transactionsListResponseSchema,
+  type CreateExportRequest,
+  type CreateExportResponse,
+  type CurrencyMinorAmount,
+  type DashboardSummaryResponse,
+  type DashboardTrendsPoint,
+  type DashboardTrendsResponse,
+  type ExportKind,
+  type ExportResponse,
+  type ExportStatus,
+  type ExportsListResponse,
+  type TransactionDetailResponse,
+  type TransactionDirection,
+  type TransactionKind,
+  type TransactionListItem,
+  type TransactionsListResponse,
+} from './phase5.js';
 

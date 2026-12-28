@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { currencyExponent, formatMinorUnits, MoneyFormatError } from './money.js';
+import {
+  currencyExponent,
+  formatMinorUnits,
+  formatMinorUnitsPlain,
+  MoneyFormatError,
+} from './money.js';
 
 describe('currencyExponent', () => {
   it('returns standard exponents for INR, JPY, and KWD', () => {
@@ -55,6 +60,17 @@ describe('formatMinorUnits', () => {
     expect(() => formatMinorUnits('abc', 'INR')).toThrow(MoneyFormatError);
     expect(() => formatMinorUnits('100', 'IN')).toThrow(MoneyFormatError);
     expect(() => formatMinorUnits('100', '123')).toThrow(MoneyFormatError);
+  });
+
+  it('formatMinorUnitsPlain formats exponent 0, 2, 3, negatives, and values above 2^53 without grouping', () => {
+    expect(formatMinorUnitsPlain('0', 'INR')).toBe('0.00');
+    expect(formatMinorUnitsPlain('100050', 'INR')).toBe('1000.50');
+    expect(formatMinorUnitsPlain('-2500', 'INR')).toBe('-25.00');
+    expect(formatMinorUnitsPlain('1500', 'JPY')).toBe('1500');
+    expect(formatMinorUnitsPlain('-42', 'JPY')).toBe('-42');
+    expect(formatMinorUnitsPlain('1005', 'KWD')).toBe('1.005');
+    expect(formatMinorUnitsPlain('-5', 'KWD')).toBe('-0.005');
+    expect(formatMinorUnitsPlain('900719925474099399', 'INR')).toBe('9007199254740993.99');
   });
 });
 

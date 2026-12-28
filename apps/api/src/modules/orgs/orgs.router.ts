@@ -24,8 +24,11 @@ import { createImportsRouter } from '../imports/imports.router.js';
 import { createJobsRouter } from '../jobs/jobs.router.js';
 import { createRuleSetsRouter } from '../rules/rule-sets.router.js';
 import { createReconRunsRouter } from '../recon/recon.router.js';
+import { createDashboardRouter } from '../dashboard/dashboard.router.js';
 import { createExceptionsRouter } from '../exceptions/exceptions.router.js';
 import { listAssignees } from '../exceptions/exception-workflow.repo.js';
+import { createExportsRouter } from '../exports/exports.router.js';
+import { createTransactionsRouter } from '../transactions/transactions.router.js';
 import { organizationsRepo } from '../organizations/organizations.repo.js';
 import { createSourcesRouter } from '../sources/sources.router.js';
 
@@ -234,6 +237,33 @@ export function createOrgsRouter(deps: {
     sessionMiddleware,
     membershipMiddleware,
     createExceptionsRouter({ pool: deps.pool, csrfMiddleware }),
+  );
+
+  router.use(
+    '/:orgId/dashboard',
+    sessionMiddleware,
+    membershipMiddleware,
+    createDashboardRouter({ pool: deps.pool }),
+  );
+
+  router.use(
+    '/:orgId/transactions',
+    sessionMiddleware,
+    membershipMiddleware,
+    createTransactionsRouter({ pool: deps.pool }),
+  );
+
+  router.use(
+    '/:orgId/exports',
+    sessionMiddleware,
+    membershipMiddleware,
+    createExportsRouter({
+      pool: deps.pool,
+      boss: deps.boss,
+      fileStore: deps.fileStore,
+      csrfMiddleware,
+      disableRateLimit: deps.disableRateLimit,
+    }),
   );
 
   router.use(

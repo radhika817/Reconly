@@ -212,27 +212,27 @@ export function ExceptionWorkspacePage() {
     },
     ...(hasCandidateScores
       ? [
-          {
-            key: 'score',
-            header: 'Candidate score',
-            align: 'right' as const,
-            render: (m: MatchGroupMemberResponse) => {
-              const info = scoreMap.get(m.transactionId);
-              if (!info) return <span className="text-text-tertiary">—</span>;
-              return (
-                <span className="tabular-nums text-[12px] text-text-secondary">
-                  {formatBasisPointsPercent(info.totalScore)} (amt{' '}
-                  {formatBasisPointsPercent(info.amountScore)}, date{' '}
-                  {formatBasisPointsPercent(info.dateScore)}
-                  {info.referenceScore !== undefined
-                    ? `, ref ${formatBasisPointsPercent(info.referenceScore)}`
-                    : ''}
-                  )
-                </span>
-              );
-            },
+        {
+          key: 'score',
+          header: 'Candidate score',
+          align: 'right' as const,
+          render: (m: MatchGroupMemberResponse) => {
+            const info = scoreMap.get(m.transactionId);
+            if (!info) return <span className="text-text-tertiary">—</span>;
+            return (
+              <span className="tabular-nums text-[12px] text-text-secondary">
+                {formatBasisPointsPercent(info.totalScore)} (amt{' '}
+                {formatBasisPointsPercent(info.amountScore)}, date{' '}
+                {formatBasisPointsPercent(info.dateScore)}
+                {info.referenceScore !== undefined
+                  ? `, ref ${formatBasisPointsPercent(info.referenceScore)}`
+                  : ''}
+                )
+              </span>
+            );
           },
-        ]
+        },
+      ]
       : []),
   ];
 

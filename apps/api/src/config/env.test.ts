@@ -26,6 +26,8 @@ describe('parseEnv', () => {
       MAX_UPLOAD_LINES_HARD: 400_000,
       PREVIEW_MAX_BYTES: 1_048_576,
       MAX_IMPORT_ROWS: 200_000,
+      EXPORT_TTL_HOURS: 24,
+      EXPORT_MAX_ROWS: 1_000_000,
     });
   });
 
@@ -127,6 +129,29 @@ describe('parseEnv', () => {
     });
 
     expect(env.DATABASE_URL).toContain('reconly_app');
+  });
+
+  it('parses EXPORT_TTL_HOURS and EXPORT_MAX_ROWS defaults and overrides', () => {
+    const defaults = parseEnv({
+      DATABASE_URL: 'postgresql://reconly:password@localhost:5432/reconly',
+    });
+    expect(defaults.EXPORT_TTL_HOURS).toBe(24);
+    expect(defaults.EXPORT_MAX_ROWS).toBe(1_000_000);
+
+    const custom = parseEnv({
+      DATABASE_URL: 'postgresql://reconly:password@localhost:5432/reconly',
+      EXPORT_TTL_HOURS: '48',
+      EXPORT_MAX_ROWS: '50000',
+    });
+    expect(custom.EXPORT_TTL_HOURS).toBe(48);
+    expect(custom.EXPORT_MAX_ROWS).toBe(50000);
+
+    expect(() =>
+      parseEnv({
+        DATABASE_URL: 'postgresql://reconly:password@localhost:5432/reconly',
+        EXPORT_TTL_HOURS: '0',
+      }),
+    ).toThrow(/EXPORT_TTL_HOURS/);
   });
 });
 

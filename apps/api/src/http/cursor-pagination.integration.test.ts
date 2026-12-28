@@ -69,7 +69,7 @@ describe('Microsecond cursor pagination across all timestamp-ordered endpoints',
   beforeEach(async () => {
     storageDir = await mkdtemp(path.join(os.tmpdir(), 'reconly-cursor-test-'));
     await ownerPool.query(
-      'TRUNCATE decisions, exception_events, exceptions, match_group_members, match_groups, recon_runs, rule_set_activations, rule_sets, transactions, raw_records, import_batches, mapping_profiles, data_sources, idempotency_keys, jobs, auth_events, sessions, audit_events, memberships, users, organizations',
+      'TRUNCATE exports, decisions, exception_events, exceptions, match_group_members, match_groups, recon_runs, rule_set_activations, rule_sets, transactions, raw_records, import_batches, mapping_profiles, data_sources, idempotency_keys, jobs, auth_events, sessions, audit_events, memberships, users, organizations',
     );
     acmeId = '10000000-0000-4000-8000-000000000001';
     await ownerPool.query(

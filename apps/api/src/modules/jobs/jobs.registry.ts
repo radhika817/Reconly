@@ -2,7 +2,8 @@ import type { TenantContext } from '@reconly/shared';
 import type { Pool } from 'pg';
 import type { Logger } from 'pino';
 import { z, type ZodType } from 'zod';
-import type { FileStore } from '../../storage/file-store.js';
+import type { FileStore, LocalFileStore } from '../../storage/file-store.js';
+import { handleExportsGenerateJob } from '../exports/exports.job.js';
 import { handleImportCommitJob } from '../imports/commit/commit-job.js';
 import { handleImportPreviewJob } from '../imports/preview/preview-job.js';
 import { handleImportValidateJob } from '../imports/validate/validate-job.js';
@@ -77,6 +78,10 @@ export const reconRunPayloadSchema = baseJobPayloadSchema.extend({
   runId: z.string().uuid(),
 });
 
+export const exportsGeneratePayloadSchema = baseJobPayloadSchema.extend({
+  exportId: z.string().uuid(),
+});
+
 export function assertSameTenant(ctx: TenantContext, targetOrgId: string): void {
   if (targetOrgId !== ctx.orgId) {
     throw new NonRetryableError(
@@ -96,6 +101,8 @@ export function createJobRegistry(options: {
   fileStore?: FileStore;
   previewMaxBytes?: number;
   maxImportRows?: number;
+  exportTtlHours?: number;
+  exportMaxRows?: number;
 }): Map<string, JobDefinition<never>> {
   const registry = new Map<string, JobDefinition<never>>();
 
@@ -233,6 +240,28 @@ export function createJobRegistry(options: {
           recoveredOnAttempt: jobCtx.job.attempts,
         };
       },
+    });
+  }
+
+  if (options.pool && options.fileStore) {
+    const pool = options.pool;
+    const fileStore = options.fileStore as LocalFileStore;
+    const exportTtlHours = options.exportTtlHours ?? 24;
+    const exportMaxRows = options.exportMaxRows ?? 1_000_000;
+
+    register({
+      type: 'exports.generate',
+      payloadSchema: exportsGeneratePayloadSchema,
+      retryLimit: 3,
+      retryDelaySeconds: 5,
+      expireInSeconds: 900,
+      handler: (jobCtx, payload) =>
+        handleExportsGenerateJob(jobCtx, payload, {
+          pool,
+          fileStore,
+          exportTtlHours,
+          exportMaxRows,
+        }),
     });
   }
 

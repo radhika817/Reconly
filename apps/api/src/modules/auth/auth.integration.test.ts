@@ -47,7 +47,7 @@ describe('Auth, CSRF, Lockout, Tenancy & RBAC integration (reconly_test)', () =>
 
   beforeEach(async () => {
     await ownerPool.query(
-      'TRUNCATE decisions, exception_events, exceptions, match_group_members, match_groups, recon_runs, rule_set_activations, rule_sets, transactions, raw_records, import_batches, mapping_profiles, data_sources, idempotency_keys, jobs, auth_events, sessions, audit_events, memberships, users, organizations',
+      'TRUNCATE exports, decisions, exception_events, exceptions, match_group_members, match_groups, recon_runs, rule_set_activations, rule_sets, transactions, raw_records, import_batches, mapping_profiles, data_sources, idempotency_keys, jobs, auth_events, sessions, audit_events, memberships, users, organizations',
     );
 
     acmeId = '10000000-0000-4000-8000-000000000001';
@@ -625,6 +625,51 @@ describe('Auth, CSRF, Lockout, Tenancy & RBAC integration (reconly_test)', () =>
         action: 'exceptions.work',
         expectedSuccessStatus: 428,
         body: () => ({ reason: 'rbac check' }),
+      },
+      {
+        method: 'get',
+        pathTemplate: '/api/v1/orgs/:orgId/dashboard/summary',
+        action: 'data.view',
+      },
+      {
+        method: 'get',
+        pathTemplate: '/api/v1/orgs/:orgId/dashboard/trends',
+        action: 'data.view',
+      },
+      {
+        method: 'get',
+        pathTemplate: '/api/v1/orgs/:orgId/transactions',
+        action: 'data.view',
+      },
+      {
+        method: 'get',
+        pathTemplate: '/api/v1/orgs/:orgId/transactions/00000000-0000-4000-8000-000000000099',
+        action: 'data.view',
+        expectedSuccessStatus: 404,
+      },
+      {
+        method: 'get',
+        pathTemplate: '/api/v1/orgs/:orgId/exports',
+        action: 'exports.create',
+      },
+      {
+        method: 'get',
+        pathTemplate: '/api/v1/orgs/:orgId/exports/00000000-0000-4000-8000-000000000099',
+        action: 'exports.create',
+        expectedSuccessStatus: 404,
+      },
+      {
+        method: 'get',
+        pathTemplate: '/api/v1/orgs/:orgId/exports/00000000-0000-4000-8000-000000000099/download',
+        action: 'exports.create',
+        expectedSuccessStatus: 404,
+      },
+      {
+        method: 'post',
+        pathTemplate: '/api/v1/orgs/:orgId/exports',
+        action: 'exports.create',
+        expectedSuccessStatus: 503,
+        body: () => ({ kind: 'exceptions', params: {} }),
       },
     ];
 

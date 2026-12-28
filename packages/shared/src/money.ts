@@ -124,3 +124,31 @@ export function formatMinorUnits(
     .join('');
 }
 
+/**
+ * Formats an integer minor-unit string into a plain decimal string (no grouping
+ * separators, "." decimal point, "-" prefix when negative) using BigInt arithmetic
+ * and the ISO 4217 currency exponent. Safe for values above 2^53.
+ */
+export function formatMinorUnitsPlain(amountMinor: string, currency: string): string {
+  if (typeof amountMinor !== 'string' || !INTEGER_PATTERN.test(amountMinor)) {
+    throw new MoneyFormatError(
+      `Invalid minor-unit amount "${String(amountMinor)}": expected an integer string`,
+    );
+  }
+  const exponent = currencyExponent(currency);
+  const value = BigInt(amountMinor);
+  const isNegative = value < 0n;
+  const absValue = isNegative ? -value : value;
+
+  if (exponent === 0) {
+    return `${isNegative ? '-' : ''}${absValue.toString()}`;
+  }
+
+  const divisor = 10n ** BigInt(exponent);
+  const wholePart = absValue / divisor;
+  const fractionPart = absValue % divisor;
+  return `${isNegative ? '-' : ''}${wholePart.toString()}.${fractionPart
+    .toString()
+    .padStart(exponent, '0')}`;
+}
+

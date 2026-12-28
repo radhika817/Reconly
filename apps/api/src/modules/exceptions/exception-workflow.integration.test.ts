@@ -89,7 +89,7 @@ describe('Exception workflow & four-eyes integration', () => {
   beforeEach(async () => {
     logLines.length = 0;
     await ownerPool.query(
-      'TRUNCATE decisions, exception_events, exceptions, match_group_members, match_groups, recon_runs, rule_set_activations, rule_sets, transactions, raw_records, import_batches, mapping_profiles, data_sources, idempotency_keys, jobs, auth_events, sessions, audit_events, memberships, users, organizations',
+      'TRUNCATE exports, decisions, exception_events, exceptions, match_group_members, match_groups, recon_runs, rule_set_activations, rule_sets, transactions, raw_records, import_batches, mapping_profiles, data_sources, idempotency_keys, jobs, auth_events, sessions, audit_events, memberships, users, organizations',
     );
 
     const passwordHash = await passwordService.hashPassword(TEST_PASSWORD);

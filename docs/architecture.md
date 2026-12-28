@@ -117,4 +117,29 @@ stateDiagram-v2
     pending_approval --> resolved: "auto_resolved_by_match / superseded_by_run (clears pending_decision_id)"
 ```
 
+## CSV Export Flow (Phase 5)
+
+```mermaid
+sequenceDiagram
+    participant Client
+    participant API
+    participant DB as PostgreSQL (RLS)
+    participant Worker
+    participant Store as Private FileStore
+
+    Client->>API: POST /exports (exports.create + CSRF + Idempotency-Key)
+    API->>DB: BEGIN -> INSERT exports (queued) + enqueue exports.generate + audit_events -> COMMIT
+    API-->>Client: 202 Accepted ({ export, jobId })
+    Worker->>DB: Claim exports.generate + SET LOCAL app.org_id + mark running
+    Worker->>DB: REPEATABLE READ cursor (FETCH 5000)
+    Worker->>Store: Stream RFC 4180 escaped CSV + SHA-256 to tmp/
+    Worker->>Store: Promote tmp file to exports/<orgId>/<exportId> (0600)
+    Worker->>DB: BEGIN -> UPDATE exports (succeeded, expires_at) + audit_events -> COMMIT
+    Client->>API: GET /exports/:id/download (creator or admin, not expired)
+    API->>DB: Verify access & expiry + audit_events (export.downloaded)
+    API->>Store: getStream(storage_key)
+    API-->>Client: 200 text/csv (Content-Disposition: attachment, nosniff, no-store)
+```
+
+
 
