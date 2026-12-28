@@ -283,10 +283,10 @@ export async function getTransactionDetail(
        mg.outcome,
        mg.rule_id,
        mg.stage
-     FROM recon_runs r
-     JOIN match_groups mg ON mg.run_id = r.id AND mg.org_id = r.org_id
-     JOIN match_group_members m ON m.group_id = mg.id AND m.org_id = mg.org_id
-     WHERE r.org_id = $1 AND r.status = 'succeeded' AND m.transaction_id = $2
+     FROM match_group_members m
+     JOIN match_groups mg ON mg.id = m.group_id AND mg.org_id = m.org_id
+     JOIN recon_runs r ON r.id = mg.run_id AND r.org_id = mg.org_id
+     WHERE m.org_id = $1 AND m.transaction_id = $2 AND r.status = 'succeeded'
      ORDER BY r.created_at DESC, r.id DESC
      LIMIT 1`,
     [orgId, transactionId],
@@ -299,9 +299,9 @@ export async function getTransactionDetail(
     severity: ExceptionSeverity;
   }>(
     `SELECT e.id, e.status, e.severity
-     FROM exceptions e
-     JOIN match_group_members m ON m.group_id = e.match_group_id AND m.org_id = e.org_id
-     WHERE e.org_id = $1 AND m.transaction_id = $2 AND e.status <> 'resolved'
+     FROM match_group_members m
+     JOIN exceptions e ON e.match_group_id = m.group_id AND e.org_id = m.org_id
+     WHERE m.org_id = $1 AND m.transaction_id = $2 AND e.status <> 'resolved'
      ORDER BY e.created_at DESC, e.id DESC
      LIMIT 1`,
     [orgId, transactionId],

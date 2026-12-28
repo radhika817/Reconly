@@ -200,15 +200,35 @@ export async function handleReconRunJob(
       }
     }
 
+    const txCurrencyById = new Map<string, string>();
+    for (const tx of transactions) {
+      txCurrencyById.set(tx.id, tx.currency);
+    }
+
     const currencies = [...byCurrency.keys()].sort();
-    const allGroups: MatchGroup[] = [];
+    const allGroups: Array<MatchGroup & { currency: string }> = [];
     const totalSummary = emptySummary();
 
     for (const currency of currencies) {
       const currencyTxs = byCurrency.get(currency)!;
       const result = runEngine(currencyTxs, validatedRuleSet, runState.asOf);
       for (const g of result.groups) {
-        allGroups.push(g);
+        for (const m of g.members) {
+          if (txCurrencyById.get(m.transactionId) !== currency) {
+            await markRunFailed(
+              deps.pool,
+              jobCtx,
+              payload.runId,
+              'group_currency_mismatch',
+              'Group member currency does not match partition currency',
+            );
+            throw new NonRetryableError(
+              'group_currency_mismatch',
+              'Group member currency does not match partition currency',
+            );
+          }
+        }
+        allGroups.push({ ...g, currency });
       }
       for (const key of Object.keys(result.summary) as MatchGroupOutcome[]) {
         totalSummary[key] = (totalSummary[key] ?? 0) + result.summary[key];

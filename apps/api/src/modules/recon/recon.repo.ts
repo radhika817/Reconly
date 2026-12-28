@@ -558,6 +558,7 @@ interface MatchGroupRow {
   rule_id: string;
   stage: number;
   confidence_class: string;
+  currency: string;
   evidence: Record<string, unknown>;
   expected_minor: string;
   observed_minor: string;
@@ -615,6 +616,7 @@ export async function listMatchGroups(
        mg.rule_id,
        mg.stage,
        mg.confidence_class,
+       mg.currency,
        mg.evidence,
        mg.expected_minor::text AS expected_minor,
        mg.observed_minor::text AS observed_minor,
@@ -676,6 +678,7 @@ export async function listMatchGroups(
     ruleId: g.rule_id,
     stage: g.stage,
     confidenceClass: g.confidence_class,
+    currency: g.currency,
     evidence: g.evidence,
     expectedMinor: g.expected_minor,
     observedMinor: g.observed_minor,
@@ -701,7 +704,7 @@ export async function persistSucceededRunResults(
     inputFingerprint: string;
     transactionCount: number;
     summary: ReconRunSummary;
-    groups: readonly MatchGroup[];
+    groups: readonly (MatchGroup & { currency: string })[];
     inScopeTxIds: ReadonlySet<string>;
     requestId: string;
   },
@@ -732,6 +735,7 @@ export async function persistSucceededRunResults(
     const ruleIds = chunk.map((g) => g.ruleId);
     const stages = chunk.map((g) => g.stage);
     const confidenceClasses = chunk.map((g) => g.confidenceClass);
+    const currencies = chunk.map((g) => g.currency);
     const evidences = chunk.map((g) => JSON.stringify(g.evidence));
     const expectedMinors = chunk.map((g) => g.expectedMinor.toString());
     const observedMinors = chunk.map((g) => g.observedMinor.toString());
@@ -740,22 +744,23 @@ export async function persistSucceededRunResults(
     const insertedGroups = await client.query<{ id: string; group_index: number }>(
       `INSERT INTO match_groups (
          org_id, run_id, group_index, outcome, rule_id, stage,
-         confidence_class, evidence, expected_minor, observed_minor, diff_minor
+         confidence_class, currency, evidence, expected_minor, observed_minor, diff_minor
        )
        SELECT
          $1::uuid, $2::uuid, t.group_index, t.outcome, t.rule_id, t.stage,
-         t.confidence_class, t.evidence, t.expected_minor, t.observed_minor, t.diff_minor
+         t.confidence_class, t.currency, t.evidence, t.expected_minor, t.observed_minor, t.diff_minor
        FROM UNNEST(
          $3::int[],
          $4::text[],
          $5::text[],
          $6::int[],
          $7::text[],
-         $8::jsonb[],
-         $9::bigint[],
+         $8::text[],
+         $9::jsonb[],
          $10::bigint[],
-         $11::bigint[]
-       ) AS t(group_index, outcome, rule_id, stage, confidence_class, evidence, expected_minor, observed_minor, diff_minor)
+         $11::bigint[],
+         $12::bigint[]
+       ) AS t(group_index, outcome, rule_id, stage, confidence_class, currency, evidence, expected_minor, observed_minor, diff_minor)
        RETURNING id, group_index`,
       [
         params.ctx.orgId,
@@ -765,6 +770,7 @@ export async function persistSucceededRunResults(
         ruleIds,
         stages,
         confidenceClasses,
+        currencies,
         evidences,
         expectedMinors,
         observedMinors,

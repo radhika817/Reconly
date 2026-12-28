@@ -24,9 +24,10 @@ function addCurrencyAmount(map: Map<string, bigint>, currency: string, delta: bi
 /**
  * Dashboard summary query plan notes:
  * - Run selection uses (org_id, created_at DESC, id) index on recon_runs.
- * - Transaction gateway/bank counts use an index-only scan on idx_transactions_org_kind_occurred.
- * - Match-group currency aggregation joins match_groups (idx_match_groups_run_outcome) ->
- *   match_group_members (PK group_id, transaction_id) -> transactions (PK id) once per run.
+ * - Transaction gateway/bank counts sum import_batches.committed_row_count by data_sources.kind
+ *   (no scan or join on transactions).
+ * - Match-group currency aggregation queries match_groups ONLY using
+ *   idx_match_groups_org_run_outcome_currency (zero joins to match_group_members or transactions).
  * - Exceptions aggregation scans only the org's exceptions rows via idx_exceptions_org_status_severity.
  */
 export async function getDashboardSummary(
@@ -70,10 +71,11 @@ export async function getDashboardSummary(
     bank_count: number;
   }>(
     `SELECT
-       count(*) FILTER (WHERE kind IN ('payment', 'refund', 'chargeback', 'settlement'))::int AS gateway_count,
-       count(*) FILTER (WHERE kind IN ('bank_credit', 'bank_debit'))::int AS bank_count
-     FROM transactions
-     WHERE org_id = $1`,
+       COALESCE(sum(ib.committed_row_count) FILTER (WHERE ds.kind = 'gateway'), 0)::int AS gateway_count,
+       COALESCE(sum(ib.committed_row_count) FILTER (WHERE ds.kind = 'bank'), 0)::int AS bank_count
+     FROM import_batches ib
+     JOIN data_sources ds ON ds.id = ib.source_id AND ds.org_id = ib.org_id
+     WHERE ib.org_id = $1 AND ib.status = 'committed'`,
     [orgId],
   );
   const txCounts = txCountsRes.rows[0] ?? { gateway_count: 0, bank_count: 0 };
@@ -114,25 +116,16 @@ export async function getDashboardSummary(
       observed_sum: string;
       diff_sum: string;
     }>(
-      `WITH group_currency AS (
-         SELECT DISTINCT ON (m.group_id) m.group_id, t.currency
-         FROM match_groups mg
-         JOIN match_group_members m ON m.org_id = mg.org_id AND m.group_id = mg.id
-         JOIN transactions t ON t.id = m.transaction_id AND t.org_id = m.org_id
-         WHERE mg.org_id = $1 AND mg.run_id = $2
-         ORDER BY m.group_id, m.transaction_id
-       )
-       SELECT
-         mg.outcome,
-         gc.currency,
+      `SELECT
+         outcome,
+         currency,
          count(*)::int AS cnt,
-         COALESCE(sum(mg.expected_minor), 0)::text AS expected_sum,
-         COALESCE(sum(mg.observed_minor), 0)::text AS observed_sum,
-         COALESCE(sum(mg.diff_minor), 0)::text AS diff_sum
-       FROM match_groups mg
-       JOIN group_currency gc ON gc.group_id = mg.id
-       WHERE mg.org_id = $1 AND mg.run_id = $2
-       GROUP BY mg.outcome, gc.currency`,
+         COALESCE(sum(expected_minor), 0)::text AS expected_sum,
+         COALESCE(sum(observed_minor), 0)::text AS observed_sum,
+         COALESCE(sum(diff_minor), 0)::text AS diff_sum
+       FROM match_groups
+       WHERE org_id = $1 AND run_id = $2
+       GROUP BY outcome, currency`,
       [orgId, runRow.id],
     );
 

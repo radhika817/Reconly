@@ -64,6 +64,7 @@ function makeGroup(overrides: Partial<MatchGroupResponse> = {}): MatchGroupRespo
     ruleId: 'stage1.exact_reference',
     stage: 1,
     confidenceClass: 'high',
+    currency: 'INR',
     evidence: { matchedField: 'reference', reference: 'PAY-1', currency: 'INR' },
     expectedMinor: '10000',
     observedMinor: '9500',

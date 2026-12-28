@@ -211,9 +211,9 @@ describe('Exception workflow & four-eyes integration', () => {
     await ownerPool.query(
       `INSERT INTO match_groups (
          id, org_id, run_id, group_index, outcome, rule_id, stage, confidence_class,
-         evidence, expected_minor, observed_minor, diff_minor
+         currency, evidence, expected_minor, observed_minor, diff_minor
        )
-       VALUES ($1, $2, $3, 0, $4, 'stage5.unmatched', 5, 'high', '{}'::jsonb, $5::bigint, 0, $6::bigint)`,
+       VALUES ($1, $2, $3, 0, $4, 'stage5.unmatched', 5, 'high', 'INR', '{}'::jsonb, $5::bigint, 0, $6::bigint)`,
       [groupId, acmeId, runId, outcome, params.basisMinor.toString(), (-params.basisMinor).toString()],
     );
 
@@ -604,9 +604,9 @@ describe('Exception workflow & four-eyes integration', () => {
     await ownerPool.query(
       `INSERT INTO match_groups (
          id, org_id, run_id, group_index, outcome, rule_id, stage, confidence_class,
-         evidence, expected_minor, observed_minor, diff_minor
+         currency, evidence, expected_minor, observed_minor, diff_minor
        )
-       VALUES ($1, $2, $3, 0, 'MATCHED', 'stage1.exact_reference', 1, 'high', '{}'::jsonb, 25000, 25000, 0)`,
+       VALUES ($1, $2, $3, 0, 'MATCHED', 'stage1.exact_reference', 1, 'high', 'INR', '{}'::jsonb, 25000, 25000, 0)`,
       [group2Id, acmeId, run2Id],
     );
     await ownerPool.query(
@@ -692,9 +692,9 @@ describe('Exception workflow & four-eyes integration', () => {
     await ownerPool.query(
       `INSERT INTO match_groups (
          id, org_id, run_id, group_index, outcome, rule_id, stage, confidence_class,
-         evidence, expected_minor, observed_minor, diff_minor
+         currency, evidence, expected_minor, observed_minor, diff_minor
        )
-       VALUES ($1, $2, $3, 0, 'MISSING_IN_BANK', 'stage5.unmatched', 5, 'high', '{}'::jsonb, 5000, 0, -5000)`,
+       VALUES ($1, $2, $3, 0, 'MISSING_IN_BANK', 'stage5.unmatched', 5, 'high', 'INR', '{}'::jsonb, 5000, 0, -5000)`,
       [group3Id, acmeId, run3Id],
     );
     await ownerPool.query(

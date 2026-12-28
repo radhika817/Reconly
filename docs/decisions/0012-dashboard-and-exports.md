@@ -33,3 +33,8 @@ Phase 5 introduces read-heavy operational visibility (dashboard summary and tren
 - Dashboard and trend queries stay sub-second even at 200k+ transactions by relying on `recon_runs.summary`, indexed `match_groups` aggregates, and `transactions` composite indexes.
 - Export memory usage stays flat regardless of row count (up to `EXPORT_MAX_ROWS`, default `1,000,000`).
 
+## Addendum (Phase 5, Step 5a-fix): Stored Facts Over Derived Joins
+- **Rule:** No hot-path query may depend on PostgreSQL planner statistics; prefer stored facts over derived joins.
+- **Change:** On a freshly loaded 200k dataset without `ANALYZE`, `getDashboardSummary`'s `group_currency` CTE (`match_groups` → `match_group_members` → `transactions` joined back to `match_groups`) degenerated to an $O(N^2)$ nested loop because `reconly_app` cannot run `ANALYZE`.
+- **Resolution:** Persist `currency CHAR(3) NOT NULL` directly on `match_groups` (Migration `016_match_group_currency.sql`, indexed by `(org_id, run_id, outcome, currency)`) from the engine's currency partition, with an in-memory guard (`group_currency_mismatch`). `getDashboardSummary` now aggregates `match_groups` in a single table scan/index scan with zero joins to `match_group_members` or `transactions`.
+

@@ -163,6 +163,7 @@ export const matchGroupResponseSchema = z.object({
   ruleId: z.string(),
   stage: z.number().int().min(1).max(5),
   confidenceClass: z.string(),
+  currency: z.string().regex(/^[A-Z]{3}$/),
   evidence: z.record(z.unknown()),
   expectedMinor: integerMinorStringSchema,
   observedMinor: integerMinorStringSchema,

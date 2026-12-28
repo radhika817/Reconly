@@ -28,6 +28,7 @@ import { pollUntil } from '../../test/poll.js';
 import { getTestDbConfig } from '../../test/test-db.js';
 import { startWorker, type WorkerHandle } from '../../worker.js';
 import * as passwordService from '../auth/password.service.js';
+import { getDashboardSummary, getDashboardTrends } from '../dashboard/dashboard.repo.js';
 import { createQueueClient } from '../jobs/jobs.queue.js';
 
 const WEB_ORIGIN = 'http://localhost:5173';
@@ -365,10 +366,10 @@ describe('Phase 5a: Dashboard, Transaction Explorer, and CSV Exports (reconly_te
     const usdTxGw = randomUUID();
     const usdTxBk = randomUUID();
     await ownerPool.query(
-      `INSERT INTO import_batches (id, org_id, source_id, file_sha256, storage_key, original_filename, size_bytes, status, uploaded_by, committed_at)
+      `INSERT INTO import_batches (id, org_id, source_id, file_sha256, storage_key, original_filename, size_bytes, status, committed_row_count, uploaded_by, committed_at)
        VALUES
-         ($1, $2, $3, $4, 'usd-gw.csv', 'usd-gw.csv', 50, 'committed', $6, now()),
-         ($7, $2, $8, $5, 'usd-bk.csv', 'usd-bk.csv', 50, 'committed', $6, now())`,
+         ($1, $2, $3, $4, 'usd-gw.csv', 'usd-gw.csv', 50, 'committed', 1, $6, now()),
+         ($7, $2, $8, $5, 'usd-bk.csv', 'usd-bk.csv', 50, 'committed', 1, $6, now())`,
       [usdBatchId, acmeId, gwSourceId, 'a'.repeat(64), 'd'.repeat(64), analystId, usdBankBatchId, bankSourceId],
     );
     await ownerPool.query(
@@ -414,6 +415,17 @@ describe('Phase 5a: Dashboard, Transaction Explorer, and CSV Exports (reconly_te
     );
     expect(summary.imports.gatewayTransactions).toBe(sqlTxCounts.rows[0]!.gw);
     expect(summary.imports.bankTransactions).toBe(sqlTxCounts.rows[0]!.bk);
+
+    // Independent verification: stored match_groups.currency equals member transactions.currency for every group
+    const mismatchRes = await ownerPool.query<{ cnt: number }>(
+      `SELECT count(*)::int AS cnt
+       FROM match_groups mg
+       JOIN match_group_members m ON m.group_id = mg.id AND m.org_id = mg.org_id
+       JOIN transactions t ON t.id = m.transaction_id AND t.org_id = m.org_id
+       WHERE mg.org_id = $1 AND mg.run_id = $2 AND mg.currency <> t.currency`,
+      [acmeId, run1Id],
+    );
+    expect(mismatchRes.rows[0]!.cnt).toBe(0);
 
     // 3. Trends across 3 runs with different as_of dates
     await runReconAndWait({
@@ -801,5 +813,88 @@ describe('Phase 5a: Dashboard, Transaction Explorer, and CSV Exports (reconly_te
     const tmpFiles = await readdir(path.join(storageDir, 'tmp'));
     expect(tmpFiles).toHaveLength(0);
     await rm(storageDir, { recursive: true, force: true });
+  }, 60_000);
+
+  it('e) Dashboard regression guards: no match_group_members/transactions queries and cold un-analysed load < 2s', async () => {
+    const analyst = await loginAs(app, 'analyst@acme.test');
+
+    // 1. Query spy guard: no executed statement in getDashboardSummary/Trends may reference match_group_members or transactions
+    const executedSql: string[] = [];
+    const client = await appPool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query("SELECT set_config('app.org_id', $1, true), set_config('app.user_id', $2, true)", [
+        acmeId,
+        analystId,
+      ]);
+      const origQuery = client.query.bind(client);
+      (client as unknown as { query: (...args: unknown[]) => Promise<unknown> }).query = (
+        sql: unknown,
+        ...rest: unknown[]
+      ) => {
+        if (typeof sql === 'string') {
+          executedSql.push(sql);
+        } else if (sql && typeof sql === 'object' && 'text' in sql) {
+          executedSql.push(String((sql as { text: unknown }).text));
+        }
+        return (origQuery as (...a: unknown[]) => Promise<unknown>)(sql, ...rest);
+      };
+
+      await getDashboardSummary(client, acmeId);
+      await getDashboardTrends(client, acmeId, { limit: 30 });
+      await client.query('ROLLBACK');
+    } finally {
+      client.release();
+    }
+
+    expect(executedSql.length).toBeGreaterThan(0);
+    for (const sql of executedSql) {
+      expect(sql).not.toMatch(/\bmatch_group_members\b/i);
+      expect(sql).not.toMatch(/\btransactions\b/i);
+    }
+
+    // 2. Cold bulk-load guard: autovacuum disabled, no ANALYZE, 20k groups -> summary < 2000ms
+    const coldTables = ['transactions', 'match_groups', 'match_group_members', 'exceptions'];
+    for (const tbl of coldTables) {
+      await ownerPool.query(`ALTER TABLE ${tbl} SET (autovacuum_enabled = false)`);
+    }
+    try {
+      const runId = randomUUID();
+      const rsRes = await ownerPool.query<{ id: string }>(
+        `SELECT id FROM rule_sets WHERE org_id = $1 LIMIT 1`,
+        [acmeId],
+      );
+      await ownerPool.query(
+        `INSERT INTO recon_runs (
+           id, org_id, rule_set_id, engine_version, scope, as_of, input_fingerprint,
+           status, transaction_count, summary, created_by, started_at, finished_at
+         )
+         VALUES ($1, $2, $3, '1.0.0', '{"dateFrom":null,"dateTo":null,"gatewaySourceIds":null,"bankSourceIds":null}'::jsonb, '2026-03-31', $4, 'succeeded', 20000, '{"MATCHED":20000}'::jsonb, $5, now(), now())`,
+        [runId, acmeId, rsRes.rows[0]!.id, 'e'.repeat(64), analystId],
+      );
+      await ownerPool.query(
+        `INSERT INTO match_groups (
+           org_id, run_id, group_index, outcome, rule_id, stage, confidence_class,
+           currency, evidence, expected_minor, observed_minor, diff_minor
+         )
+         SELECT $1, $2, g, 'MATCHED', 'stage1.exact_reference', 1, 'high', 'INR', '{}'::jsonb, 10000, 10000, 0
+         FROM generate_series(0, 19999) AS g`,
+        [acmeId, runId],
+      );
+
+      const t0 = performance.now();
+      const res = await request(app)
+        .get(`/api/v1/orgs/${acmeId}/dashboard/summary?runId=${runId}`)
+        .set('Cookie', analyst.cookie);
+      const elapsedMs = performance.now() - t0;
+
+      expect(res.status).toBe(200);
+      expect(res.body.reconciliation.groups).toBe(20000);
+      expect(elapsedMs).toBeLessThan(2000);
+    } finally {
+      for (const tbl of coldTables) {
+        await ownerPool.query(`ALTER TABLE ${tbl} SET (autovacuum_enabled = true)`);
+      }
+    }
   }, 60_000);
 });

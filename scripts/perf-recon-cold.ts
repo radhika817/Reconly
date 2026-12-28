@@ -44,7 +44,7 @@ async function main() {
 
   try {
     await ownerPool.query(
-      'TRUNCATE exception_events, exceptions, match_group_members, match_groups, recon_runs, rule_set_activations, rule_sets, transactions, raw_records, import_batches, mapping_profiles, data_sources, idempotency_keys, jobs, auth_events, sessions, audit_events, memberships, users, organizations',
+      'TRUNCATE exports, decisions, exception_events, exceptions, match_group_members, match_groups, recon_runs, rule_set_activations, rule_sets, transactions, raw_records, import_batches, mapping_profiles, data_sources, idempotency_keys, jobs, auth_events, sessions, audit_events, memberships, users, organizations',
     );
 
     for (const tbl of AUTOVACUUM_TABLES) {
@@ -195,11 +195,11 @@ async function main() {
         const insertedGroups = await client.query<{ id: string; group_index: number }>(
           `INSERT INTO match_groups (
              org_id, run_id, group_index, outcome, rule_id, stage,
-             confidence_class, evidence, expected_minor, observed_minor, diff_minor
+             confidence_class, currency, evidence, expected_minor, observed_minor, diff_minor
            )
            SELECT
              $1::uuid, $2::uuid, t.group_index, t.outcome, t.rule_id, t.stage,
-             t.confidence_class, t.evidence, t.expected_minor, t.observed_minor, t.diff_minor
+             t.confidence_class, 'INR', t.evidence, t.expected_minor, t.observed_minor, t.diff_minor
            FROM UNNEST($3::int[], $4::text[], $5::text[], $6::int[], $7::text[], $8::jsonb[], $9::bigint[], $10::bigint[], $11::bigint[])
            AS t(group_index, outcome, rule_id, stage, confidence_class, evidence, expected_minor, observed_minor, diff_minor)
            RETURNING id, group_index`,
@@ -290,7 +290,7 @@ async function main() {
   } finally {
     await ownerPool
       .query(
-        'TRUNCATE exception_events, exceptions, match_group_members, match_groups, recon_runs, rule_set_activations, rule_sets, transactions, raw_records, import_batches, mapping_profiles, data_sources, idempotency_keys, jobs, auth_events, sessions, audit_events, memberships, users, organizations',
+        'TRUNCATE exports, decisions, exception_events, exceptions, match_group_members, match_groups, recon_runs, rule_set_activations, rule_sets, transactions, raw_records, import_batches, mapping_profiles, data_sources, idempotency_keys, jobs, auth_events, sessions, audit_events, memberships, users, organizations',
       )
       .catch(() => undefined);
     for (const tbl of AUTOVACUUM_TABLES) {

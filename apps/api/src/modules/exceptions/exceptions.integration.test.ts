@@ -621,10 +621,10 @@ describe('Exceptions & continuity integration (reconly_test)', () => {
       [runId1, runId2, acmeId, ruleSetId, ENGINE_VERSION, 'c'.repeat(64), 'd'.repeat(64), userIds.analyst],
     );
     await ownerPool.query(
-      `INSERT INTO match_groups (id, org_id, run_id, group_index, outcome, rule_id, stage, confidence_class, evidence, expected_minor, observed_minor, diff_minor)
+      `INSERT INTO match_groups (id, org_id, run_id, group_index, outcome, rule_id, stage, confidence_class, currency, evidence, expected_minor, observed_minor, diff_minor)
        VALUES
-         ($1, $3, $4, 0, 'MISSING_IN_BANK', 'stage5.missing_in_bank', 5, 'high', '{}'::jsonb, 100000, 0, -100000),
-         ($2, $3, $5, 0, 'MISSING_IN_BANK', 'stage5.missing_in_bank', 5, 'high', '{}'::jsonb, 100000, 0, -100000)`,
+         ($1, $3, $4, 0, 'MISSING_IN_BANK', 'stage5.missing_in_bank', 5, 'high', 'INR', '{}'::jsonb, 100000, 0, -100000),
+         ($2, $3, $5, 0, 'MISSING_IN_BANK', 'stage5.missing_in_bank', 5, 'high', 'INR', '{}'::jsonb, 100000, 0, -100000)`,
       [groupId1, groupId2, acmeId, runId1, runId2],
     );
     await ownerPool.query(
