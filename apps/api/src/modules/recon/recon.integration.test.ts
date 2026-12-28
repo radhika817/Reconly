@@ -713,6 +713,7 @@ describe('Reconciliation runs & match groups integration (reconly_test)', () => 
               ruleId: 'stage1.exact_reference',
               stage: 1,
               confidenceClass: 'high',
+              currency: 'INR',
               evidence: {},
               expectedMinor: 100n,
               observedMinor: 100n,

@@ -178,9 +178,7 @@ describe('Phase 5a: Dashboard, Transaction Explorer, and CSV Exports (reconly_te
   let northwindId = '';
   let adminId = '';
   let analystId = '';
-  let analyst2Id = '';
   let reviewerId = '';
-  let auditorId = '';
   let gwSourceId = '';
   let bankSourceId = '';
 
@@ -254,9 +252,7 @@ describe('Phase 5a: Dashboard, Transaction Explorer, and CSV Exports (reconly_te
     }
     adminId = idsByEmail.get('admin@acme.test')!;
     analystId = idsByEmail.get('analyst@acme.test')!;
-    analyst2Id = idsByEmail.get('analyst2@acme.test')!;
     reviewerId = idsByEmail.get('reviewer@acme.test')!;
-    auditorId = idsByEmail.get('auditor@acme.test')!;
 
     const rsRes = await ownerPool.query<{ id: string }>(
       `INSERT INTO rule_sets (org_id, version, config, config_hash, note, created_by)
@@ -307,8 +303,6 @@ describe('Phase 5a: Dashboard, Transaction Explorer, and CSV Exports (reconly_te
         STORAGE_DIR: storageDir,
         MAX_UPLOAD_BYTES: 52_428_800,
         MAX_UPLOAD_LINES_HARD: 400_000,
-        EXPORT_TTL_HOURS: 24,
-        EXPORT_MAX_ROWS: 1_000_000,
       },
     });
 
@@ -711,7 +705,7 @@ describe('Phase 5a: Dashboard, Transaction Explorer, and CSV Exports (reconly_te
 
     // Exceptions export has negative differences NOT escaped in numeric column
     const parsedExRows = parse(auditorDl.text, { columns: true }) as Array<Record<string, string>>;
-    const negRow = parsedExRows.find((r) => r.difference.startsWith('-'));
+    const negRow = parsedExRows.find((r) => (r.difference ?? '').startsWith('-'));
     expect(negRow).toBeDefined();
     expect(negRow!.difference).toMatch(/^-\d+\.\d{2}$/);
 
