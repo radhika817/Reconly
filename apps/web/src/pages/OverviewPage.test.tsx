@@ -76,7 +76,7 @@ describe('OverviewPage', () => {
     renderOverview();
 
     await waitFor(() => {
-      expect(screen.getByRole('alert')).toBeInTheDocument();
+      expect(screen.getAllByRole('alert').length).toBeGreaterThanOrEqual(1);
       expect(screen.getByText('API is unreachable')).toBeInTheDocument();
     });
   });

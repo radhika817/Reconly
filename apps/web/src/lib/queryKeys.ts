@@ -40,4 +40,15 @@ export const queryKeys = {
   exceptionDetail: (orgId: string, exceptionId: string) =>
     ['org', orgId, 'exceptions', 'detail', exceptionId] as const,
   assignees: (orgId: string) => ['org', orgId, 'assignees'] as const,
+  dashboardSummary: (orgId: string, runId?: string) =>
+    ['org', orgId, 'dashboard', 'summary', runId ?? 'latest'] as const,
+  dashboardTrends: (orgId: string, params?: { from?: string; to?: string; limit?: number }) =>
+    ['org', orgId, 'dashboard', 'trends', params ?? {}] as const,
+  transactions: (orgId: string, filters?: Record<string, string | undefined>) =>
+    ['org', orgId, 'transactions', 'list', filters ?? {}] as const,
+  transactionDetail: (orgId: string, txId: string) =>
+    ['org', orgId, 'transactions', 'detail', txId] as const,
+  exports: (orgId: string) => ['org', orgId, 'exports', 'list'] as const,
+  exportDetail: (orgId: string, exportId: string) =>
+    ['org', orgId, 'exports', 'detail', exportId] as const,
 };

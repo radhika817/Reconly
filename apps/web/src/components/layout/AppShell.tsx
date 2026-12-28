@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   ArrowLeftRight,
   ChevronsUpDown,
+  FileDown,
   FileSpreadsheet,
   GitCompareArrows,
   LayoutDashboard,
@@ -39,6 +40,7 @@ const NAV_ITEMS: NavItem[] = [
   { label: 'Transactions', section: 'transactions', icon: ArrowLeftRight },
   { label: 'Reconciliation', section: 'reconciliation', icon: GitCompareArrows },
   { label: 'Exceptions', section: 'exceptions', icon: AlertTriangle },
+  { label: 'Reports', section: 'reports', icon: FileDown },
   { label: 'Rules', section: 'rules', icon: Scale },
   { label: 'Audit log', section: 'audit', icon: ScrollText, requiredAction: 'audit.view' },
 ];
@@ -49,6 +51,7 @@ const SECTION_LABELS: Record<string, string> = {
   transactions: 'Transactions',
   reconciliation: 'Reconciliation',
   exceptions: 'Exceptions',
+  reports: 'Reports',
   rules: 'Rules',
   audit: 'Audit log',
 };

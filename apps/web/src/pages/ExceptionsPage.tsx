@@ -6,8 +6,8 @@ import {
   type ExceptionListItem,
 } from '@reconly/shared';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { AlertTriangle } from 'lucide-react';
-import { useMemo } from 'react';
+import { AlertTriangle, Download } from 'lucide-react';
+import { useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Badge,
@@ -20,6 +20,8 @@ import {
   StatusDot,
   type DataTableColumn,
 } from '../components/ui';
+import { Can } from '../features/auth/permissions';
+import { ExportDialog } from '../features/exports/ExportDialog';
 import {
   getExceptionsSummary,
   listAssignees,
@@ -44,6 +46,7 @@ export function ExceptionsPage() {
   const { orgId, orgName, role } = useOrg();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
+  const [exportOpen, setExportOpen] = useState(false);
   useDocumentTitle('Exceptions', orgName);
 
   const orgDetailQuery = useQuery({
@@ -239,6 +242,19 @@ export function ExceptionsPage() {
       <PageHeader
         title="Exceptions"
         description="Investigate discrepancies, propose resolutions, and complete four-eyes approvals."
+        actions={
+          <Can action="exports.create">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => setExportOpen(true)}
+            >
+              <Download className="h-3.5 w-3.5" strokeWidth={1.5} />
+              Export these results
+            </Button>
+          </Can>
+        }
       />
 
       {/* Summary strip */}
@@ -448,6 +464,21 @@ export function ExceptionsPage() {
           </Button>
         </div>
       )}
+
+      <ExportDialog
+        orgId={orgId}
+        open={exportOpen}
+        onOpenChange={setExportOpen}
+        initialKind="exceptions"
+        initialExceptionFilters={{
+          status: statusFilter || undefined,
+          outcome: outcomeFilter || undefined,
+          severity: severityFilter || undefined,
+          assigneeId:
+            apiAssigneeFilter && apiAssigneeFilter !== 'me' ? apiAssigneeFilter : undefined,
+        }}
+        navigateOnCreate
+      />
     </div>
   );
 }

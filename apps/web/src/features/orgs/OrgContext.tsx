@@ -22,6 +22,7 @@ const ORG_SECTIONS = [
   'transactions',
   'reconciliation',
   'exceptions',
+  'reports',
   'rules',
   'audit',
 ] as const;

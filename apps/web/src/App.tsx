@@ -1,6 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
-  ArrowLeftRight,
   Scale,
 } from 'lucide-react';
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
@@ -19,8 +18,10 @@ import { OverviewPage } from './pages/OverviewPage';
 import { PhasePlaceholderPage } from './pages/PhasePlaceholderPage';
 import { ReconciliationPage } from './pages/ReconciliationPage';
 import { ReconciliationRunDetailPage } from './pages/ReconciliationRunDetailPage';
+import { ReportsPage } from './pages/ReportsPage';
 import { SelectOrganizationPage } from './pages/SelectOrganizationPage';
 import { SignInPage, resolvePostLoginPath } from './pages/SignInPage';
+import { TransactionsPage } from './pages/TransactionsPage';
 
 const queryClient = new QueryClient();
 
@@ -120,22 +121,12 @@ export function AppRoutes() {
           <Route path="overview" element={<OverviewPage />} />
           <Route path="imports" element={<ImportsPage />} />
           <Route path="imports/:importId" element={<ImportDetailPage />} />
-          <Route
-            path="transactions"
-            element={
-              <PhasePlaceholderPage
-                title="Transactions"
-                description="Search and inspect normalized gateway and bank records."
-                phaseLabel="Arrives in Phase 2"
-                emptyDescription="Server-side filtered transaction explorer with raw source payload inspection will be available in Phase 2."
-                icon={<ArrowLeftRight className="h-4 w-4" strokeWidth={1.5} />}
-              />
-            }
-          />
+          <Route path="transactions" element={<TransactionsPage />} />
           <Route path="reconciliation" element={<ReconciliationPage />} />
           <Route path="reconciliation/:runId" element={<ReconciliationRunDetailPage />} />
           <Route path="exceptions" element={<ExceptionsPage />} />
           <Route path="exceptions/:exceptionId" element={<ExceptionWorkspacePage />} />
+          <Route path="reports" element={<ReportsPage />} />
           <Route
             path="rules"
             element={
