@@ -14,7 +14,7 @@ from fastapi.testclient import TestClient
 from reconly_ai.config import Settings
 from reconly_ai.investigate import run_investigation
 from reconly_ai.main import create_app
-from reconly_ai.providers import FakeProvider, LlmResponse, LlmToolCall, LlmUsage
+from reconly_ai.providers import DemoProvider, FakeProvider, LlmResponse, LlmToolCall, LlmUsage
 from reconly_ai.schemas import InvestigateRequest
 from reconly_ai.tools import ApiToolClient
 
@@ -664,3 +664,27 @@ def test_scenarios_n_o_fastapi_endpoints_redaction_and_size_limit(
         headers={"Content-Type": "application/json"},
     )
     assert oversized.status_code == 413
+
+
+async def test_demo_provider_deterministic_and_citations_validate() -> None:
+    case = load_case("fee_difference")
+    exc_id = case["exception_id"]
+    settings = make_settings(ai_provider="demo")
+    req = InvestigateRequest(
+        exception_id=exc_id,
+        org_id=ORG_ID,
+        message_id=MSG_ID,
+        token=SECRET_TOKEN,
+        question="Why was this flagged?",
+    )
+
+    async with ApiToolClient(settings.api_base_url, transport=make_mock_transport(case)) as c1:
+        r1 = await run_investigation(req, settings, DemoProvider(), c1)
+    async with ApiToolClient(settings.api_base_url, transport=make_mock_transport(case)) as c2:
+        r2 = await run_investigation(req, settings, DemoProvider(), c2)
+
+    assert r1.status == "ok"
+    assert r1.model == "demo-scripted"
+    assert len(r1.resolved_citations) >= 3
+    assert r1.answer.model_dump() == r2.answer.model_dump()
+    assert r1.resolved_citations == r2.resolved_citations

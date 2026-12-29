@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from typing import Literal
 from urllib.parse import urlparse
 
-ProviderKind = Literal["fake", "anthropic"]
+ProviderKind = Literal["fake", "demo", "anthropic"]
 PROMPT_VERSION = "v1"
 
 
@@ -72,16 +72,18 @@ def load_settings(env: dict[str, str] | None = None) -> Settings:
         raise ConfigError("API_BASE_URL must be a valid http:// or https:// URL")
 
     raw_provider = source.get("AI_PROVIDER", "anthropic").strip().lower()
-    if raw_provider not in ("fake", "anthropic"):
-        raise ConfigError("AI_PROVIDER must be 'fake' or 'anthropic'")
-    ai_provider: ProviderKind = "fake" if raw_provider == "fake" else "anthropic"
+    if raw_provider not in ("fake", "demo", "anthropic"):
+        raise ConfigError("AI_PROVIDER must be 'fake', 'demo', or 'anthropic'")
+    ai_provider: ProviderKind = (
+        "fake" if raw_provider == "fake" else "demo" if raw_provider == "demo" else "anthropic"
+    )
 
     allow_fake = _parse_bool(source.get("AI_ALLOW_FAKE_PROVIDER"), default=False)
     ai_model = (source.get("AI_MODEL") or "").strip() or None
     anthropic_api_key = (source.get("ANTHROPIC_API_KEY") or "").strip() or None
 
-    if ai_provider == "fake" and not allow_fake:
-        raise ConfigError("AI_PROVIDER=fake requires AI_ALLOW_FAKE_PROVIDER=true")
+    if ai_provider in ("fake", "demo") and not allow_fake:
+        raise ConfigError(f"AI_PROVIDER={ai_provider} requires AI_ALLOW_FAKE_PROVIDER=true")
 
     if ai_provider == "anthropic":
         if not ai_model:

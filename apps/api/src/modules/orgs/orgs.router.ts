@@ -30,6 +30,7 @@ import { listAssignees } from '../exceptions/exception-workflow.repo.js';
 import { createExportsRouter } from '../exports/exports.router.js';
 import { createTransactionsRouter } from '../transactions/transactions.router.js';
 import { createAiToolsRouter } from '../ai-tools/ai-tools.router.js';
+import { createAiChatRouter } from '../ai-sessions/ai-chat.router.js';
 import { organizationsRepo } from '../organizations/organizations.repo.js';
 import { createSourcesRouter } from '../sources/sources.router.js';
 
@@ -73,7 +74,13 @@ export function createOrgsRouter(deps: {
   boss?: PgBoss;
   disableRateLimit?: boolean;
   aiTokenSecret: string;
+  aiTokenTtlSeconds?: number;
   maxToolCallsPerMessage: number;
+  aiServiceUrl?: string;
+  aiServiceTimeoutSeconds?: number;
+  aiRateLimitPerUserPerMinute?: number;
+  aiDailyTokenBudgetPerOrg?: number;
+  aiMaxPendingPerUser?: number;
   now?: () => Date;
 }): Router {
   const router = Router();
@@ -233,6 +240,24 @@ export function createOrgsRouter(deps: {
         next(err);
       }
     },
+  );
+
+  router.use(
+    '/:orgId/exceptions/:exceptionId/ai',
+    sessionMiddleware,
+    membershipMiddleware,
+    createAiChatRouter({
+      pool: deps.pool,
+      csrfMiddleware,
+      aiTokenSecret: deps.aiTokenSecret,
+      aiTokenTtlSeconds: deps.aiTokenTtlSeconds ?? 300,
+      aiServiceUrl: deps.aiServiceUrl,
+      aiServiceTimeoutSeconds: deps.aiServiceTimeoutSeconds ?? 45,
+      aiRateLimitPerUserPerMinute: deps.aiRateLimitPerUserPerMinute ?? 6,
+      aiDailyTokenBudgetPerOrg: deps.aiDailyTokenBudgetPerOrg ?? 200_000,
+      aiMaxPendingPerUser: deps.aiMaxPendingPerUser ?? 1,
+      now: deps.now,
+    }),
   );
 
   router.use(

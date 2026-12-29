@@ -9,10 +9,10 @@
 | Variable | Default | Notes |
 | --- | --- | --- |
 | `API_BASE_URL` | `http://localhost:4000` | Reconly API base URL; client rejects redirects and external hosts. |
-| `AI_PROVIDER` | `anthropic` | `anthropic` or `fake`. |
+| `AI_PROVIDER` | `anthropic` | `anthropic`, `demo`, or `fake`. |
 | `AI_MODEL` | *(required for `anthropic`)* | Model ID passed to `AnthropicProvider`. No default in code. |
 | `ANTHROPIC_API_KEY` | *(required for `anthropic`)* | API key read by the Anthropic SDK. |
-| `AI_ALLOW_FAKE_PROVIDER` | `false` | Must be `true` to start with `AI_PROVIDER=fake`. |
+| `AI_ALLOW_FAKE_PROVIDER` | `false` | Must be `true` to start with `AI_PROVIDER=fake` or `AI_PROVIDER=demo`. |
 | `AI_MAX_TOOL_CALLS` | `8` | Max tool calls per turn (`1..50`). |
 | `AI_TURN_TIMEOUT_SECONDS` | `30` | Wall-clock timeout for the full turn (`0.05..300`). |
 | `AI_MAX_OUTPUT_TOKENS` | `2000` | Max tokens per model completion (`100..16000`). |
@@ -103,4 +103,11 @@ Response (`status` is `"ok"` or `"insufficient_evidence"`):
 ## Privacy Note
 
 When `AI_PROVIDER=anthropic` is enabled, the analyst's question text, sanitized tool results (normalized transaction descriptions, references, amounts, and rule evidence), and generated answers are sent to the configured LLM provider. Reconly v1 uses synthetic data only; before processing real financial data, ensure provider data-processing agreements, zero-retention settings, and PII policies are in place.
+
+## API Connection, Budgets & Graceful Absence (Phase 6c)
+
+- **API-to-service connection:** The Reconly API calls `${AI_SERVICE_URL}/v1/investigate` over HTTP (`POST /api/v1/orgs/:orgId/exceptions/:id/ai/messages`) with a timeout of `AI_SERVICE_TIMEOUT_SECONDS` (default `45s`), streaming `started`, `working` (every 2s), and `answer` (or `error`) SSE events to the browser. Raw model tokens are never streamed; the API validates the returned `InvestigateResponse` with `@reconly/shared` and verifies every cited `tool_call_id` against `ai_tool_calls` for that message.
+- **Budgets:** `AI_RATE_LIMIT_PER_USER_PER_MINUTE` (`6`), `AI_DAILY_TOKEN_BUDGET_PER_ORG` (`200000`), and `AI_MAX_PENDING_PER_USER` (`1`, with stale pending recovery after `AI_SERVICE_TIMEOUT_SECONDS + 30s`).
+- **Graceful absence:** When `AI_SERVICE_URL` is unset, unreachable, times out, or errors, the API marks the pending assistant message `failed` and returns `503 ai_unavailable` (or an SSE `error` event). Every non-AI feature continues working normally.
+- **DemoProvider (`AI_PROVIDER=demo` + `AI_ALLOW_FAKE_PROVIDER=true`):** Deterministic templated provider that calls `get_exception_details` and `get_related_transactions` and builds a cited `demo-scripted` response without an LLM key so local UI workflows can be exercised and tested end to end.
 

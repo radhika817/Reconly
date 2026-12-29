@@ -5,7 +5,7 @@ import {
 } from '@reconly/shared';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
   Badge,
@@ -19,7 +19,9 @@ import {
   type DataTableColumn,
 } from '../components/ui';
 import { useAuth } from '../features/auth/AuthProvider';
+import { Can } from '../features/auth/permissions';
 import { formatTimestamp } from '../features/imports/formatters';
+import { AssistantPanel } from '../features/exceptions/AssistantPanel';
 import { ExceptionActionDialogs } from '../features/exceptions/ExceptionActionDialogs';
 import { getExceptionDetail, listAssignees } from '../features/exceptions/api';
 import {
@@ -49,7 +51,25 @@ export function ExceptionWorkspacePage() {
   const { orgId, orgName } = useOrg();
   const { user } = useAuth();
   const [activeAction, setActiveAction] = useState<WorkflowAction | null>(null);
+  const [initialNote, setInitialNote] = useState<string | undefined>(undefined);
+  const [highlightedTxId, setHighlightedTxId] = useState<string | null>(null);
+  const relatedRecordsRef = useRef<HTMLDivElement | null>(null);
   useDocumentTitle('Exception workspace', orgName);
+
+  const handleHighlightTransaction = (transactionId: string) => {
+    setHighlightedTxId(transactionId);
+    const container = relatedRecordsRef.current;
+    if (container && typeof container.scrollIntoView === 'function') {
+      const reduced =
+        typeof window !== 'undefined' &&
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      container.scrollIntoView({
+        behavior: reduced ? 'auto' : 'smooth',
+        block: 'nearest',
+      });
+    }
+  };
 
   const orgDetailQuery = useQuery({
     queryKey: queryKeys.orgDetail(orgId),
@@ -361,14 +381,21 @@ export function ExceptionWorkspacePage() {
             </div>
           </Panel>
 
-          <Panel title={`Related records (${group.members.length})`}>
-            <DataTable
-              columns={memberColumns}
-              data={group.members}
-              rowKey={(m) => `${m.transactionId}-${m.role}`}
-              ariaLabel="Related records"
-            />
-          </Panel>
+          <div ref={relatedRecordsRef}>
+            <Panel title={`Related records (${group.members.length})`}>
+              <DataTable
+                columns={memberColumns}
+                data={group.members}
+                rowKey={(m) => `${m.transactionId}-${m.role}`}
+                rowClassName={(m) =>
+                  m.transactionId === highlightedTxId
+                    ? 'bg-accent-subtle ring-1 ring-inset ring-accent'
+                    : undefined
+                }
+                ariaLabel="Related records"
+              />
+            </Panel>
+          </div>
 
           <Panel title="Rule explanation">
             <div className="flex flex-col gap-3">
@@ -490,6 +517,19 @@ export function ExceptionWorkspacePage() {
             )}
           </Panel>
 
+          <Can action="ai.use">
+            <AssistantPanel
+              orgId={orgId}
+              exceptionId={ex.id}
+              members={group.members}
+              onHighlightTransaction={handleHighlightTransaction}
+              onUseDraftNote={(noteText) => {
+                setInitialNote(noteText);
+                setActiveAction('note');
+              }}
+            />
+          </Can>
+
           <Panel title={`Decisions history (${decisions.length})`}>
             {decisions.length === 0 ? (
               <p className="text-[13px] text-text-tertiary">No decisions recorded yet.</p>
@@ -570,7 +610,11 @@ export function ExceptionWorkspacePage() {
         currency={primaryCurrency}
         detail={detail}
         activeAction={activeAction}
-        onClose={() => setActiveAction(null)}
+        initialNote={initialNote}
+        onClose={() => {
+          setActiveAction(null);
+          setInitialNote(undefined);
+        }}
       />
     </div>
   );

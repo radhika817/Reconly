@@ -25,6 +25,7 @@ export interface DataTableProps<T> {
   emptyTitle?: string;
   emptyDescription?: string;
   onRowClick?: (row: T) => void;
+  rowClassName?: (row: T) => string | undefined;
   ariaLabel?: string;
   className?: string;
 }
@@ -41,6 +42,7 @@ export function DataTable<T>({
   emptyTitle = 'No records found',
   emptyDescription = 'Adjust your filters or import new data to see records here.',
   onRowClick,
+  rowClassName,
   ariaLabel = 'Data table',
   className,
 }: DataTableProps<T>) {
@@ -112,28 +114,33 @@ export function DataTable<T>({
                   ))}
                 </tr>
               ))
-            : data.map((row) => (
-                <tr
-                  key={rowKey(row)}
-                  onClick={onRowClick ? () => onRowClick(row) : undefined}
-                  className={clsx(
-                    'transition-colors duration-150 ease-out hover:bg-surface-subtle/60',
-                    onRowClick && 'cursor-pointer',
-                  )}
-                >
-                  {columns.map((col) => (
-                    <td
-                      key={col.key}
-                      className={clsx(
-                        'px-3 py-2 text-text-primary',
-                        col.align === 'right' && 'text-right tabular-nums',
-                      )}
-                    >
-                      {col.render(row)}
-                    </td>
-                  ))}
-                </tr>
-              ))}
+            : data.map((row) => {
+                const key = rowKey(row);
+                return (
+                  <tr
+                    key={key}
+                    data-row-key={key}
+                    onClick={onRowClick ? () => onRowClick(row) : undefined}
+                    className={clsx(
+                      'transition-colors duration-150 ease-out hover:bg-surface-subtle/60',
+                      onRowClick && 'cursor-pointer',
+                      rowClassName?.(row),
+                    )}
+                  >
+                    {columns.map((col) => (
+                      <td
+                        key={col.key}
+                        className={clsx(
+                          'px-3 py-2 text-text-primary',
+                          col.align === 'right' && 'text-right tabular-nums',
+                        )}
+                      >
+                        {col.render(row)}
+                      </td>
+                    ))}
+                  </tr>
+                );
+              })}
         </tbody>
       </table>
     </div>

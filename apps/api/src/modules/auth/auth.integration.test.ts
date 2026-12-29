@@ -628,6 +628,19 @@ describe('Auth, CSRF, Lockout, Tenancy & RBAC integration (reconly_test)', () =>
       },
       {
         method: 'get',
+        pathTemplate: '/api/v1/orgs/:orgId/exceptions/00000000-0000-4000-8000-000000000099/ai/messages',
+        action: 'ai.use',
+        expectedSuccessStatus: 404,
+      },
+      {
+        method: 'post',
+        pathTemplate: '/api/v1/orgs/:orgId/exceptions/00000000-0000-4000-8000-000000000099/ai/messages',
+        action: 'ai.use',
+        expectedSuccessStatus: 404,
+        body: () => ({ question: 'rbac check' }),
+      },
+      {
+        method: 'get',
         pathTemplate: '/api/v1/orgs/:orgId/dashboard/summary',
         action: 'data.view',
       },

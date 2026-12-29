@@ -145,16 +145,17 @@ sequenceDiagram
 
 ```mermaid
 sequenceDiagram
-    participant Client
+    participant Browser
     participant API
     participant AISvc as AI Service (services/ai-service)
-    participant LLM as LlmProvider (Anthropic / Fake)
+    participant LLM as LlmProvider (Anthropic / Demo / Fake)
     participant DB as PostgreSQL (RLS)
 
-    Client->>API: Ask AI on exception (Phase 6c endpoint)
+    Browser->>API: POST /exceptions/:id/ai/messages (Accept: text/event-stream, Idempotency-Key)
+    API->>DB: Recover stale pending + check user rate, pending & org daily token budgets
     API->>DB: BEGIN -> INSERT ai_sessions + ai_messages (user + pending assistant) + audit_events -> COMMIT
-    API->>API: Mint short-lived HMAC-SHA256 bearer token (scope ai:read)
-    API->>AISvc: POST /v1/investigate (exception_id, org_id, message_id, token, question)
+    API-->>Browser: SSE event: started { messageId } (plus working every 2s)
+    API->>AISvc: POST /v1/investigate (exception_id, org_id, message_id, scoped token, question)
     loop Up to AI_MAX_TOOL_CALLS (8) within AI_TURN_TIMEOUT_SECONDS (30s)
         AISvc->>LLM: complete(messages, tools, system_v1, max_tokens)
         LLM-->>AISvc: tool_calls
@@ -166,6 +167,8 @@ sequenceDiagram
     end
     AISvc->>AISvc: Validate JSON + resolve citations (1 repair retry, else insufficient_evidence)
     AISvc-->>API: 200 InvestigateResponse (answer, resolved_citations, tool_calls, usage)
+    API->>DB: Verify every cited tool_call_id in ai_tool_calls (status ok) -> UPDATE ai_messages
+    API-->>Browser: SSE event: answer { assistantMessage } (or error 503 ai_unavailable)
 ```
 
 

@@ -39,6 +39,8 @@ export const queryKeys = {
   ) => ['org', orgId, 'exceptions', 'list', filters ?? {}] as const,
   exceptionDetail: (orgId: string, exceptionId: string) =>
     ['org', orgId, 'exceptions', 'detail', exceptionId] as const,
+  aiMessages: (orgId: string, exceptionId: string) =>
+    ['org', orgId, 'exceptions', 'ai-messages', exceptionId] as const,
   assignees: (orgId: string) => ['org', orgId, 'assignees'] as const,
   dashboardSummary: (orgId: string, runId?: string) =>
     ['org', orgId, 'dashboard', 'summary', runId ?? 'latest'] as const,

@@ -32,6 +32,7 @@ export interface ExceptionActionDialogsProps {
   currency: string;
   detail: ExceptionDetailResponse;
   activeAction: WorkflowAction | null;
+  initialNote?: string;
   onClose: () => void;
 }
 
@@ -40,6 +41,7 @@ export function ExceptionActionDialogs({
   currency,
   detail,
   activeAction,
+  initialNote,
   onClose,
 }: ExceptionActionDialogsProps) {
   const queryClient = useQueryClient();
@@ -68,7 +70,7 @@ export function ExceptionActionDialogs({
     if (!activeAction) return;
     setIdempotencyKey(crypto.randomUUID());
     setAssigneeId(exception.assigneeId ?? '');
-    setNote('');
+    setNote(activeAction === 'note' ? (initialNote ?? '') : '');
     setReasonText('');
     setFieldErrors({});
     setFormError(null);

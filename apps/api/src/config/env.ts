@@ -51,6 +51,24 @@ export const envSchema = z.object({
     .min(32, 'AI_TOKEN_SECRET must be at least 32 characters'),
   AI_TOKEN_TTL_SECONDS: z.coerce.number().int().min(10).max(3600).default(300),
   AI_MAX_TOOL_CALLS_PER_MESSAGE: z.coerce.number().int().min(1).max(50).default(8),
+  AI_SERVICE_URL: z
+    .string()
+    .trim()
+    .optional()
+    .transform((v) => (v && v.length > 0 ? v.replace(/\/$/, '') : undefined))
+    .refine(
+      (v) => v === undefined || /^https?:\/\/.+/.test(v),
+      'AI_SERVICE_URL must be a valid http:// or https:// URL',
+    ),
+  AI_SERVICE_TIMEOUT_SECONDS: z.coerce.number().int().min(1).max(300).default(45),
+  AI_RATE_LIMIT_PER_USER_PER_MINUTE: z.coerce.number().int().min(1).max(1000).default(6),
+  AI_DAILY_TOKEN_BUDGET_PER_ORG: z.coerce
+    .number()
+    .int()
+    .min(1000)
+    .max(50_000_000)
+    .default(200_000),
+  AI_MAX_PENDING_PER_USER: z.coerce.number().int().min(1).max(20).default(1),
 }).superRefine((data, ctx) => {
   if (
     data.NODE_ENV === 'production' &&

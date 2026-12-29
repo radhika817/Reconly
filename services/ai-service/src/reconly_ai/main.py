@@ -13,7 +13,7 @@ from pydantic import ValidationError
 
 from reconly_ai.config import PROMPT_VERSION, Settings, load_settings
 from reconly_ai.investigate import run_investigation
-from reconly_ai.providers import AnthropicProvider, FakeProvider, LlmProvider
+from reconly_ai.providers import AnthropicProvider, DemoProvider, FakeProvider, LlmProvider
 from reconly_ai.schemas import InvestigateRequest, InvestigateResponse
 from reconly_ai.tools import ApiToolClient
 
@@ -39,6 +39,8 @@ def build_provider(settings: Settings) -> LlmProvider:
         assert settings.ai_model is not None
         assert settings.anthropic_api_key is not None
         return AnthropicProvider(model=settings.ai_model, api_key=settings.anthropic_api_key)
+    if settings.ai_provider == "demo":
+        return DemoProvider()
     return FakeProvider()
 
 

@@ -303,3 +303,152 @@ export type AiToolResultEnvelope<T = unknown> = {
   notice: typeof AI_UNTRUSTED_DATA_NOTICE;
 };
 
+// Phase 6c: AI chat & structured answer schemas
+
+export const aiEvidenceSchema = z
+  .object({
+    tool_call_id: z.string().min(1).max(128),
+    field: z.string().min(1).max(300),
+  })
+  .strict();
+export type AiEvidence = z.infer<typeof aiEvidenceSchema>;
+
+export const aiFindingSchema = z
+  .object({
+    claim: z.string().min(1).max(500),
+    evidence: z.array(aiEvidenceSchema).min(1).max(10),
+  })
+  .strict();
+export type AiFinding = z.infer<typeof aiFindingSchema>;
+
+export const aiPossibleCauseSchema = z
+  .object({
+    cause: z.string().min(1).max(500),
+    likelihood: z.enum(['low', 'medium', 'high']),
+    supporting_findings: z.array(z.number().int().nonnegative()).max(10),
+  })
+  .strict();
+export type AiPossibleCause = z.infer<typeof aiPossibleCauseSchema>;
+
+export const aiStructuredAnswerSchema = z
+  .object({
+    summary: z.string().min(1).max(1000),
+    findings: z.array(aiFindingSchema).max(10),
+    possible_causes: z.array(aiPossibleCauseSchema).max(10),
+    next_steps: z.array(z.string().max(300)).max(10),
+    draft_note: z.string().max(3000),
+    limitations: z.array(z.string().max(300)).max(10),
+  })
+  .strict()
+  .superRefine((data, ctx) => {
+    for (let i = 0; i < data.possible_causes.length; i++) {
+      for (const idx of data.possible_causes[i]!.supporting_findings) {
+        if (idx < 0 || idx >= data.findings.length) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ['possible_causes', i, 'supporting_findings'],
+            message: `supporting_findings index ${idx} out of range`,
+          });
+        }
+      }
+    }
+  });
+export type AiStructuredAnswer = z.infer<typeof aiStructuredAnswerSchema>;
+
+export const aiResolvedCitationSchema = z
+  .object({
+    finding_index: z.number().int().nonnegative(),
+    tool_call_id: z.string().min(1),
+    field: z.string().min(1),
+    value: z.unknown(),
+  })
+  .strict();
+export type AiResolvedCitation = z.infer<typeof aiResolvedCitationSchema>;
+
+export const aiToolCallSummarySchema = z
+  .object({
+    tool: z.string(),
+    status: z.enum(['ok', 'error', 'denied']),
+    toolCallId: z.string().nullable(),
+    truncated: z.boolean(),
+  })
+  .strict();
+export type AiToolCallSummary = z.infer<typeof aiToolCallSummarySchema>;
+
+export const aiUsageMetricsSchema = z
+  .object({
+    input_tokens: z.number().int().nonnegative(),
+    output_tokens: z.number().int().nonnegative(),
+  })
+  .strict();
+export type AiUsageMetrics = z.infer<typeof aiUsageMetricsSchema>;
+
+export const aiInvestigateResponseSchema = z
+  .object({
+    status: z.enum(['ok', 'insufficient_evidence']),
+    answer: aiStructuredAnswerSchema,
+    resolved_citations: z.array(aiResolvedCitationSchema),
+    tool_calls: z.array(aiToolCallSummarySchema),
+    usage: aiUsageMetricsSchema,
+    model: z.string().min(1),
+    prompt_version: z.string().min(1),
+    latency_ms: z.number().int().nonnegative(),
+  })
+  .strict();
+export type AiInvestigateResponse = z.infer<typeof aiInvestigateResponseSchema>;
+
+export const askAiMessageRequestSchema = z
+  .object({
+    question: z.string().trim().min(1).max(1000),
+    sessionId: z.string().uuid().optional(),
+  })
+  .strict();
+export type AskAiMessageRequest = z.infer<typeof askAiMessageRequestSchema>;
+
+export const aiMessageItemSchema = z.object({
+  id: z.string().uuid(),
+  sessionId: z.string().uuid(),
+  role: z.enum(['user', 'assistant']),
+  status: z.enum(['pending', 'complete', 'failed']),
+  content: z.string().nullable(),
+  structured: aiInvestigateResponseSchema.nullable(),
+  model: z.string().nullable(),
+  promptVersion: z.string().nullable(),
+  inputTokens: z.number().int().nonnegative().nullable(),
+  outputTokens: z.number().int().nonnegative().nullable(),
+  latencyMs: z.number().int().nonnegative().nullable(),
+  failureCode: z.string().nullable(),
+  createdAt: z.string(),
+  completedAt: z.string().nullable(),
+});
+export type AiMessageItem = z.infer<typeof aiMessageItemSchema>;
+
+export const askAiMessageResponseSchema = z.object({
+  userMessage: aiMessageItemSchema,
+  assistantMessage: aiMessageItemSchema,
+});
+export type AskAiMessageResponse = z.infer<typeof askAiMessageResponseSchema>;
+
+export const aiMessagesListResponseSchema = z.object({
+  sessionId: z.string().uuid().nullable(),
+  items: z.array(aiMessageItemSchema),
+  nextCursor: z.string().nullable(),
+});
+export type AiMessagesListResponse = z.infer<typeof aiMessagesListResponseSchema>;
+
+export const aiSseStartedPayloadSchema = z.object({
+  messageId: z.string().uuid(),
+});
+export const aiSseWorkingPayloadSchema = z.object({
+  elapsedSeconds: z.number().int().nonnegative(),
+});
+export const aiSseAnswerPayloadSchema = z.object({
+  assistantMessage: aiMessageItemSchema,
+});
+export const aiSseErrorPayloadSchema = z.object({
+  code: z.string(),
+  message: z.string(),
+  requestId: z.string(),
+});
+
+

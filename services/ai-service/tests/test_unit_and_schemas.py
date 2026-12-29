@@ -45,6 +45,15 @@ def test_startup_config_validation() -> None:
             }
         )
 
+    # demo without AI_ALLOW_FAKE_PROVIDER=true -> error
+    with pytest.raises(ConfigError, match="AI_ALLOW_FAKE_PROVIDER"):
+        load_settings(
+            {
+                "API_BASE_URL": "http://localhost:4000",
+                "AI_PROVIDER": "demo",
+            }
+        )
+
     # valid fake config
     cfg = load_settings(
         {

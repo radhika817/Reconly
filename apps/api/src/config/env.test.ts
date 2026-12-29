@@ -35,6 +35,11 @@ describe('parseEnv', () => {
       AI_TOKEN_SECRET: validAiSecret,
       AI_TOKEN_TTL_SECONDS: 300,
       AI_MAX_TOOL_CALLS_PER_MESSAGE: 8,
+      AI_SERVICE_URL: undefined,
+      AI_SERVICE_TIMEOUT_SECONDS: 45,
+      AI_RATE_LIMIT_PER_USER_PER_MINUTE: 6,
+      AI_DAILY_TOKEN_BUDGET_PER_ORG: 200_000,
+      AI_MAX_PENDING_PER_USER: 1,
     });
   });
 
@@ -68,10 +73,20 @@ describe('parseEnv', () => {
       AI_TOKEN_TTL_SECONDS: '120',
       AI_MAX_TOOL_CALLS_PER_MESSAGE: '12',
       RATE_LIMIT_GENERAL_MAX: '5000',
+      AI_SERVICE_URL: 'http://localhost:8001/',
+      AI_SERVICE_TIMEOUT_SECONDS: '60',
+      AI_RATE_LIMIT_PER_USER_PER_MINUTE: '10',
+      AI_DAILY_TOKEN_BUDGET_PER_ORG: '500000',
+      AI_MAX_PENDING_PER_USER: '2',
     });
     expect(env.AI_TOKEN_TTL_SECONDS).toBe(120);
     expect(env.AI_MAX_TOOL_CALLS_PER_MESSAGE).toBe(12);
     expect(env.RATE_LIMIT_GENERAL_MAX).toBe(5000);
+    expect(env.AI_SERVICE_URL).toBe('http://localhost:8001');
+    expect(env.AI_SERVICE_TIMEOUT_SECONDS).toBe(60);
+    expect(env.AI_RATE_LIMIT_PER_USER_PER_MINUTE).toBe(10);
+    expect(env.AI_DAILY_TOKEN_BUDGET_PER_ORG).toBe(500000);
+    expect(env.AI_MAX_PENDING_PER_USER).toBe(2);
 
     expect(() =>
       parseEnv({

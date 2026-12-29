@@ -39,7 +39,13 @@ export interface AppDependencies {
     MAX_UPLOAD_BYTES?: number;
     MAX_UPLOAD_LINES_HARD?: number;
     AI_TOKEN_SECRET?: string;
+    AI_TOKEN_TTL_SECONDS?: number;
     AI_MAX_TOOL_CALLS_PER_MESSAGE?: number;
+    AI_SERVICE_URL?: string;
+    AI_SERVICE_TIMEOUT_SECONDS?: number;
+    AI_RATE_LIMIT_PER_USER_PER_MINUTE?: number;
+    AI_DAILY_TOKEN_BUDGET_PER_ORG?: number;
+    AI_MAX_PENDING_PER_USER?: number;
   };
   logger?: Logger;
   version?: string;
@@ -150,7 +156,13 @@ export function createApp(deps: AppDependencies): Express {
         boss: deps.boss,
         disableRateLimit: deps.disableIpRateLimit,
         aiTokenSecret,
+        aiTokenTtlSeconds: env.AI_TOKEN_TTL_SECONDS ?? 300,
         maxToolCallsPerMessage,
+        aiServiceUrl: env.AI_SERVICE_URL,
+        aiServiceTimeoutSeconds: env.AI_SERVICE_TIMEOUT_SECONDS ?? 45,
+        aiRateLimitPerUserPerMinute: env.AI_RATE_LIMIT_PER_USER_PER_MINUTE ?? 6,
+        aiDailyTokenBudgetPerOrg: env.AI_DAILY_TOKEN_BUDGET_PER_ORG ?? 200_000,
+        aiMaxPendingPerUser: env.AI_MAX_PENDING_PER_USER ?? 1,
         now: deps.now,
       }),
     );
