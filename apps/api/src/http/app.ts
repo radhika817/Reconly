@@ -7,6 +7,7 @@ import type { PgBoss } from 'pg-boss';
 import type { Logger } from 'pino';
 import type { Env } from '../config/env.js';
 import type { DbHealthCheck } from '../db/pool.js';
+import { rejectBearerTokenOnNonAiRoutes } from '../modules/ai-tools/ai-tools.middleware.js';
 import { createAuthRouter } from '../modules/auth/auth.router.js';
 import { createHealthRouter } from '../modules/health/health.router.js';
 import { createOrgsRouter } from '../modules/orgs/orgs.router.js';
@@ -36,6 +37,8 @@ export interface AppDependencies {
     STORAGE_DIR?: string;
     MAX_UPLOAD_BYTES?: number;
     MAX_UPLOAD_LINES_HARD?: number;
+    AI_TOKEN_SECRET?: string;
+    AI_MAX_TOOL_CALLS_PER_MESSAGE?: number;
   };
   logger?: Logger;
   version?: string;
@@ -64,6 +67,11 @@ export function createApp(deps: AppDependencies): Express {
   const fileStore = new LocalFileStore(env.STORAGE_DIR ?? './.storage');
   const maxUploadBytes = env.MAX_UPLOAD_BYTES ?? 52_428_800;
   const maxUploadLinesHard = env.MAX_UPLOAD_LINES_HARD ?? 400_000;
+  const aiTokenSecret =
+    env.AI_TOKEN_SECRET ??
+    process.env.AI_TOKEN_SECRET ??
+    'test-ai-token-secret-minimum-32-chars-long';
+  const maxToolCallsPerMessage = env.AI_MAX_TOOL_CALLS_PER_MESSAGE ?? 8;
 
   app.disable('x-powered-by');
   app.set('trust proxy', env.TRUST_PROXY);
@@ -111,6 +119,7 @@ export function createApp(deps: AppDependencies): Express {
     });
 
   app.use('/api/v1', generalLimiter);
+  app.use(rejectBearerTokenOnNonAiRoutes);
   app.use('/api/v1/health', createHealthRouter({ checkDb: deps.checkDb, version }));
 
   if (deps.pool) {
@@ -138,6 +147,8 @@ export function createApp(deps: AppDependencies): Express {
         maxUploadLinesHard,
         boss: deps.boss,
         disableRateLimit: deps.disableIpRateLimit,
+        aiTokenSecret,
+        maxToolCallsPerMessage,
         now: deps.now,
       }),
     );

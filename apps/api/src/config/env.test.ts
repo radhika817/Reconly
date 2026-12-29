@@ -3,9 +3,12 @@ import { describe, expect, it } from 'vitest';
 import { parseEnv } from './env.js';
 
 describe('parseEnv', () => {
+  const validAiSecret = 'test-ai-token-secret-minimum-32-characters-long';
+
   it('parses valid environment variables and applies defaults', () => {
     const env = parseEnv({
       DATABASE_URL: 'postgresql://reconly:password@localhost:5432/reconly',
+      AI_TOKEN_SECRET: validAiSecret,
     });
 
     expect(env).toEqual({
@@ -28,12 +31,34 @@ describe('parseEnv', () => {
       MAX_IMPORT_ROWS: 200_000,
       EXPORT_TTL_HOURS: 24,
       EXPORT_MAX_ROWS: 1_000_000,
+      AI_TOKEN_SECRET: validAiSecret,
+      AI_TOKEN_TTL_SECONDS: 300,
+      AI_MAX_TOOL_CALLS_PER_MESSAGE: 8,
     });
+  });
+
+  it('validates AI_TOKEN_SECRET minimum length and AI tool limits', () => {
+    expect(() =>
+      parseEnv({
+        DATABASE_URL: 'postgresql://reconly:password@localhost:5432/reconly',
+        AI_TOKEN_SECRET: 'too-short',
+      }),
+    ).toThrow(/AI_TOKEN_SECRET/);
+
+    const env = parseEnv({
+      DATABASE_URL: 'postgresql://reconly:password@localhost:5432/reconly',
+      AI_TOKEN_SECRET: validAiSecret,
+      AI_TOKEN_TTL_SECONDS: '120',
+      AI_MAX_TOOL_CALLS_PER_MESSAGE: '12',
+    });
+    expect(env.AI_TOKEN_TTL_SECONDS).toBe(120);
+    expect(env.AI_MAX_TOOL_CALLS_PER_MESSAGE).toBe(12);
   });
 
   it('parses upload limits and resolves STORAGE_DIR to an absolute path', () => {
     const env = parseEnv({
       DATABASE_URL: 'postgresql://reconly:password@localhost:5432/reconly',
+      AI_TOKEN_SECRET: validAiSecret,
       STORAGE_DIR: './tmp-test-storage',
       MAX_UPLOAD_BYTES: '1024',
       MAX_UPLOAD_LINES_HARD: '50',
@@ -64,6 +89,7 @@ describe('parseEnv', () => {
   it('parses worker env variables and rejects out-of-range values', () => {
     const env = parseEnv({
       DATABASE_URL: 'postgresql://reconly:password@localhost:5432/reconly',
+      AI_TOKEN_SECRET: validAiSecret,
       WORKER_CONCURRENCY: '4',
       WORKER_SHUTDOWN_SECONDS: '45',
       ENABLE_SYSTEM_TEST_JOBS: 'true',
@@ -90,6 +116,7 @@ describe('parseEnv', () => {
   it('allows overriding RATE_LIMIT_LOGIN_MAX and rejects non-positive values', () => {
     const env = parseEnv({
       DATABASE_URL: 'postgresql://reconly:password@localhost:5432/reconly',
+      AI_TOKEN_SECRET: validAiSecret,
       RATE_LIMIT_LOGIN_MAX: '200',
     });
     expect(env.RATE_LIMIT_LOGIN_MAX).toBe(200);
@@ -97,6 +124,7 @@ describe('parseEnv', () => {
     expect(() =>
       parseEnv({
         DATABASE_URL: 'postgresql://reconly:password@localhost:5432/reconly',
+        AI_TOKEN_SECRET: validAiSecret,
         RATE_LIMIT_LOGIN_MAX: '0',
       }),
     ).toThrow(/RATE_LIMIT_LOGIN_MAX/);
@@ -126,6 +154,7 @@ describe('parseEnv', () => {
   it('does not require MIGRATION_DATABASE_URL or APP_DB_PASSWORD for the API', () => {
     const env = parseEnv({
       DATABASE_URL: 'postgresql://reconly_app:password@localhost:5432/reconly',
+      AI_TOKEN_SECRET: validAiSecret,
     });
 
     expect(env.DATABASE_URL).toContain('reconly_app');
@@ -134,12 +163,14 @@ describe('parseEnv', () => {
   it('parses EXPORT_TTL_HOURS and EXPORT_MAX_ROWS defaults and overrides', () => {
     const defaults = parseEnv({
       DATABASE_URL: 'postgresql://reconly:password@localhost:5432/reconly',
+      AI_TOKEN_SECRET: validAiSecret,
     });
     expect(defaults.EXPORT_TTL_HOURS).toBe(24);
     expect(defaults.EXPORT_MAX_ROWS).toBe(1_000_000);
 
     const custom = parseEnv({
       DATABASE_URL: 'postgresql://reconly:password@localhost:5432/reconly',
+      AI_TOKEN_SECRET: validAiSecret,
       EXPORT_TTL_HOURS: '48',
       EXPORT_MAX_ROWS: '50000',
     });
@@ -149,6 +180,7 @@ describe('parseEnv', () => {
     expect(() =>
       parseEnv({
         DATABASE_URL: 'postgresql://reconly:password@localhost:5432/reconly',
+        AI_TOKEN_SECRET: validAiSecret,
         EXPORT_TTL_HOURS: '0',
       }),
     ).toThrow(/EXPORT_TTL_HOURS/);

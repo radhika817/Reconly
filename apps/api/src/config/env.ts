@@ -45,6 +45,11 @@ export const envSchema = z.object({
   MAX_IMPORT_ROWS: z.coerce.number().int().min(1).max(2_000_000).default(200_000),
   EXPORT_TTL_HOURS: z.coerce.number().int().min(1).max(720).default(24),
   EXPORT_MAX_ROWS: z.coerce.number().int().min(1).max(5_000_000).default(1_000_000),
+  AI_TOKEN_SECRET: z
+    .string()
+    .min(32, 'AI_TOKEN_SECRET must be at least 32 characters'),
+  AI_TOKEN_TTL_SECONDS: z.coerce.number().int().min(10).max(3600).default(300),
+  AI_MAX_TOOL_CALLS_PER_MESSAGE: z.coerce.number().int().min(1).max(50).default(8),
 });
 
 export type Env = z.infer<typeof envSchema>;

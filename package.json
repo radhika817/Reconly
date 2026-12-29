@@ -28,6 +28,7 @@
     "db:status": "tsx scripts/db-status.ts",
     "db:seed": "tsx scripts/db-seed.ts",
     "demo:load": "tsx scripts/dev-load-demo-data.ts",
+    "ai:tools:demo": "tsx scripts/dev-ai-tools-demo.ts",
     "exceptions:backfill": "tsx scripts/dev-backfill-exceptions.ts",
     "recon:golden:update": "tsx scripts/recon-golden-update.ts",
     "perf:recon:cold": "tsx scripts/perf-recon-cold.ts",

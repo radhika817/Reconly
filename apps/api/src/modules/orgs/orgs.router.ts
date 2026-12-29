@@ -29,6 +29,7 @@ import { createExceptionsRouter } from '../exceptions/exceptions.router.js';
 import { listAssignees } from '../exceptions/exception-workflow.repo.js';
 import { createExportsRouter } from '../exports/exports.router.js';
 import { createTransactionsRouter } from '../transactions/transactions.router.js';
+import { createAiToolsRouter } from '../ai-tools/ai-tools.router.js';
 import { organizationsRepo } from '../organizations/organizations.repo.js';
 import { createSourcesRouter } from '../sources/sources.router.js';
 
@@ -71,6 +72,8 @@ export function createOrgsRouter(deps: {
   maxUploadLinesHard: number;
   boss?: PgBoss;
   disableRateLimit?: boolean;
+  aiTokenSecret: string;
+  maxToolCallsPerMessage: number;
   now?: () => Date;
 }): Router {
   const router = Router();
@@ -278,6 +281,17 @@ export function createOrgsRouter(deps: {
       maxUploadLinesHard: deps.maxUploadLinesHard,
       boss: deps.boss,
       disableRateLimit: deps.disableRateLimit,
+    }),
+  );
+
+  router.use(
+    '/:orgId/ai-tools',
+    createAiToolsRouter({
+      pool: deps.pool,
+      aiTokenSecret: deps.aiTokenSecret,
+      maxToolCallsPerMessage: deps.maxToolCallsPerMessage,
+      disableRateLimit: deps.disableRateLimit,
+      now: deps.now,
     }),
   );
 

@@ -141,5 +141,27 @@ sequenceDiagram
     API-->>Client: 200 text/csv (Content-Disposition: attachment, nosniff, no-store)
 ```
 
+## AI Investigation Tool Flow (Phase 6a)
+
+```mermaid
+sequenceDiagram
+    participant Client
+    participant API
+    participant AISvc as AI Service (Phase 6b, not yet built)
+    participant DB as PostgreSQL (RLS)
+
+    Client->>API: Ask AI on exception (Phase 6b endpoint)
+    API->>DB: BEGIN -> INSERT ai_sessions + ai_messages (user + pending assistant) + audit_events -> COMMIT
+    API->>API: Mint short-lived HMAC-SHA256 bearer token (scope ai:read)
+    API->>AISvc: Start investigation (exceptionId, scoped token)
+    loop Up to AI_MAX_TOOL_CALLS_PER_MESSAGE (8)
+        AISvc->>API: GET /orgs/:orgId/ai-tools/... (Authorization: Bearer <token>)
+        API->>DB: withTenant -> re-check membership (ai.use), pending message, budget
+        API->>DB: Read-only query (<= 50 rows) + INSERT ai_tool_calls (counts only)
+        API-->>AISvc: 200 { toolCallId, tool, data, truncated, notice }
+    end
+    AISvc-->>API: Structured findings citing toolCallId (Phase 6b)
+```
+
 
 
