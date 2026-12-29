@@ -8,7 +8,7 @@ export default tseslint.config(
       '**/dist/**',
       '**/node_modules/**',
       '**/coverage/**',
-      '.venv/**',
+      '**/.venv/**',
       'tests/e2e/.report/**',
       'tests/e2e/.artifacts/**',
     ],

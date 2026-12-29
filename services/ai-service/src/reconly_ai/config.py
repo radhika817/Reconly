@@ -1,0 +1,114 @@
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass
+from typing import Literal
+from urllib.parse import urlparse
+
+ProviderKind = Literal["fake", "anthropic"]
+PROMPT_VERSION = "v1"
+
+
+class ConfigError(ValueError):
+    """Raised when AI service configuration is invalid or unsafe."""
+
+
+@dataclass(frozen=True)
+class Settings:
+    api_base_url: str
+    ai_provider: ProviderKind
+    ai_model: str | None
+    anthropic_api_key: str | None
+    ai_allow_fake_provider: bool
+    ai_max_tool_calls: int
+    ai_turn_timeout_seconds: float
+    ai_max_output_tokens: int
+    ai_max_tool_result_chars: int
+
+
+def _parse_bool(raw: str | None, default: bool = False) -> bool:
+    if raw is None or raw.strip() == "":
+        return default
+    val = raw.strip().lower()
+    if val == "true":
+        return True
+    if val == "false":
+        return False
+    raise ConfigError(f"Expected 'true' or 'false', got {raw!r}")
+
+
+def _parse_int(name: str, raw: str | None, default: int, minimum: int, maximum: int) -> int:
+    if raw is None or raw.strip() == "":
+        return default
+    try:
+        val = int(raw.strip())
+    except ValueError as exc:
+        raise ConfigError(f"{name} must be an integer") from exc
+    if val < minimum or val > maximum:
+        raise ConfigError(f"{name} must be between {minimum} and {maximum}")
+    return val
+
+
+def _parse_float(
+    name: str, raw: str | None, default: float, minimum: float, maximum: float
+) -> float:
+    if raw is None or raw.strip() == "":
+        return default
+    try:
+        val = float(raw.strip())
+    except ValueError as exc:
+        raise ConfigError(f"{name} must be a number") from exc
+    if val < minimum or val > maximum:
+        raise ConfigError(f"{name} must be between {minimum} and {maximum}")
+    return val
+
+
+def load_settings(env: dict[str, str] | None = None) -> Settings:
+    source = env if env is not None else dict(os.environ)
+
+    api_base_url = source.get("API_BASE_URL", "http://localhost:4000").strip().rstrip("/")
+    parsed_url = urlparse(api_base_url)
+    if parsed_url.scheme not in ("http", "https") or not parsed_url.netloc:
+        raise ConfigError("API_BASE_URL must be a valid http:// or https:// URL")
+
+    raw_provider = source.get("AI_PROVIDER", "anthropic").strip().lower()
+    if raw_provider not in ("fake", "anthropic"):
+        raise ConfigError("AI_PROVIDER must be 'fake' or 'anthropic'")
+    ai_provider: ProviderKind = "fake" if raw_provider == "fake" else "anthropic"
+
+    allow_fake = _parse_bool(source.get("AI_ALLOW_FAKE_PROVIDER"), default=False)
+    ai_model = (source.get("AI_MODEL") or "").strip() or None
+    anthropic_api_key = (source.get("ANTHROPIC_API_KEY") or "").strip() or None
+
+    if ai_provider == "fake" and not allow_fake:
+        raise ConfigError("AI_PROVIDER=fake requires AI_ALLOW_FAKE_PROVIDER=true")
+
+    if ai_provider == "anthropic":
+        if not ai_model:
+            raise ConfigError("AI_MODEL is required when AI_PROVIDER=anthropic")
+        if not anthropic_api_key:
+            raise ConfigError("ANTHROPIC_API_KEY is required when AI_PROVIDER=anthropic")
+
+    return Settings(
+        api_base_url=api_base_url,
+        ai_provider=ai_provider,
+        ai_model=ai_model,
+        anthropic_api_key=anthropic_api_key,
+        ai_allow_fake_provider=allow_fake,
+        ai_max_tool_calls=_parse_int(
+            "AI_MAX_TOOL_CALLS", source.get("AI_MAX_TOOL_CALLS"), 8, 1, 50
+        ),
+        ai_turn_timeout_seconds=_parse_float(
+            "AI_TURN_TIMEOUT_SECONDS", source.get("AI_TURN_TIMEOUT_SECONDS"), 30.0, 0.05, 300.0
+        ),
+        ai_max_output_tokens=_parse_int(
+            "AI_MAX_OUTPUT_TOKENS", source.get("AI_MAX_OUTPUT_TOKENS"), 2000, 100, 16000
+        ),
+        ai_max_tool_result_chars=_parse_int(
+            "AI_MAX_TOOL_RESULT_CHARS",
+            source.get("AI_MAX_TOOL_RESULT_CHARS"),
+            20000,
+            200,
+            200000,
+        ),
+    )

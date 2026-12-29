@@ -13,6 +13,10 @@ coverage/
 .venv/
 __pycache__/
 *.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
 
 # Local uploads and storage volumes
 uploads/

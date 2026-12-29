@@ -21,6 +21,7 @@ describe('parseEnv', () => {
       SESSION_ABSOLUTE_HOURS: 12,
       TRUST_PROXY: false,
       RATE_LIMIT_LOGIN_MAX: 10,
+      RATE_LIMIT_GENERAL_MAX: 300,
       WORKER_CONCURRENCY: 2,
       WORKER_SHUTDOWN_SECONDS: 30,
       ENABLE_SYSTEM_TEST_JOBS: false,
@@ -45,14 +46,40 @@ describe('parseEnv', () => {
       }),
     ).toThrow(/AI_TOKEN_SECRET/);
 
+    expect(() =>
+      parseEnv({
+        DATABASE_URL: 'postgresql://reconly:password@localhost:5432/reconly',
+        AI_TOKEN_SECRET: 'local-dev-only-ai-token-secret-minimum-32-chars',
+        NODE_ENV: 'production',
+      }),
+    ).toThrow(/AI_TOKEN_SECRET/);
+
+    expect(() =>
+      parseEnv({
+        DATABASE_URL: 'postgresql://reconly:password@localhost:5432/reconly',
+        AI_TOKEN_SECRET: 'something-with-local-dev-in-production-32chars',
+        NODE_ENV: 'production',
+      }),
+    ).toThrow(/AI_TOKEN_SECRET/);
+
     const env = parseEnv({
       DATABASE_URL: 'postgresql://reconly:password@localhost:5432/reconly',
       AI_TOKEN_SECRET: validAiSecret,
       AI_TOKEN_TTL_SECONDS: '120',
       AI_MAX_TOOL_CALLS_PER_MESSAGE: '12',
+      RATE_LIMIT_GENERAL_MAX: '5000',
     });
     expect(env.AI_TOKEN_TTL_SECONDS).toBe(120);
     expect(env.AI_MAX_TOOL_CALLS_PER_MESSAGE).toBe(12);
+    expect(env.RATE_LIMIT_GENERAL_MAX).toBe(5000);
+
+    expect(() =>
+      parseEnv({
+        DATABASE_URL: 'postgresql://reconly:password@localhost:5432/reconly',
+        AI_TOKEN_SECRET: validAiSecret,
+        RATE_LIMIT_GENERAL_MAX: '0',
+      }),
+    ).toThrow(/RATE_LIMIT_GENERAL_MAX/);
   });
 
   it('parses upload limits and resolves STORAGE_DIR to an absolute path', () => {

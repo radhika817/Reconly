@@ -1,0 +1,139 @@
+{
+  "toolNames": [
+    "get_exception_details",
+    "get_related_transactions",
+    "get_matching_rule_explanation",
+    "get_reconciliation_run_summary",
+    "search_transactions",
+    "get_source_import_summary"
+  ],
+  "maxRows": 50,
+  "tools": {
+    "get_exception_details": {
+      "name": "get_exception_details",
+      "required": [
+        "exception_id"
+      ],
+      "properties": {
+        "exception_id": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "additionalProperties": false
+    },
+    "get_related_transactions": {
+      "name": "get_related_transactions",
+      "required": [
+        "exception_id"
+      ],
+      "properties": {
+        "exception_id": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "additionalProperties": false
+    },
+    "get_matching_rule_explanation": {
+      "name": "get_matching_rule_explanation",
+      "required": [
+        "exception_id"
+      ],
+      "properties": {
+        "exception_id": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "additionalProperties": false
+    },
+    "get_reconciliation_run_summary": {
+      "name": "get_reconciliation_run_summary",
+      "required": [
+        "run_id"
+      ],
+      "properties": {
+        "run_id": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "additionalProperties": false
+    },
+    "search_transactions": {
+      "name": "search_transactions",
+      "required": [],
+      "properties": {
+        "reference": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "amountMinorFrom": {
+          "type": "string",
+          "pattern": "^(0|[1-9]\\d{0,18})$"
+        },
+        "amountMinorTo": {
+          "type": "string",
+          "pattern": "^(0|[1-9]\\d{0,18})$"
+        },
+        "valueDateFrom": {
+          "type": "string",
+          "format": "date"
+        },
+        "valueDateTo": {
+          "type": "string",
+          "format": "date"
+        },
+        "sourceKind": {
+          "type": "string",
+          "enum": [
+            "gateway",
+            "bank"
+          ]
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "payment",
+            "refund",
+            "chargeback",
+            "settlement",
+            "bank_credit",
+            "bank_debit"
+          ]
+        },
+        "direction": {
+          "type": "string",
+          "enum": [
+            "credit",
+            "debit"
+          ]
+        },
+        "currency": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$"
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50
+        }
+      },
+      "additionalProperties": false
+    },
+    "get_source_import_summary": {
+      "name": "get_source_import_summary",
+      "required": [
+        "batch_id"
+      ],
+      "properties": {
+        "batch_id": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

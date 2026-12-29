@@ -27,6 +27,7 @@ export const envSchema = z.object({
     .default('false')
     .transform((val) => val === 'true'),
   RATE_LIMIT_LOGIN_MAX: z.coerce.number().int().min(1).max(10000).default(10),
+  RATE_LIMIT_GENERAL_MAX: z.coerce.number().int().min(1).max(100_000).default(300),
   WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(32).default(2),
   WORKER_SHUTDOWN_SECONDS: z.coerce.number().int().min(1).max(300).default(30),
   ENABLE_SYSTEM_TEST_JOBS: z
@@ -50,6 +51,18 @@ export const envSchema = z.object({
     .min(32, 'AI_TOKEN_SECRET must be at least 32 characters'),
   AI_TOKEN_TTL_SECONDS: z.coerce.number().int().min(10).max(3600).default(300),
   AI_MAX_TOOL_CALLS_PER_MESSAGE: z.coerce.number().int().min(1).max(50).default(8),
+}).superRefine((data, ctx) => {
+  if (
+    data.NODE_ENV === 'production' &&
+    (data.AI_TOKEN_SECRET === 'local-dev-only-ai-token-secret-minimum-32-chars' ||
+      data.AI_TOKEN_SECRET.includes('local-dev'))
+  ) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['AI_TOKEN_SECRET'],
+      message: 'AI_TOKEN_SECRET must not use a local-dev placeholder in production',
+    });
+  }
 });
 
 export type Env = z.infer<typeof envSchema>;

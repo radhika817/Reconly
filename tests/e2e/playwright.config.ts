@@ -47,6 +47,7 @@ export default defineConfig({
         PORT: String(apiPort),
         WEB_ORIGIN: webOrigin,
         RATE_LIMIT_LOGIN_MAX: '200',
+        RATE_LIMIT_GENERAL_MAX: '5000',
       },
     },
     {

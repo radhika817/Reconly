@@ -141,26 +141,31 @@ sequenceDiagram
     API-->>Client: 200 text/csv (Content-Disposition: attachment, nosniff, no-store)
 ```
 
-## AI Investigation Tool Flow (Phase 6a)
+## AI Investigation Tool Flow (Phase 6)
 
 ```mermaid
 sequenceDiagram
     participant Client
     participant API
-    participant AISvc as AI Service (Phase 6b, not yet built)
+    participant AISvc as AI Service (services/ai-service)
+    participant LLM as LlmProvider (Anthropic / Fake)
     participant DB as PostgreSQL (RLS)
 
-    Client->>API: Ask AI on exception (Phase 6b endpoint)
+    Client->>API: Ask AI on exception (Phase 6c endpoint)
     API->>DB: BEGIN -> INSERT ai_sessions + ai_messages (user + pending assistant) + audit_events -> COMMIT
     API->>API: Mint short-lived HMAC-SHA256 bearer token (scope ai:read)
-    API->>AISvc: Start investigation (exceptionId, scoped token)
-    loop Up to AI_MAX_TOOL_CALLS_PER_MESSAGE (8)
+    API->>AISvc: POST /v1/investigate (exception_id, org_id, message_id, token, question)
+    loop Up to AI_MAX_TOOL_CALLS (8) within AI_TURN_TIMEOUT_SECONDS (30s)
+        AISvc->>LLM: complete(messages, tools, system_v1, max_tokens)
+        LLM-->>AISvc: tool_calls
         AISvc->>API: GET /orgs/:orgId/ai-tools/... (Authorization: Bearer <token>)
         API->>DB: withTenant -> re-check membership (ai.use), pending message, budget
         API->>DB: Read-only query (<= 50 rows) + INSERT ai_tool_calls (counts only)
         API-->>AISvc: 200 { toolCallId, tool, data, truncated, notice }
+        AISvc->>AISvc: Strip control chars, cap AI_MAX_TOOL_RESULT_CHARS, wrap <tool_result>
     end
-    AISvc-->>API: Structured findings citing toolCallId (Phase 6b)
+    AISvc->>AISvc: Validate JSON + resolve citations (1 repair retry, else insufficient_evidence)
+    AISvc-->>API: 200 InvestigateResponse (answer, resolved_citations, tool_calls, usage)
 ```
 
 

@@ -34,6 +34,7 @@ export interface AppDependencies {
     | 'TRUST_PROXY'
   > & {
     RATE_LIMIT_LOGIN_MAX?: number;
+    RATE_LIMIT_GENERAL_MAX?: number;
     STORAGE_DIR?: string;
     MAX_UPLOAD_BYTES?: number;
     MAX_UPLOAD_LINES_HARD?: number;
@@ -64,6 +65,7 @@ export function createApp(deps: AppDependencies): Express {
     RATE_LIMIT_LOGIN_MAX: LOGIN_RATE_LIMIT_MAX,
   };
   const loginRateLimitMax = env.RATE_LIMIT_LOGIN_MAX ?? LOGIN_RATE_LIMIT_MAX;
+  const generalRateLimitMax = env.RATE_LIMIT_GENERAL_MAX ?? GENERAL_RATE_LIMIT_MAX;
   const fileStore = new LocalFileStore(env.STORAGE_DIR ?? './.storage');
   const maxUploadBytes = env.MAX_UPLOAD_BYTES ?? 52_428_800;
   const maxUploadLinesHard = env.MAX_UPLOAD_LINES_HARD ?? 400_000;
@@ -84,7 +86,7 @@ export function createApp(deps: AppDependencies): Express {
     ? noopMiddleware
     : rateLimit({
       windowMs: GENERAL_RATE_LIMIT_WINDOW_MS,
-      limit: GENERAL_RATE_LIMIT_MAX,
+      limit: generalRateLimitMax,
       standardHeaders: true,
       legacyHeaders: false,
       handler: (_req, _res, next) => {
