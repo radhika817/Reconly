@@ -198,7 +198,7 @@ export async function listTransactions(
      FROM transactions t
      JOIN data_sources ds ON ds.id = t.source_id AND ds.org_id = t.org_id
      WHERE ${clauses.join(' AND ')}
-     ORDER BY t.occurred_at DESC NULLS LAST, t.id DESC
+     ORDER BY t.occurred_at DESC, t.id DESC
      LIMIT $${limitIdx}`,
     params,
   );

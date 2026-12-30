@@ -32,12 +32,16 @@ const NORMALIZE_MAP: Record<string, string> = {
   'ISC License (ISCL)': 'ISC',
   'Mozilla Public License 2.0 (MPL 2.0)': 'MPL-2.0',
   'Python Software Foundation License': 'PSF-2.0',
+  PSFL: 'PSF-2.0',
 };
 
 function normalizeLicense(raw: string | undefined | null): string {
   if (!raw) return 'UNKNOWN';
   const trimmed = raw.trim().replace(/^\((.*)\)$/, '$1').trim();
   if (!trimmed || trimmed.toUpperCase() === 'UNKNOWN') return 'UNKNOWN';
+  if (trimmed.includes('Apache License, Version 2.0') || trimmed.startsWith('Apache License')) {
+    return 'Apache-2.0';
+  }
   return NORMALIZE_MAP[trimmed] ?? trimmed;
 }
 

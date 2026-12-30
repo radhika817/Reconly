@@ -12,7 +12,7 @@ import { assertQueueSchemaMigrated, createQueueClient } from './modules/jobs/job
 
 const env = loadEnv();
 const logger = createLogger(env.LOG_LEVEL);
-const pool = createPool(env.DATABASE_URL);
+const pool = createPool(env.DATABASE_URL, env.DB_POOL_MAX);
 const checkDb = createDbHealthCheck(pool);
 const boss = createQueueClient(env.DATABASE_URL);
 

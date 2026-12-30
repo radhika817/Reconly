@@ -15,6 +15,7 @@ describe('parseEnv', () => {
       NODE_ENV: 'development',
       PORT: 4000,
       DATABASE_URL: 'postgresql://reconly:password@localhost:5432/reconly',
+      DB_POOL_MAX: 10,
       LOG_LEVEL: 'info',
       WEB_ORIGIN: 'http://localhost:5173',
       SESSION_IDLE_MINUTES: 30,

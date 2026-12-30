@@ -12,6 +12,7 @@ export const envSchema = z.object({
       (val) => val.startsWith('postgres://') || val.startsWith('postgresql://'),
       'DATABASE_URL must be a valid postgres:// or postgresql:// connection string',
     ),
+  DB_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
   LOG_LEVEL: z
     .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
     .default('info'),

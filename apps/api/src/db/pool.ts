@@ -2,10 +2,10 @@ import { Pool } from 'pg';
 
 export type DbHealthCheck = () => Promise<boolean>;
 
-export function createPool(databaseUrl: string): Pool {
+export function createPool(databaseUrl: string, max = 10): Pool {
   return new Pool({
     connectionString: databaseUrl,
-    max: 10,
+    max,
     idleTimeoutMillis: 30_000,
     connectionTimeoutMillis: 5_000,
   });

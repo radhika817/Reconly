@@ -24,6 +24,8 @@ storage/
 .storage/
 volumes/
 samples/generated/
+load/results/
+backups/
 
 # E2E Playwright artifacts and reports
 tests/e2e/.artifacts/
