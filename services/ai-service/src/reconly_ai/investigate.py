@@ -10,7 +10,11 @@ from pydantic import ValidationError
 
 from reconly_ai.citation import validate_and_resolve_citations
 from reconly_ai.config import PROMPT_VERSION, Settings
-from reconly_ai.providers import LlmProvider
+from reconly_ai.providers import (
+    LlmProvider,
+    ProviderRequestError,
+    UnsupportedToolsError,
+)
 from reconly_ai.sanitize import format_tool_result_for_model, strip_control_chars
 from reconly_ai.schemas import (
     InvestigateRequest,
@@ -137,14 +141,47 @@ async def run_investigation(
         nonlocal total_in, total_out, calls_used, cap_hit
 
         while True:
-            llm_resp = await provider.complete(
-                messages=messages,
-                tools=TOOL_DEFINITIONS,
-                system=system_prompt,
-                max_tokens=settings.ai_max_output_tokens,
-            )
+            try:
+                llm_resp = await provider.complete(
+                    messages=messages,
+                    tools=TOOL_DEFINITIONS,
+                    system=system_prompt,
+                    max_tokens=settings.ai_max_output_tokens,
+                )
+            except UnsupportedToolsError:
+                return _insufficient_response(
+                    limitations=["this model does not support tool calling"],
+                    recorded_calls=recorded_calls,
+                    total_in=total_in,
+                    total_out=total_out,
+                    model_name=provider.model_name,
+                    started_at=started_at,
+                )
+            except ProviderRequestError as exc:
+                return _insufficient_response(
+                    limitations=[str(exc)],
+                    recorded_calls=recorded_calls,
+                    total_in=total_in,
+                    total_out=total_out,
+                    model_name=provider.model_name,
+                    started_at=started_at,
+                )
             total_in += llm_resp.usage.input_tokens
             total_out += llm_resp.usage.output_tokens
+
+            if (
+                not llm_resp.tool_calls
+                and calls_used == 0
+                and getattr(provider, "requires_tool_support", False)
+            ):
+                return _insufficient_response(
+                    limitations=["this model does not support tool calling"],
+                    recorded_calls=recorded_calls,
+                    total_in=total_in,
+                    total_out=total_out,
+                    model_name=provider.model_name,
+                    started_at=started_at,
+                )
 
             if llm_resp.tool_calls:
                 remaining = settings.ai_max_tool_calls - calls_used

@@ -92,7 +92,7 @@ export function renderMarkdown(resultsDir = RESULTS_DIR): string {
     '## Evidence Levels',
     '',
     '- **`recorded_replay`**: Deterministic CI replay using `FakeProvider` with scripted/recorded sequences. Verifies the investigation loop, citation resolver, repair retry, and scorer machinery only; **says nothing about real model quality**.',
-    '- **`live`**: Opt-in evaluation against a real Anthropic model (`AI_LIVE_EVAL=1` and `--yes`).',
+    '- **`live`**: Opt-in local evaluation against a real model (`AI_LIVE_EVAL=1` and `--yes`, using `openai_compatible` or optional `anthropic`). Live evaluation runs locally only; there is no paid-key CI workflow.',
     '- **`not measured`**: Any dimension without a measurement (e.g., live model scores before a live run, or cost without `eval/prices.json`).',
     '',
     '## Recorded Replay Results (`recorded_replay`)',

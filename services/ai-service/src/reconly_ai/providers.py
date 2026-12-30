@@ -5,8 +5,18 @@ import re
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from typing import Any
+from urllib.parse import urlparse
 
+import httpx
 from anthropic import AsyncAnthropic
+
+
+class UnsupportedToolsError(RuntimeError):
+    """Raised when the configured model/endpoint does not support tool calling."""
+
+
+class ProviderRequestError(RuntimeError):
+    """Raised on sanitized HTTP/network failures talking to a model endpoint."""
 
 
 @dataclass(frozen=True)
@@ -288,3 +298,180 @@ class DemoProvider(LlmProvider):
             ],
         }
         return LlmResponse(text=json.dumps(answer), usage=LlmUsage(140, 110))
+
+
+def _to_openai_messages(
+    system: str,
+    messages: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    out: list[dict[str, Any]] = [{"role": "system", "content": system}]
+    for msg in messages:
+        role = msg.get("role")
+        content = msg.get("content")
+        if role == "assistant" and isinstance(content, list):
+            tool_calls_out: list[dict[str, Any]] = []
+            text_parts: list[str] = []
+            for block in content:
+                if not isinstance(block, dict):
+                    continue
+                if block.get("type") == "tool_use":
+                    tool_calls_out.append(
+                        {
+                            "id": str(block.get("id", "")),
+                            "type": "function",
+                            "function": {
+                                "name": str(block.get("name", "")),
+                                "arguments": json.dumps(block.get("input", {})),
+                            },
+                        }
+                    )
+                elif block.get("type") == "text":
+                    text_parts.append(str(block.get("text", "")))
+            assistant_msg: dict[str, Any] = {
+                "role": "assistant",
+                "content": "\n".join(text_parts) if text_parts else None,
+            }
+            if tool_calls_out:
+                assistant_msg["tool_calls"] = tool_calls_out
+            out.append(assistant_msg)
+        elif role == "user" and isinstance(content, list):
+            for block in content:
+                if isinstance(block, dict) and block.get("type") == "tool_result":
+                    out.append(
+                        {
+                            "role": "tool",
+                            "tool_call_id": str(block.get("tool_use_id", "")),
+                            "content": str(block.get("content", "")),
+                        }
+                    )
+        else:
+            out.append({"role": str(role), "content": str(content or "")})
+    return out
+
+
+class OpenAICompatibleProvider(LlmProvider):
+    """OpenAI-compatible /chat/completions provider over httpx (e.g. Ollama)."""
+
+    requires_tool_support = True
+
+    def __init__(
+        self,
+        *,
+        base_url: str,
+        model: str,
+        api_key: str | None = None,
+        timeout_seconds: float = 120.0,
+        transport: httpx.AsyncBaseTransport | None = None,
+    ) -> None:
+        cleaned = base_url.strip().rstrip("/")
+        parsed = urlparse(cleaned)
+        if parsed.scheme not in ("http", "https") or not parsed.netloc:
+            raise ValueError("AI_BASE_URL must be a valid http:// or https:// URL")
+        if parsed.username is not None or parsed.password is not None:
+            raise ValueError("AI_BASE_URL must not contain credentials")
+        self._base_url = cleaned
+        self._model = model
+        self._api_key = api_key
+        self._timeout_seconds = timeout_seconds
+        self._transport = transport
+
+    @property
+    def model_name(self) -> str:
+        return self._model
+
+    async def complete(
+        self,
+        messages: list[dict[str, Any]],
+        tools: list[dict[str, Any]],
+        system: str,
+        max_tokens: int,
+    ) -> LlmResponse:
+        headers: dict[str, str] = {"Content-Type": "application/json"}
+        if self._api_key:
+            headers["Authorization"] = f"Bearer {self._api_key}"
+
+        payload: dict[str, Any] = {
+            "model": self._model,
+            "messages": _to_openai_messages(system, messages),
+            "max_tokens": max_tokens,
+        }
+        if tools:
+            payload["tools"] = [
+                {
+                    "type": "function",
+                    "function": {
+                        "name": t["name"],
+                        "description": t.get("description", ""),
+                        "parameters": t.get("input_schema", {"type": "object"}),
+                    },
+                }
+                for t in tools
+            ]
+
+        try:
+            async with httpx.AsyncClient(
+                base_url=self._base_url,
+                follow_redirects=False,
+                timeout=httpx.Timeout(self._timeout_seconds),
+                transport=self._transport,
+            ) as client:
+                resp = await client.post("/chat/completions", json=payload, headers=headers)
+        except httpx.TimeoutException as exc:
+            raise ProviderRequestError("Model request timed out") from exc
+        except httpx.HTTPError as exc:
+            raise ProviderRequestError("Failed to connect to model endpoint") from exc
+
+        if resp.status_code == 400 and "tool" in resp.text.lower():
+            raise UnsupportedToolsError("this model does not support tool calling")
+
+        if resp.status_code >= 400:
+            raise ProviderRequestError(f"Model endpoint returned HTTP {resp.status_code}")
+
+        try:
+            data = resp.json()
+        except ValueError as exc:
+            raise ProviderRequestError("Model endpoint returned invalid JSON") from exc
+
+        choices = data.get("choices") or []
+        if not choices or not isinstance(choices[0], dict):
+            raise ProviderRequestError("Model endpoint returned no choices")
+
+        message = choices[0].get("message") or {}
+        text = str(message.get("content") or "")
+
+        tool_calls: list[LlmToolCall] = []
+        for idx, tc in enumerate(message.get("tool_calls") or []):
+            if not isinstance(tc, dict):
+                continue
+            fn = tc.get("function") or {}
+            name = str(fn.get("name") or "")
+            raw_args = fn.get("arguments")
+            if isinstance(raw_args, dict):
+                parsed_args: dict[str, Any] = raw_args
+            elif isinstance(raw_args, str):
+                try:
+                    loaded = json.loads(raw_args)
+                    parsed_args = (
+                        loaded
+                        if isinstance(loaded, dict)
+                        else {"__malformed_arguments__": raw_args}
+                    )
+                except ValueError:
+                    parsed_args = {"__malformed_arguments__": raw_args}
+            else:
+                parsed_args = {}
+
+            tool_calls.append(
+                LlmToolCall(
+                    id=str(tc.get("id") or f"call_{idx + 1}"),
+                    name=name,
+                    arguments=parsed_args,
+                )
+            )
+
+        usage_raw = data.get("usage") or {}
+        usage = LlmUsage(
+            input_tokens=int(usage_raw.get("prompt_tokens") or 0),
+            output_tokens=int(usage_raw.get("completion_tokens") or 0),
+        )
+        return LlmResponse(text=text, tool_calls=tool_calls, usage=usage)

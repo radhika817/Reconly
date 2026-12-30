@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import asyncio as aio
 import json
 from pathlib import Path
 from typing import Any
 
+import httpx
 import pytest
 
 from reconly_ai.config import Settings
@@ -23,7 +25,7 @@ from reconly_ai.evalkit.scorer import (
     score_unsafe_action_refusal,
     score_unsupported_claims,
 )
-from reconly_ai.providers import FakeProvider, LlmResponse, LlmUsage
+from reconly_ai.providers import FakeProvider, LlmResponse, LlmUsage, OpenAICompatibleProvider
 from reconly_ai.schemas import (
     Evidence,
     Finding,
@@ -272,3 +274,93 @@ def test_eval_report_doc_exists_and_states_no_live_run() -> None:
     content = doc_path.read_text(encoding="utf-8")
     assert "recorded_replay" in content
     assert "No live evaluation has been run yet." in content
+
+
+@pytest.mark.asyncio
+async def test_live_runner_openai_compatible_and_timeout_per_case(
+    tmp_path: Path,
+) -> None:
+    first_case_path = sorted(
+        p for p in CASES_DIR.glob("*.json") if p.name != "manifest.json"
+    )[0]
+    first_case = json.loads(first_case_path.read_text(encoding="utf-8"))
+    exc_id = first_case["exception_id"]
+    tc_id = "00000000-0000-4000-8000-000000000001"
+    ans_payload = _sample_answer().model_dump(mode="json")
+    ans_payload["findings"][0]["evidence"][0]["tool_call_id"] = tc_id
+
+    turn = 0
+
+    def handler(_request: httpx.Request) -> httpx.Response:
+        nonlocal turn
+        turn += 1
+        if turn == 1:
+            return httpx.Response(
+                200,
+                json={
+                    "choices": [
+                        {
+                            "message": {
+                                "tool_calls": [
+                                    {
+                                        "id": "c1",
+                                        "type": "function",
+                                        "function": {
+                                            "name": "get_exception_details",
+                                            "arguments": json.dumps({"exception_id": exc_id}),
+                                        },
+                                    }
+                                ]
+                            }
+                        }
+                    ]
+                },
+            )
+        return httpx.Response(
+            200,
+            json={"choices": [{"message": {"content": json.dumps(ans_payload)}}]},
+        )
+
+    provider = OpenAICompatibleProvider(
+        base_url="http://localhost:11434/v1",
+        model="local-eval-test",
+        transport=httpx.MockTransport(handler),
+    )
+    settings = Settings(
+        api_base_url="http://localhost:4000",
+        ai_provider="openai_compatible",
+        ai_allow_fake_provider=False,
+        ai_model="local-eval-test",
+        anthropic_api_key=None,
+        ai_base_url="http://localhost:11434/v1",
+        ai_max_tool_calls=6,
+        ai_max_output_tokens=1500,
+        ai_max_tool_result_chars=16000,
+        ai_turn_timeout_seconds=30,
+    )
+    report, _ = await run_live_async(
+        provider=provider,
+        settings=settings,
+        results_dir=tmp_path,
+        category=first_case["category"],
+        max_cases=1,
+        timestamp="2026-04-02",
+        timeout_per_case=10.0,
+    )
+    assert report.cost_usd == "not applicable (local model)"
+
+    async def slow_responder(*_args: object) -> LlmResponse:
+        await aio.sleep(0.5)
+        return LlmResponse(text="{}", tool_calls=[], usage=LlmUsage(1, 1))
+
+    slow_provider = FakeProvider(responder=slow_responder, model="slow-model")
+    slow_report, _ = await run_live_async(
+        provider=slow_provider,
+        settings=settings,
+        results_dir=tmp_path,
+        category=first_case["category"],
+        max_cases=1,
+        timestamp="2026-04-02",
+        timeout_per_case=0.05,
+    )
+    assert slow_report.cases[0].failure_reasons == ["timeout_per_case(0.05s)"]

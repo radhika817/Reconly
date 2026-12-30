@@ -623,7 +623,12 @@ def test_scenarios_n_o_fastapi_endpoints_redaction_and_size_limit(
 
     health = client.get("/healthz")
     assert health.status_code == 200
-    assert health.json() == {"status": "ok", "provider": "fake", "prompt_version": "v1"}
+    assert health.json() == {
+        "status": "ok",
+        "provider": "fake",
+        "model": "fake-reconly-v1",
+        "prompt_version": "v1",
+    }
 
     with caplog.at_level(logging.INFO, logger="reconly_ai"):
         resp = client.post(

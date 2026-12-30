@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from typing import Literal
 from urllib.parse import urlparse
 
-ProviderKind = Literal["fake", "demo", "anthropic"]
+ProviderKind = Literal["fake", "demo", "openai_compatible", "anthropic"]
 PROMPT_VERSION = "v1"
 
 
@@ -24,6 +24,8 @@ class Settings:
     ai_turn_timeout_seconds: float
     ai_max_output_tokens: int
     ai_max_tool_result_chars: int
+    ai_base_url: str | None = None
+    ai_api_key: str | None = None
 
 
 def _parse_bool(raw: str | None, default: bool = False) -> bool:
@@ -71,19 +73,40 @@ def load_settings(env: dict[str, str] | None = None) -> Settings:
     if parsed_url.scheme not in ("http", "https") or not parsed_url.netloc:
         raise ConfigError("API_BASE_URL must be a valid http:// or https:// URL")
 
-    raw_provider = source.get("AI_PROVIDER", "anthropic").strip().lower()
-    if raw_provider not in ("fake", "demo", "anthropic"):
-        raise ConfigError("AI_PROVIDER must be 'fake', 'demo', or 'anthropic'")
+    raw_provider = source.get("AI_PROVIDER", "openai_compatible").strip().lower()
+    if raw_provider not in ("fake", "demo", "openai_compatible", "anthropic"):
+        raise ConfigError(
+            "AI_PROVIDER must be 'fake', 'demo', 'openai_compatible', or 'anthropic'"
+        )
     ai_provider: ProviderKind = (
-        "fake" if raw_provider == "fake" else "demo" if raw_provider == "demo" else "anthropic"
+        "fake"
+        if raw_provider == "fake"
+        else "demo"
+        if raw_provider == "demo"
+        else "openai_compatible"
+        if raw_provider == "openai_compatible"
+        else "anthropic"
     )
 
     allow_fake = _parse_bool(source.get("AI_ALLOW_FAKE_PROVIDER"), default=False)
     ai_model = (source.get("AI_MODEL") or "").strip() or None
     anthropic_api_key = (source.get("ANTHROPIC_API_KEY") or "").strip() or None
+    ai_api_key = (source.get("AI_API_KEY") or "").strip() or None
+    ai_base_url: str | None = None
 
     if ai_provider in ("fake", "demo") and not allow_fake:
         raise ConfigError(f"AI_PROVIDER={ai_provider} requires AI_ALLOW_FAKE_PROVIDER=true")
+
+    if ai_provider == "openai_compatible":
+        if not ai_model:
+            raise ConfigError("AI_MODEL is required when AI_PROVIDER=openai_compatible")
+        raw_base = source.get("AI_BASE_URL", "http://localhost:11434/v1").strip().rstrip("/")
+        parsed_base = urlparse(raw_base)
+        if parsed_base.scheme not in ("http", "https") or not parsed_base.netloc:
+            raise ConfigError("AI_BASE_URL must be a valid http:// or https:// URL")
+        if parsed_base.username is not None or parsed_base.password is not None:
+            raise ConfigError("AI_BASE_URL must not contain embedded credentials")
+        ai_base_url = raw_base
 
     if ai_provider == "anthropic":
         if not ai_model:
@@ -113,4 +136,6 @@ def load_settings(env: dict[str, str] | None = None) -> Settings:
             200,
             200000,
         ),
+        ai_base_url=ai_base_url,
+        ai_api_key=ai_api_key,
     )

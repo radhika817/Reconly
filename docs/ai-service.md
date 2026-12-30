@@ -9,12 +9,14 @@
 | Variable | Default | Notes |
 | --- | --- | --- |
 | `API_BASE_URL` | `http://localhost:4000` | Reconly API base URL; client rejects redirects and external hosts. |
-| `AI_PROVIDER` | `anthropic` | `anthropic`, `demo`, or `fake`. |
-| `AI_MODEL` | *(required for `anthropic`)* | Model ID passed to `AnthropicProvider`. No default in code. |
-| `ANTHROPIC_API_KEY` | *(required for `anthropic`)* | API key read by the Anthropic SDK. |
+| `AI_PROVIDER` | `openai_compatible` | `openai_compatible` (default), `demo`, `fake`, or optional `anthropic`. |
+| `AI_BASE_URL` | `http://localhost:11434/v1` | Base URL for `openai_compatible` (must be `http`/`https`, no credentials). |
+| `AI_MODEL` | *(required for `openai_compatible` / `anthropic`)* | Model ID passed to the provider. No default in code. |
+| `AI_API_KEY` | *(optional)* | Optional bearer key for `openai_compatible` (unused by Ollama; never logged). |
+| `ANTHROPIC_API_KEY` | *(optional)* | Only used if `AI_PROVIDER=anthropic` is explicitly chosen; inactive otherwise. |
 | `AI_ALLOW_FAKE_PROVIDER` | `false` | Must be `true` to start with `AI_PROVIDER=fake` or `AI_PROVIDER=demo`. |
 | `AI_MAX_TOOL_CALLS` | `8` | Max tool calls per turn (`1..50`). |
-| `AI_TURN_TIMEOUT_SECONDS` | `30` | Wall-clock timeout for the full turn (`0.05..300`). |
+| `AI_TURN_TIMEOUT_SECONDS` | `30` | Wall-clock timeout for the full turn (`0.05..300`). Recommended `120` for local models; set `AI_SERVICE_TIMEOUT_SECONDS=150` on the API. |
 | `AI_MAX_OUTPUT_TOKENS` | `2000` | Max tokens per model completion (`100..16000`). |
 | `AI_MAX_TOOL_RESULT_CHARS` | `20000` | Max serialized chars per tool result sent back to the model. |
 
@@ -32,7 +34,7 @@ API_BASE_URL=http://localhost:4000 AI_PROVIDER=fake AI_ALLOW_FAKE_PROVIDER=true 
 
 ## HTTP Contract
 
-- `GET /healthz` -> `{ "status": "ok", "provider": "anthropic|fake", "prompt_version": "v1" }`
+- `GET /healthz` -> `{ "status": "ok", "provider": "openai_compatible|anthropic|demo|fake", "model": "<model-name>", "prompt_version": "v1" }`
 - `POST /v1/investigate` (body <= 64 KiB, strict schema):
 
 ```json
@@ -110,4 +112,40 @@ When `AI_PROVIDER=anthropic` is enabled, the analyst's question text, sanitized 
 - **Budgets:** `AI_RATE_LIMIT_PER_USER_PER_MINUTE` (`6`), `AI_DAILY_TOKEN_BUDGET_PER_ORG` (`200000`), and `AI_MAX_PENDING_PER_USER` (`1`, with stale pending recovery after `AI_SERVICE_TIMEOUT_SECONDS + 30s`).
 - **Graceful absence:** When `AI_SERVICE_URL` is unset, unreachable, times out, or errors, the API marks the pending assistant message `failed` and returns `503 ai_unavailable` (or an SSE `error` event). Every non-AI feature continues working normally.
 - **DemoProvider (`AI_PROVIDER=demo` + `AI_ALLOW_FAKE_PROVIDER=true`):** Deterministic templated provider that calls `get_exception_details` and `get_related_transactions` and builds a cited `demo-scripted` response without an LLM key so local UI workflows can be exercised and tested end to end.
+
+## Run a Free Local Model
+
+Reconly's default provider is `openai_compatible`, which works with a local [Ollama](https://ollama.com) server with no API keys or paid subscriptions:
+
+1. **Install Ollama** from `ollama.com` and start the local server (`ollama serve`).
+2. **Pull a tool-capable model:** Check Ollama's model library for models tagged as supporting tool/function calling, then run:
+   ```bash
+   ollama pull <model>
+   ```
+   Smaller quantized models are weaker at strict JSON schema and citation adherence and may trigger more repair retries or `insufficient_evidence` responses.
+3. **Set environment variables:**
+   - On `services/ai-service`:
+     ```bash
+     AI_PROVIDER=openai_compatible
+     AI_BASE_URL=http://localhost:11434/v1
+     AI_MODEL=<model>
+     AI_TURN_TIMEOUT_SECONDS=120
+     API_BASE_URL=http://localhost:4000
+     ```
+   - On `apps/api` (`.env`):
+     ```bash
+     AI_SERVICE_URL=http://localhost:8001
+     AI_SERVICE_TIMEOUT_SECONDS=150
+     ```
+4. **Start everything:**
+   ```bash
+   # Terminal 1: AI service
+   cd services/ai-service && .venv/bin/uvicorn reconly_ai.main:get_app --factory --host 127.0.0.1 --port 8001
+   # Terminal 2: API + Worker + Web
+   npm run dev:api
+   npm run dev:worker
+   npm run dev:web
+   ```
+5. **Live evaluation (local only):** Live evaluation (`npm run ai:eval:live`) runs only locally against `openai_compatible` (or optional `anthropic`); there is no paid-key CI workflow.
+6. **Speed, quality & privacy:** On a machine without a dedicated GPU, local inference can take 30–120+ seconds per turn, which is why `AI_TURN_TIMEOUT_SECONDS=120` and `AI_SERVICE_TIMEOUT_SECONDS=150` are recommended for local use. With a local model, **no data leaves your machine**; with a hosted endpoint, questions and sanitized tool results leave the machine. `AnthropicProvider` remains an inactive optional adapter that does nothing unless `AI_PROVIDER=anthropic` and `ANTHROPIC_API_KEY` are explicitly set.
 

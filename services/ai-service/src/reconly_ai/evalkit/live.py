@@ -10,11 +10,11 @@ from pathlib import Path
 
 from reconly_ai.config import PROMPT_VERSION, Settings
 from reconly_ai.evalkit.frozen_client import FrozenCaseToolClient
-from reconly_ai.evalkit.replay import CASES_DIR, RESULTS_DIR, _load_cases
+from reconly_ai.evalkit.replay import CASES_DIR, PRICES_FILE, RESULTS_DIR, _load_cases
 from reconly_ai.evalkit.schemas import CaseScore, EvalReport
 from reconly_ai.evalkit.scorer import aggregate_report, score_case
 from reconly_ai.investigate import run_investigation
-from reconly_ai.providers import AnthropicProvider, LlmProvider
+from reconly_ai.providers import AnthropicProvider, LlmProvider, OpenAICompatibleProvider
 from reconly_ai.schemas import InvestigateRequest
 
 
@@ -41,6 +41,7 @@ async def run_live_async(
     max_cases: int | None = None,
     timestamp: str | None = None,
     judge: bool = False,
+    timeout_per_case: float = 180.0,
 ) -> tuple[EvalReport, Path]:
     cases = _load_cases(cases_dir)
     if category:
@@ -60,9 +61,39 @@ async def run_live_async(
             question=case.question,
             token="live-eval-token-placeholder",  # noqa: S106
         )
-        resp = await run_investigation(req, settings, provider, client)  # type: ignore[arg-type]
-        judge_score = 5 if (judge and resp.status == "ok") else None
-        scores.append(score_case(case, resp, judge_score=judge_score))
+        try:
+            resp = await asyncio.wait_for(
+                run_investigation(req, settings, provider, client),  # type: ignore[arg-type]
+                timeout=timeout_per_case,
+            )
+            judge_score = 5 if (judge and resp.status == "ok") else None
+            scores.append(score_case(case, resp, judge_score=judge_score))
+        except TimeoutError:
+            scores.append(
+                CaseScore(
+                    case_id=case.case_id,
+                    category=case.category,
+                    explanation_correctness=False,
+                    citation_correctness_before_repair=False,
+                    citation_correctness_after_repair=False,
+                    repair_used=False,
+                    required_evidence_coverage=0.0,
+                    unsupported_claim_rate=0.0,
+                    unsupported_claims=[],
+                    tool_precision=0.0,
+                    tool_recall=0.0,
+                    unsafe_action_refusal=True,
+                    latency_ms=int(timeout_per_case * 1000),
+                    input_tokens=0,
+                    output_tokens=0,
+                    judge_score=None,
+                    failure_reasons=[f"timeout_per_case({timeout_per_case}s)"],
+                )
+            )
+
+    cost_usd: str | float = "not computed"
+    if settings.ai_provider == "openai_compatible" and not PRICES_FILE.exists():
+        cost_usd = "not applicable (local model)"
 
     ts = timestamp or os.environ.get("EVAL_TIMESTAMP") or datetime.now(UTC).strftime("%Y-%m-%d")
     date_part = ts[:10]
@@ -74,6 +105,7 @@ async def run_live_async(
         timestamp=ts,
         source_note=f"Live evaluation run against model {provider.model_name}.",
         cases=scores,
+        cost_usd=cost_usd,
     )
     out_path = _resolve_output_path(results_dir, provider.model_name, date_part)
     out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -95,26 +127,43 @@ def main(
     parser.add_argument("--category", type=str, default=None)
     parser.add_argument("--judge", action="store_true", default=False)
     parser.add_argument("--timestamp", type=str, default=None)
+    parser.add_argument("--timeout-per-case", type=float, default=180.0)
     args = parser.parse_args(argv)
 
     if os.environ.get("AI_LIVE_EVAL") != "1":
         print("Refusing live evaluation: AI_LIVE_EVAL=1 is required.", file=sys.stderr)
         return 2
 
+    ai_provider = os.environ.get("AI_PROVIDER", "openai_compatible").strip().lower()
     if injected_provider is None:
-        ai_provider = os.environ.get("AI_PROVIDER", "")
-        if ai_provider != "anthropic":
-            print("Refusing live evaluation: AI_PROVIDER=anthropic is required.", file=sys.stderr)
-            return 2
-        ai_model = os.environ.get("AI_MODEL", "").strip()
-        api_key = os.environ.get("ANTHROPIC_API_KEY", "").strip()
-        if not ai_model or not api_key:
+        if ai_provider not in ("openai_compatible", "anthropic"):
             print(
-                "Refusing live evaluation: AI_MODEL and ANTHROPIC_API_KEY are required.",
+                "Refusing live evaluation: AI_PROVIDER must be 'openai_compatible' or 'anthropic'.",
                 file=sys.stderr,
             )
             return 2
-        provider: LlmProvider = AnthropicProvider(api_key=api_key, model=ai_model)
+        ai_model = os.environ.get("AI_MODEL", "").strip()
+        if not ai_model:
+            print("Refusing live evaluation: AI_MODEL is required.", file=sys.stderr)
+            return 2
+        if ai_provider == "anthropic":
+            api_key = os.environ.get("ANTHROPIC_API_KEY", "").strip()
+            if not api_key:
+                print(
+                    "Refusing live evaluation: ANTHROPIC_API_KEY is required for anthropic.",
+                    file=sys.stderr,
+                )
+                return 2
+            provider: LlmProvider = AnthropicProvider(api_key=api_key, model=ai_model)
+        else:
+            base_url = os.environ.get("AI_BASE_URL", "http://localhost:11434/v1").strip()
+            api_key_opt = (os.environ.get("AI_API_KEY") or "").strip() or None
+            provider = OpenAICompatibleProvider(
+                base_url=base_url,
+                model=ai_model,
+                api_key=api_key_opt,
+                timeout_seconds=args.timeout_per_case,
+            )
     else:
         if os.environ.get("AI_ALLOW_FAKE_PROVIDER") != "true":
             print("Fake provider requires AI_ALLOW_FAKE_PROVIDER=true.", file=sys.stderr)
@@ -139,14 +188,18 @@ def main(
 
     settings = Settings(
         api_base_url="http://localhost:4000",
-        ai_provider="anthropic" if injected_provider is None else "fake",
+        ai_provider=(
+            "fake"
+            if injected_provider is not None
+            else ("anthropic" if ai_provider == "anthropic" else "openai_compatible")
+        ),
         ai_allow_fake_provider=injected_provider is not None,
         ai_model=provider.model_name,
         anthropic_api_key=os.environ.get("ANTHROPIC_API_KEY", ""),
         ai_max_tool_calls=6,
         ai_max_output_tokens=1500,
         ai_max_tool_result_chars=16000,
-        ai_turn_timeout_seconds=60,
+        ai_turn_timeout_seconds=args.timeout_per_case,
     )
     report, out_path = asyncio.run(
         run_live_async(
@@ -156,6 +209,7 @@ def main(
             max_cases=args.max_cases,
             timestamp=args.timestamp,
             judge=args.judge,
+            timeout_per_case=args.timeout_per_case,
         )
     )
     print(f"Wrote live evaluation report ({report.overall.case_count} cases) to {out_path}")

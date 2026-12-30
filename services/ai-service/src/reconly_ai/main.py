@@ -13,7 +13,13 @@ from pydantic import ValidationError
 
 from reconly_ai.config import PROMPT_VERSION, Settings, load_settings
 from reconly_ai.investigate import run_investigation
-from reconly_ai.providers import AnthropicProvider, DemoProvider, FakeProvider, LlmProvider
+from reconly_ai.providers import (
+    AnthropicProvider,
+    DemoProvider,
+    FakeProvider,
+    LlmProvider,
+    OpenAICompatibleProvider,
+)
 from reconly_ai.schemas import InvestigateRequest, InvestigateResponse
 from reconly_ai.tools import ApiToolClient
 
@@ -35,6 +41,15 @@ def _log_json(logger: logging.Logger, event: dict[str, Any]) -> None:
 
 
 def build_provider(settings: Settings) -> LlmProvider:
+    if settings.ai_provider == "openai_compatible":
+        assert settings.ai_base_url is not None
+        assert settings.ai_model is not None
+        return OpenAICompatibleProvider(
+            base_url=settings.ai_base_url,
+            model=settings.ai_model,
+            api_key=settings.ai_api_key,
+            timeout_seconds=settings.ai_turn_timeout_seconds,
+        )
     if settings.ai_provider == "anthropic":
         assert settings.ai_model is not None
         assert settings.anthropic_api_key is not None
@@ -117,6 +132,7 @@ def create_app(
         return {
             "status": "ok",
             "provider": cfg.ai_provider,
+            "model": llm.model_name,
             "prompt_version": PROMPT_VERSION,
         }
 

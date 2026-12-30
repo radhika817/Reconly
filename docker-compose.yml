@@ -28,8 +28,10 @@ services:
     profiles: ['ai']
     environment:
       API_BASE_URL: ${API_BASE_URL:-http://host.docker.internal:4000}
-      AI_PROVIDER: ${AI_PROVIDER:-anthropic}
+      AI_PROVIDER: ${AI_PROVIDER:-openai_compatible}
+      AI_BASE_URL: ${AI_BASE_URL:-http://host.docker.internal:11434/v1}
       AI_MODEL: ${AI_MODEL:-}
+      AI_API_KEY: ${AI_API_KEY:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       AI_ALLOW_FAKE_PROVIDER: ${AI_ALLOW_FAKE_PROVIDER:-false}
       AI_MAX_TOOL_CALLS: ${AI_MAX_TOOL_CALLS:-8}
