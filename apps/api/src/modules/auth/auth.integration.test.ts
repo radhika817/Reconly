@@ -1,5 +1,6 @@
 import { Writable } from 'node:stream';
 import { can, DEFAULT_RULE_SET, ROLES, type Action, type Role } from '@reconly/shared';
+import { ROUTE_POLICY, normalizeRoutePath } from '../../http/route-policy.js';
 import { Pool } from 'pg';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -464,6 +465,12 @@ describe('Auth, CSRF, Lockout, Tenancy & RBAC integration (reconly_test)', () =>
       },
       {
         method: 'get',
+        pathTemplate: '/api/v1/orgs/:orgId/sources/00000000-0000-4000-8000-000000000099/mapping-profiles/00000000-0000-4000-8000-000000000099',
+        action: 'data.view',
+        expectedSuccessStatus: 404,
+      },
+      {
+        method: 'get',
         pathTemplate: '/api/v1/orgs/:orgId/imports/00000000-0000-4000-8000-000000000099/mapping',
         action: 'data.view',
         expectedSuccessStatus: 404,
@@ -685,6 +692,20 @@ describe('Auth, CSRF, Lockout, Tenancy & RBAC integration (reconly_test)', () =>
         body: () => ({ kind: 'exceptions', params: {} }),
       },
     ];
+
+    const coveredMap = new Map(
+      endpoints.map((e) => [
+        `${e.method.toUpperCase()} ${normalizeRoutePath(e.pathTemplate.replace(/00000000-0000-4000-8000-000000000099/g, ':param'))}`,
+        e.action,
+      ]),
+    );
+    for (const policy of ROUTE_POLICY) {
+      if (policy.category !== 'org_scoped') continue;
+      const key = `${policy.method} ${normalizeRoutePath(policy.path)}`;
+      expect(coveredMap.get(key), `RBAC matrix missing or mismatched for ${key}`).toBe(
+        policy.permission,
+      );
+    }
 
     for (const endpoint of endpoints) {
       const acmePath = endpoint.pathTemplate.replace(':orgId', acmeId);

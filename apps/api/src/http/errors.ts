@@ -69,6 +69,24 @@ export function errorHandler(err: unknown, req: Request, res: Response, _next: N
     return;
   }
 
+  if (
+    typeof err === 'object' &&
+    err !== null &&
+    ((err as { type?: string }).type === 'entity.too.large' ||
+      (err as { status?: number }).status === 413)
+  ) {
+    const body: ProblemDetails = {
+      type: 'https://reconly.dev/problems/payload_too_large',
+      title: 'Payload Too Large',
+      status: 413,
+      detail: 'Request body exceeds maximum allowed size',
+      code: 'payload_too_large',
+      request_id: requestId,
+    };
+    res.status(413).type('application/problem+json').json(body);
+    return;
+  }
+
   if (err instanceof SyntaxError && 'body' in err) {
     const body: ProblemDetails = {
       type: 'https://reconly.dev/problems/invalid_json',

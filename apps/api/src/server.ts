@@ -72,6 +72,19 @@ async function main(): Promise<void> {
 
   server = app.listen(env.PORT, () => {
     logger.info({ port: env.PORT, env: env.NODE_ENV }, 'Reconly API listening');
+    logger.info(
+      {
+        store: 'in-memory (express-rate-limit)',
+        generalMaxPerMin: env.RATE_LIMIT_GENERAL_MAX ?? 300,
+        loginMaxPer15Min: env.RATE_LIMIT_LOGIN_MAX ?? 10,
+        importUploadMaxPerHour: 20,
+        mappingCheckMaxPerMin: 60,
+        exportCreateMaxPerHour: 20,
+        aiToolsMaxPerMin: 30,
+        aiChatMaxPerMinDbBacked: env.AI_RATE_LIMIT_PER_USER_PER_MINUTE ?? 6,
+      },
+      'Active rate limiter settings',
+    );
   });
 }
 

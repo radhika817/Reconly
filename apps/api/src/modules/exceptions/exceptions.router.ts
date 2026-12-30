@@ -291,8 +291,8 @@ export function createExceptionsRouter(deps: {
   }) {
     router.post(
       options.path,
-      requirePermission(options.permission),
       deps.csrfMiddleware,
+      requirePermission(options.permission),
       async (req, res, next) => {
         try {
           const tenant = req.tenant!;

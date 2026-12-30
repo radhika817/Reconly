@@ -31,6 +31,7 @@ jobs:
           npm run build
           npm run lint
           npm run typecheck
+          npm run security:scan-secrets
           npm test
 
       - name: Setup AI service venv and run deterministic checks + recorded replay
@@ -38,4 +39,16 @@ jobs:
           npm run ai:setup
           npm run ai:check
           npm run ai:eval:report -- --check
+
+      # Non-blocking informational dependency audits (documented in docs/security-review.md)
+      - name: Node dependency audit (informational)
+        continue-on-error: true
+        run: npm audit --omit=dev --audit-level=high
+
+      - name: Python dependency audit (informational)
+        continue-on-error: true
+        run: |
+          cd services/ai-service
+          .venv/bin/pip install pip-audit
+          .venv/bin/pip-audit
 

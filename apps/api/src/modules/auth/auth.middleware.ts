@@ -89,7 +89,11 @@ export function requireSession(deps: {
   const getNow = deps.now ?? (() => new Date());
   const idleMs = deps.idleMinutes * 60_000;
 
-  return async (req: Request, _res: Response, next: NextFunction): Promise<void> => {
+  return async function requireSessionMiddleware(
+    req: Request,
+    _res: Response,
+    next: NextFunction,
+  ): Promise<void> {
     try {
       const cookies = req.cookies as Record<string, unknown> | undefined;
       const rawToken = typeof cookies?.[SESSION_COOKIE_NAME] === 'string'
@@ -198,7 +202,11 @@ export function csrfProtection(allowedOrigin: string) {
 }
 
 export function requireOrgMembership(pool: Pool) {
-  return async (req: Request, _res: Response, next: NextFunction): Promise<void> => {
+  return async function requireOrgMembershipMiddleware(
+    req: Request,
+    _res: Response,
+    next: NextFunction,
+  ): Promise<void> {
     try {
       const auth = req.auth;
       if (!auth) {
@@ -255,7 +263,11 @@ export function requireOrgMembership(pool: Pool) {
 }
 
 export function requirePermission(action: Action) {
-  return (req: Request, _res: Response, next: NextFunction): void => {
+  const middleware = function requirePermissionMiddleware(
+    req: Request,
+    _res: Response,
+    next: NextFunction,
+  ): void {
     const tenant = req.tenant;
     if (!tenant) {
       next(
@@ -283,4 +295,6 @@ export function requirePermission(action: Action) {
 
     next();
   };
+  (middleware as { requiredPermission?: Action }).requiredPermission = action;
+  return middleware;
 }

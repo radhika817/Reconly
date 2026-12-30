@@ -89,3 +89,11 @@ Append-only tables must have `UPDATE`, `DELETE`, and `TRUNCATE` revoked from `re
 - [x] `decisions` (Migration `014`)
 - [x] `ai_tool_calls` (Migration `017`)
 
+## Cross-Tenant Privileged Functions (`SECURITY DEFINER`)
+
+The following owner-owned `SECURITY DEFINER` functions (with `SET search_path = pg_catalog, public`, no dynamic SQL, `REVOKE ALL FROM PUBLIC`, `GRANT EXECUTE TO reconly_app`) are the **only** cross-tenant read/write surface in `public`:
+
+- `public.cleanup_idempotency_keys(older_than interval, max_rows int) -> int` (Migration `018_cleanup.sql`): deletes at most `max_rows` (`1..5000`) `idempotency_keys` rows older than `older_than`.
+- `public.list_expired_exports(max_rows int) -> TABLE(id uuid, org_id uuid, storage_key text)` (Migration `018_cleanup.sql`): lists up to `max_rows` (`1..5000`) succeeded exports past `expires_at` so the worker can expire each inside `withTenant`.
+
+

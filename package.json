@@ -28,6 +28,8 @@
     "db:status": "tsx scripts/db-status.ts",
     "db:seed": "tsx scripts/db-seed.ts",
     "demo:load": "tsx scripts/dev-load-demo-data.ts",
+    "perf:export": "tsx scripts/perf-export.ts",
+    "security:scan-secrets": "tsx scripts/scan-secrets.ts",
     "ai:tools:demo": "tsx scripts/dev-ai-tools-demo.ts",
     "ai:schemas:export": "tsx scripts/export-ai-tool-schemas.ts",
     "ai:fixtures:export": "tsx scripts/export-ai-fixtures.ts",

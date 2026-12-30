@@ -7,6 +7,7 @@ import { loadEnv } from './config/env.js';
 import { createPool } from './db/pool.js';
 import { withTenant } from './db/tenant.js';
 import { createLogger } from './http/logger.js';
+import { runMaintenanceCleanup } from './modules/jobs/cleanup.job.js';
 import { sanitizeJobError } from './modules/jobs/jobs.errors.js';
 import { createDbProgressTracker } from './modules/jobs/jobs.progress.js';
 import { assertQueueSchemaMigrated, createQueueClient } from './modules/jobs/jobs.queue.js';
@@ -37,10 +38,11 @@ export async function startWorker(deps: {
 }): Promise<WorkerHandle> {
   await assertQueueSchemaMigrated(deps.pool);
 
+  const fileStore = deps.fileStore ?? new LocalFileStore('./.storage');
   const registry = createJobRegistry({
     includeSystemTestJobs: deps.includeSystemTestJobs,
     pool: deps.pool,
-    fileStore: deps.fileStore ?? new LocalFileStore('./.storage'),
+    fileStore,
     previewMaxBytes: deps.previewMaxBytes ?? 1_048_576,
     maxImportRows: deps.maxImportRows ?? 200_000,
     exportTtlHours: deps.exportTtlHours ?? 24,
@@ -57,6 +59,24 @@ export async function startWorker(deps: {
   for (const [type, def] of registry.entries()) {
     await registerJobWorker(boss, deps.pool, deps.logger, type, def, deps.concurrency);
   }
+
+  await boss.work(
+    'maintenance.cleanup',
+    { localConcurrency: 1, batchSize: 1 },
+    async () => {
+      await runMaintenanceCleanup({
+        pool: deps.pool,
+        fileStore: fileStore instanceof LocalFileStore ? fileStore : new LocalFileStore('./.storage'),
+        logger: deps.logger,
+      });
+    },
+  );
+  await boss.schedule(
+    'maintenance.cleanup',
+    '15 3 * * *',
+    {},
+    { tz: 'UTC', singletonKey: 'maintenance.cleanup.daily' },
+  );
 
   let stopped = false;
   async function stop(): Promise<void> {

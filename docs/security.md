@@ -91,6 +91,24 @@ Pino is configured to redact `req.headers.cookie`, `req.headers.authorization`, 
 - **AI service isolation & startup guards (Phase 6b):** `services/ai-service` has no database credentials or `AI_TOKEN_SECRET`, disables HTTP redirects, restricts outbound calls to `API_BASE_URL`, enforces `AI_ALLOW_FAKE_PROVIDER=true` before `fake` or `demo` can be used, and never logs tokens, questions, tool results, or answers. In `NODE_ENV=production`, the API refuses to start if `AI_TOKEN_SECRET` is a `local-dev` placeholder. `RATE_LIMIT_GENERAL_MAX` (default `300`) is configurable for isolated test environments.
 - **AI chat endpoint, storage, visibility & budgets (Phase 6c):** `POST` and `GET /api/v1/orgs/:orgId/exceptions/:id/ai/messages` require `ai.use` (`admin`, `analyst`, `reviewer`; `auditor` receives `403`), CSRF on `POST`, and org membership (`404` otherwise). Analyst question text is stored only in `ai_messages.content` (never in `audit_events` or logs beyond `textLength`). Conversation history is scoped to the calling user (`ai_sessions.user_id = tenant.userId`); admins do not read other users' AI sessions in v1. The API re-verifies every cited `tool_call_id` against `ai_tool_calls` before marking an assistant message `complete`, enforces `AI_RATE_LIMIT_PER_USER_PER_MINUTE`, `AI_DAILY_TOKEN_BUDGET_PER_ORG`, and `AI_MAX_PENDING_PER_USER`, and degrades to `503 ai_unavailable` when `AI_SERVICE_URL` is unset or unreachable.
 
+## Maintenance Cleanup & Cross-Tenant Surface (Phase 7a)
+
+- **Only cross-tenant read/write surface:** `public.cleanup_idempotency_keys(older_than interval, max_rows int)` and `public.list_expired_exports(max_rows int)` (Migration `018_cleanup.sql`). Both are `SECURITY DEFINER`, owned by the database owner, use `SET search_path = pg_catalog, public`, contain zero dynamic SQL, accept no `org_id` or `id` parameters, enforce `max_rows` in `1..5000`, and are executable only by `reconly_app`.
+- **Daily scheduled cleanup:** `maintenance.cleanup` runs daily at `03:15 UTC` via `pg-boss` (`singletonKey: 'maintenance.cleanup.daily'`) to expire old exports (updating inside `withTenant`, deleting stored export files, writing `export.expired` audit events), purge `idempotency_keys` > 24h, purge revoked/expired `sessions` > 7d, and remove `STORAGE_DIR/tmp` and unreferenced `STORAGE_DIR/exports` files > 24h old. `STORAGE_DIR/imports` is never touched.
+
+## Reverse Proxy CSP & Security Headers (Phase 8 Target)
+
+The reverse proxy serving the `apps/web` SPA in Phase 8 must emit the following headers:
+
+```text
+Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self' data:; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'
+X-Content-Type-Options: nosniff
+Referrer-Policy: strict-origin-when-cross-origin
+X-Frame-Options: DENY
+```
+
+> Note: `style-src 'self' 'unsafe-inline'` is currently required only if third-party/runtime inline style attributes are present; scripts remain strictly `script-src 'self'` with zero inline scripts.
+
 ## Not Yet Implemented
 
 - Multi-factor authentication (MFA)
