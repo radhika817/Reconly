@@ -1,0 +1,45 @@
+{
+  "source": "synthetic_scripted",
+  "case_id": "missing_in_gateway-03",
+  "model": "recorded-replay-fake",
+  "turns": [
+    {
+      "text": "",
+      "tool_calls": [
+        {
+          "id": "call_1",
+          "name": "get_exception_details",
+          "arguments": {
+            "exception_id": "00000000-0000-4000-8000-000000000002"
+          }
+        },
+        {
+          "id": "call_2",
+          "name": "get_related_transactions",
+          "arguments": {
+            "exception_id": "00000000-0000-4000-8000-000000000002"
+          }
+        },
+        {
+          "id": "call_3",
+          "name": "get_matching_rule_explanation",
+          "arguments": {
+            "exception_id": "00000000-0000-4000-8000-000000000002"
+          }
+        }
+      ],
+      "usage": {
+        "input_tokens": 180,
+        "output_tokens": 45
+      }
+    },
+    {
+      "text": "{\"summary\": \"MISSING_IN_GATEWAY exception for reference BNK-XKMD3V. The bank entry is missing in gateway records with no matching gateway payment.\", \"findings\": [{\"claim\": \"Exception 00000000-0000-4000-8000-000000000002 has outcome MISSING_IN_GATEWAY with expected 0 INR, observed 219151 INR, and diff 219151 INR.\", \"evidence\": [{\"tool_call_id\": \"00000000-0000-4000-8000-000000000001\", \"field\": \"data.outcome\"}, {\"tool_call_id\": \"00000000-0000-4000-8000-000000000001\", \"field\": \"data.amounts.expectedMinor\"}, {\"tool_call_id\": \"00000000-0000-4000-8000-000000000001\", \"field\": \"data.amounts.observedMinor\"}]}, {\"claim\": \"Rule stage5.missing_in_gateway at stage 5 evaluated transaction reference BNK-XKMD3V for amount 219151 INR.\", \"evidence\": [{\"tool_call_id\": \"00000000-0000-4000-8000-000000000003\", \"field\": \"data.ruleId\"}, {\"tool_call_id\": \"00000000-0000-4000-8000-000000000002\", \"field\": \"data.transactions[0].amountMinor\"}]}], \"possible_causes\": [{\"cause\": \"The bank entry is missing in gateway records with no matching gateway payment.\", \"likelihood\": \"high\", \"supporting_findings\": [0, 1]}], \"next_steps\": [\"Review the linked gateway and bank records in Reconly and verify supporting settlement details before taking human action.\"], \"draft_note\": \"Investigated MISSING_IN_GATEWAY (BNK-XKMD3V): expected 0 INR, observed 219151 INR.\", \"limitations\": []}",
+      "tool_calls": [],
+      "usage": {
+        "input_tokens": 320,
+        "output_tokens": 140
+      }
+    }
+  ]
+}

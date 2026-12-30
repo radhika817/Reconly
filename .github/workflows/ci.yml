@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  node-and-ai-replay:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+
+      - name: Install Node dependencies
+        run: npm ci
+
+      - name: Build, lint, typecheck, and Node tests
+        run: |
+          npm run build
+          npm run lint
+          npm run typecheck
+          npm test
+
+      - name: Setup AI service venv and run deterministic checks + recorded replay
+        run: |
+          npm run ai:setup
+          npm run ai:check
+          npm run ai:eval:report -- --check
+

@@ -84,6 +84,7 @@ function buildInvalidResponseFallback(
     model,
     prompt_version: promptVersion,
     latency_ms: Math.max(0, rawLatencyMs),
+    repair_used: false,
   };
 }
 

@@ -98,3 +98,4 @@ class InvestigateResponse(StrictModel):
     model: str
     prompt_version: str
     latency_ms: int = Field(ge=0)
+    repair_used: bool = False

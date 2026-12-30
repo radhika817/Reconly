@@ -1,0 +1,45 @@
+{
+  "source": "synthetic_scripted",
+  "case_id": "late_settlement-03",
+  "model": "recorded-replay-fake",
+  "turns": [
+    {
+      "text": "",
+      "tool_calls": [
+        {
+          "id": "call_1",
+          "name": "get_exception_details",
+          "arguments": {
+            "exception_id": "00000000-0000-4000-8000-000000000002"
+          }
+        },
+        {
+          "id": "call_2",
+          "name": "get_related_transactions",
+          "arguments": {
+            "exception_id": "00000000-0000-4000-8000-000000000002"
+          }
+        },
+        {
+          "id": "call_3",
+          "name": "get_matching_rule_explanation",
+          "arguments": {
+            "exception_id": "00000000-0000-4000-8000-000000000002"
+          }
+        }
+      ],
+      "usage": {
+        "input_tokens": 180,
+        "output_tokens": 45
+      }
+    },
+    {
+      "text": "{\"summary\": \"PENDING_OR_DELAYED exception for reference PAY-000079-ESUE. The transaction is pending settlement due to bank clearing cut-off and settlement window delay.\", \"findings\": [{\"claim\": \"Exception 00000000-0000-4000-8000-000000000002 has outcome PENDING_OR_DELAYED with expected 3984093 INR, observed 0 INR, and diff -3984093 INR.\", \"evidence\": [{\"tool_call_id\": \"00000000-0000-4000-8000-000000000001\", \"field\": \"data.outcome\"}, {\"tool_call_id\": \"00000000-0000-4000-8000-000000000001\", \"field\": \"data.amounts.expectedMinor\"}, {\"tool_call_id\": \"00000000-0000-4000-8000-000000000001\", \"field\": \"data.amounts.observedMinor\"}]}, {\"claim\": \"Rule stage5.pending_or_delayed at stage 5 evaluated transaction reference PAY-000079-ESUE for amount 3984093 INR.\", \"evidence\": [{\"tool_call_id\": \"00000000-0000-4000-8000-000000000003\", \"field\": \"data.ruleId\"}, {\"tool_call_id\": \"00000000-0000-4000-8000-000000000002\", \"field\": \"data.transactions[0].amountMinor\"}]}], \"possible_causes\": [{\"cause\": \"The transaction is pending settlement due to bank clearing cut-off and settlement window delay.\", \"likelihood\": \"high\", \"supporting_findings\": [0, 1]}], \"next_steps\": [\"Review the linked gateway and bank records in Reconly and verify supporting settlement details before taking human action.\"], \"draft_note\": \"Investigated PENDING_OR_DELAYED (PAY-000079-ESUE): expected 3984093 INR, observed 0 INR.\", \"limitations\": []}",
+      "tool_calls": [],
+      "usage": {
+        "input_tokens": 320,
+        "output_tokens": 140
+      }
+    }
+  ]
+}

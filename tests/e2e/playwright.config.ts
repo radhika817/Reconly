@@ -16,6 +16,7 @@ const apiHealthUrl = `http://localhost:${apiPort}/api/v1/health`;
 export default defineConfig({
   testDir: __dirname,
   outputDir: path.join(__dirname, '.artifacts'),
+  globalSetup: path.join(__dirname, 'global-setup.ts'),
   fullyParallel: false,
   workers: 1,
   retries: 0,
@@ -53,7 +54,7 @@ export default defineConfig({
     {
       command: 'npm run dev:web',
       cwd: rootDir,
-      url: webOrigin,
+      url: `${webOrigin}/api/v1/health`,
       reuseExistingServer: true,
       timeout: 30_000,
       env: {

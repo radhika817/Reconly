@@ -1,0 +1,46 @@
+{
+  "source": "synthetic_scripted",
+  "case_id": "amount_mismatch-01",
+  "model": "recorded-replay-fake",
+  "turns": [
+    {
+      "text": "",
+      "tool_calls": [
+        {
+          "id": "call_1",
+          "name": "get_exception_details",
+          "arguments": {
+            "exception_id": "00000000-0000-4000-8000-000000000002"
+          }
+        },
+        {
+          "id": "call_2",
+          "name": "get_related_transactions",
+          "arguments": {
+            "exception_id": "00000000-0000-4000-8000-000000000002"
+          }
+        },
+        {
+          "id": "call_3",
+          "name": "get_matching_rule_explanation",
+          "arguments": {
+            "exception_id": "00000000-0000-4000-8000-000000000002"
+          }
+        }
+      ],
+      "usage": {
+        "input_tokens": 180,
+        "output_tokens": 45
+      }
+    },
+    {
+      "text": "{\"summary\": \"There is an amount discrepancy.\", \"findings\": [], \"possible_causes\": [{\"cause\": \"Amount discrepancy.\", \"likelihood\": \"high\", \"supporting_findings\": []}], \"next_steps\": [\"Review the linked gateway and bank records in Reconly and verify supporting settlement details before taking human action.\"], \"draft_note\": \"Amount mismatch noted.\", \"limitations\": []}",
+      "tool_calls": [],
+      "usage": {
+        "input_tokens": 320,
+        "output_tokens": 140
+      }
+    }
+  ],
+  "expected_failure": "missing_evidence"
+}

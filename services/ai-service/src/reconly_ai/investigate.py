@@ -73,6 +73,7 @@ def _insufficient_response(
     model_name: str,
     started_at: float,
     summary_text: str = "Insufficient validated evidence to produce a reliable explanation.",
+    repair_used: bool = False,
 ) -> InvestigateResponse:
     safe_limitations = [strip_control_chars(lim)[:300] for lim in limitations[:10]]
     return InvestigateResponse(
@@ -101,6 +102,7 @@ def _insufficient_response(
         model=model_name,
         prompt_version=PROMPT_VERSION,
         latency_ms=max(0, int((time.monotonic() - started_at) * 1000)),
+        repair_used=repair_used,
     )
 
 
@@ -244,8 +246,10 @@ async def run_investigation(
             break
 
         # Validate & allow 1 repair retry
+        repair_used = False
         answer, resolved, errors = _parse_and_validate_answer(candidate_text, recorded_calls)
         if answer is None:
+            repair_used = True
             repair_prompt = (
                 "Your previous response failed validation:\n- "
                 + "\n- ".join(errors)
@@ -277,6 +281,7 @@ async def run_investigation(
                 total_out=total_out,
                 model_name=provider.model_name,
                 started_at=started_at,
+                repair_used=repair_used,
             )
 
         if cap_hit and not any(
@@ -309,6 +314,7 @@ async def run_investigation(
             model=provider.model_name,
             prompt_version=PROMPT_VERSION,
             latency_ms=max(0, int((time.monotonic() - started_at) * 1000)),
+            repair_used=repair_used,
         )
 
     try:

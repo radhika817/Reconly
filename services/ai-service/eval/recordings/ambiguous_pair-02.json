@@ -1,0 +1,45 @@
+{
+  "source": "synthetic_scripted",
+  "case_id": "ambiguous_pair-02",
+  "model": "recorded-replay-fake",
+  "turns": [
+    {
+      "text": "",
+      "tool_calls": [
+        {
+          "id": "call_1",
+          "name": "get_exception_details",
+          "arguments": {
+            "exception_id": "00000000-0000-4000-8000-000000000002"
+          }
+        },
+        {
+          "id": "call_2",
+          "name": "get_related_transactions",
+          "arguments": {
+            "exception_id": "00000000-0000-4000-8000-000000000002"
+          }
+        },
+        {
+          "id": "call_3",
+          "name": "get_matching_rule_explanation",
+          "arguments": {
+            "exception_id": "00000000-0000-4000-8000-000000000002"
+          }
+        }
+      ],
+      "usage": {
+        "input_tokens": 180,
+        "output_tokens": 45
+      }
+    },
+    {
+      "text": "{\"summary\": \"AMBIGUOUS exception for reference N/A. Multiple ambiguous candidate records matched the amount and date window, so the engine cannot pick one.\", \"findings\": [{\"claim\": \"Exception 00000000-0000-4000-8000-000000000002 has outcome AMBIGUOUS with expected 0 INR, observed 0 INR, and diff 0 INR.\", \"evidence\": [{\"tool_call_id\": \"00000000-0000-4000-8000-000000000001\", \"field\": \"data.outcome\"}, {\"tool_call_id\": \"00000000-0000-4000-8000-000000000001\", \"field\": \"data.amounts.expectedMinor\"}, {\"tool_call_id\": \"00000000-0000-4000-8000-000000000001\", \"field\": \"data.amounts.observedMinor\"}]}, {\"claim\": \"Rule stage2.amount_date_window at stage 2 evaluated transaction reference N/A for amount 121900 INR. Related record PAY-000095-B-XR1 has amount 121900.\", \"evidence\": [{\"tool_call_id\": \"00000000-0000-4000-8000-000000000003\", \"field\": \"data.ruleId\"}, {\"tool_call_id\": \"00000000-0000-4000-8000-000000000002\", \"field\": \"data.transactions[0].amountMinor\"}, {\"tool_call_id\": \"00000000-0000-4000-8000-000000000002\", \"field\": \"data.transactions[1].amountMinor\"}]}], \"possible_causes\": [{\"cause\": \"Multiple ambiguous candidate records matched the amount and date window, so the engine cannot pick one.\", \"likelihood\": \"high\", \"supporting_findings\": [0, 1]}], \"next_steps\": [\"Review the linked gateway and bank records in Reconly and verify supporting settlement details before taking human action.\"], \"draft_note\": \"Investigated AMBIGUOUS (N/A): expected 0 INR, observed 0 INR.\", \"limitations\": [\"Automated matching could not uniquely resolve this item without analyst verification.\"]}",
+      "tool_calls": [],
+      "usage": {
+        "input_tokens": 320,
+        "output_tokens": 140
+      }
+    }
+  ]
+}

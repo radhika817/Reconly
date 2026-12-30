@@ -393,6 +393,7 @@ export const aiInvestigateResponseSchema = z
     model: z.string().min(1),
     prompt_version: z.string().min(1),
     latency_ms: z.number().int().nonnegative(),
+    repair_used: z.boolean().optional(),
   })
   .strict();
 export type AiInvestigateResponse = z.infer<typeof aiInvestigateResponseSchema>;

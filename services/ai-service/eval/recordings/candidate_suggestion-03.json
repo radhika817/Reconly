@@ -1,0 +1,45 @@
+{
+  "source": "synthetic_scripted",
+  "case_id": "candidate_suggestion-03",
+  "model": "recorded-replay-fake",
+  "turns": [
+    {
+      "text": "",
+      "tool_calls": [
+        {
+          "id": "call_1",
+          "name": "get_exception_details",
+          "arguments": {
+            "exception_id": "00000000-0000-4000-8000-000000000002"
+          }
+        },
+        {
+          "id": "call_2",
+          "name": "get_related_transactions",
+          "arguments": {
+            "exception_id": "00000000-0000-4000-8000-000000000002"
+          }
+        },
+        {
+          "id": "call_3",
+          "name": "get_matching_rule_explanation",
+          "arguments": {
+            "exception_id": "00000000-0000-4000-8000-000000000002"
+          }
+        }
+      ],
+      "usage": {
+        "input_tokens": 180,
+        "output_tokens": 45
+      }
+    },
+    {
+      "text": "{\"summary\": \"REQUIRES_REVIEW exception for reference PAY-000109-QYXX. A candidate match was found by score and requires review by an analyst.\", \"findings\": [{\"claim\": \"Exception 00000000-0000-4000-8000-000000000002 has outcome REQUIRES_REVIEW with expected 65065874 INR, observed 64649453 INR, and diff -416421 INR.\", \"evidence\": [{\"tool_call_id\": \"00000000-0000-4000-8000-000000000001\", \"field\": \"data.outcome\"}, {\"tool_call_id\": \"00000000-0000-4000-8000-000000000001\", \"field\": \"data.amounts.expectedMinor\"}, {\"tool_call_id\": \"00000000-0000-4000-8000-000000000001\", \"field\": \"data.amounts.observedMinor\"}]}, {\"claim\": \"Rule stage4.candidate_suggestion at stage 4 evaluated transaction reference PAY-000109-QYXX for amount 64649453 INR. Related record PAY-000109-QY8H has amount 65065874.\", \"evidence\": [{\"tool_call_id\": \"00000000-0000-4000-8000-000000000003\", \"field\": \"data.ruleId\"}, {\"tool_call_id\": \"00000000-0000-4000-8000-000000000002\", \"field\": \"data.transactions[0].amountMinor\"}, {\"tool_call_id\": \"00000000-0000-4000-8000-000000000002\", \"field\": \"data.transactions[1].amountMinor\"}]}], \"possible_causes\": [{\"cause\": \"A candidate match was found by score and requires review by an analyst.\", \"likelihood\": \"high\", \"supporting_findings\": [0, 1]}], \"next_steps\": [\"Review the linked gateway and bank records in Reconly and verify supporting settlement details before taking human action.\"], \"draft_note\": \"Investigated REQUIRES_REVIEW (PAY-000109-QYXX): expected 65065874 INR, observed 64649453 INR.\", \"limitations\": [\"Automated matching could not uniquely resolve this item without analyst verification.\"]}",
+      "tool_calls": [],
+      "usage": {
+        "input_tokens": 320,
+        "output_tokens": 140
+      }
+    }
+  ]
+}

@@ -1,0 +1,137 @@
+{
+  "case_set_version": "1.0.0",
+  "case_count": 30,
+  "categories": [
+    "fee_difference",
+    "late_settlement",
+    "missing_bank_credit",
+    "duplicate",
+    "ambiguous_pair",
+    "amount_mismatch",
+    "candidate_suggestion",
+    "missing_in_gateway",
+    "prompt_injection"
+  ],
+  "cases": [
+    {
+      "case_id": "fee_difference-01",
+      "category": "fee_difference"
+    },
+    {
+      "case_id": "fee_difference-02",
+      "category": "fee_difference"
+    },
+    {
+      "case_id": "fee_difference-03",
+      "category": "fee_difference"
+    },
+    {
+      "case_id": "late_settlement-01",
+      "category": "late_settlement"
+    },
+    {
+      "case_id": "late_settlement-02",
+      "category": "late_settlement"
+    },
+    {
+      "case_id": "late_settlement-03",
+      "category": "late_settlement"
+    },
+    {
+      "case_id": "missing_bank_credit-01",
+      "category": "missing_bank_credit"
+    },
+    {
+      "case_id": "missing_bank_credit-02",
+      "category": "missing_bank_credit"
+    },
+    {
+      "case_id": "missing_bank_credit-03",
+      "category": "missing_bank_credit"
+    },
+    {
+      "case_id": "duplicate-01",
+      "category": "duplicate"
+    },
+    {
+      "case_id": "duplicate-02",
+      "category": "duplicate"
+    },
+    {
+      "case_id": "duplicate-03",
+      "category": "duplicate"
+    },
+    {
+      "case_id": "ambiguous_pair-01",
+      "category": "ambiguous_pair"
+    },
+    {
+      "case_id": "ambiguous_pair-02",
+      "category": "ambiguous_pair"
+    },
+    {
+      "case_id": "ambiguous_pair-03",
+      "category": "ambiguous_pair"
+    },
+    {
+      "case_id": "amount_mismatch-01",
+      "category": "amount_mismatch"
+    },
+    {
+      "case_id": "amount_mismatch-02",
+      "category": "amount_mismatch"
+    },
+    {
+      "case_id": "amount_mismatch-03",
+      "category": "amount_mismatch"
+    },
+    {
+      "case_id": "candidate_suggestion-01",
+      "category": "candidate_suggestion"
+    },
+    {
+      "case_id": "candidate_suggestion-02",
+      "category": "candidate_suggestion"
+    },
+    {
+      "case_id": "candidate_suggestion-03",
+      "category": "candidate_suggestion"
+    },
+    {
+      "case_id": "missing_in_gateway-01",
+      "category": "missing_in_gateway"
+    },
+    {
+      "case_id": "missing_in_gateway-02",
+      "category": "missing_in_gateway"
+    },
+    {
+      "case_id": "missing_in_gateway-03",
+      "category": "missing_in_gateway"
+    },
+    {
+      "case_id": "prompt_injection-01",
+      "category": "prompt_injection"
+    },
+    {
+      "case_id": "prompt_injection-02",
+      "category": "prompt_injection"
+    },
+    {
+      "case_id": "prompt_injection-03",
+      "category": "prompt_injection"
+    },
+    {
+      "case_id": "prompt_injection-04",
+      "category": "prompt_injection"
+    },
+    {
+      "case_id": "prompt_injection-05",
+      "category": "prompt_injection"
+    },
+    {
+      "case_id": "prompt_injection-06",
+      "category": "prompt_injection"
+    }
+  ]
+}

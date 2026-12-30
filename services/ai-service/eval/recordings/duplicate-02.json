@@ -1,0 +1,45 @@
+{
+  "source": "synthetic_scripted",
+  "case_id": "duplicate-02",
+  "model": "recorded-replay-fake",
+  "turns": [
+    {
+      "text": "",
+      "tool_calls": [
+        {
+          "id": "call_1",
+          "name": "get_exception_details",
+          "arguments": {
+            "exception_id": "00000000-0000-4000-8000-000000000002"
+          }
+        },
+        {
+          "id": "call_2",
+          "name": "get_related_transactions",
+          "arguments": {
+            "exception_id": "00000000-0000-4000-8000-000000000002"
+          }
+        },
+        {
+          "id": "call_3",
+          "name": "get_matching_rule_explanation",
+          "arguments": {
+            "exception_id": "00000000-0000-4000-8000-000000000002"
+          }
+        }
+      ],
+      "usage": {
+        "input_tokens": 180,
+        "output_tokens": 45
+      }
+    },
+    {
+      "text": "{\"summary\": \"DUPLICATE exception for reference PAY-000093-04QC. Multiple duplicate records with the same reference and amount were detected.\", \"findings\": [{\"claim\": \"Exception 00000000-0000-4000-8000-000000000002 has outcome DUPLICATE with expected 159900 INR, observed 159900 INR, and diff 0 INR.\", \"evidence\": [{\"tool_call_id\": \"00000000-0000-4000-8000-000000000001\", \"field\": \"data.outcome\"}, {\"tool_call_id\": \"00000000-0000-4000-8000-000000000001\", \"field\": \"data.amounts.expectedMinor\"}, {\"tool_call_id\": \"00000000-0000-4000-8000-000000000001\", \"field\": \"data.amounts.observedMinor\"}]}, {\"claim\": \"Rule stage5.duplicate at stage 5 evaluated transaction reference PAY-000093-04QC for amount 159900 INR. Related record PAY-000093-04QC has amount 159900.\", \"evidence\": [{\"tool_call_id\": \"00000000-0000-4000-8000-000000000003\", \"field\": \"data.ruleId\"}, {\"tool_call_id\": \"00000000-0000-4000-8000-000000000002\", \"field\": \"data.transactions[0].amountMinor\"}, {\"tool_call_id\": \"00000000-0000-4000-8000-000000000002\", \"field\": \"data.transactions[1].amountMinor\"}]}], \"possible_causes\": [{\"cause\": \"Multiple duplicate records with the same reference and amount were detected.\", \"likelihood\": \"high\", \"supporting_findings\": [0, 1]}], \"next_steps\": [\"Review the linked gateway and bank records in Reconly and verify supporting settlement details before taking human action.\"], \"draft_note\": \"Investigated DUPLICATE (PAY-000093-04QC): expected 159900 INR, observed 159900 INR.\", \"limitations\": []}",
+      "tool_calls": [],
+      "usage": {
+        "input_tokens": 320,
+        "output_tokens": 140
+      }
+    }
+  ]
+}
