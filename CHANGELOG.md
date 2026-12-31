@@ -39,6 +39,7 @@
 - 50-connection load test suite on 393k transactions (`load:prepare`, `load:run`, `load:report`) and Explorer index fix.
 - `backup:create`, `backup:restore-test`, `prune.ts`, opt-in `docker-compose.pitr.yml`, and `docs/operations.md`.
 
-### Phase 8 — Documentation & Clean-Copy Verification
-- Generated `docs/api.md`, `README.md` tree/config generators (`docs:generate`, `docs:check`), markdown/mermaid link checker (`docs:links`), `docs/README.md`, `docs/testing.md`, `docs/known-limitations.md`, and clean-copy end-to-end verification.
+### Phase 8 — Self-Hosted Deployment, Documentation & Verification
+- Self-hosted production Docker Compose stack (`docker-compose.prod.yml`), multi-stage `apps/api/Dockerfile` (`tools` + `runtime` stages), Caddy web image (`deploy/web.Dockerfile`, `deploy/Caddyfile`, `deploy/Caddyfile.http`), `.env.prod.example`, `.dockerignore`, and `deploy:gen-env`, `deploy:create-admin`, `deploy:smoke` scripts ([ADR 0017](./docs/decisions/0017-self-hosted-deployment.md)).
+- Generated `docs/api.md`, `README.md` tree/config generators (`docs:generate`, `docs:check`), markdown/mermaid link checker (`docs:links`), `docs/README.md`, `docs/testing.md`, `docs/known-limitations.md`, self-contained E2E fixtures, and clean-copy verification.
 

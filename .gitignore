@@ -5,8 +5,9 @@ node_modules/
 dist/
 coverage/
 
-# Environment files (keep .env.example)
+# Environment files (keep .env.example and .env.prod.example)
 .env
+.env.prod
 .env.*.local
 
 # Python

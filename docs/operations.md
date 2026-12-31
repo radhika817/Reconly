@@ -1,6 +1,16 @@
 # Reconly Operations Runbook (Single-Machine Deployment)
 
-## 1. Start Order
+## 1. Deploy with Docker Compose (Production-Style Single Machine)
+
+1. Generate `.env.prod` (`0600`): `npm run deploy:gen-env` (use `--origin http://localhost:8080` for HTTP-only mode behind an external proxy).
+2. Build & start (`postgres`, one-shot `migrate`, single-replica `api`, `worker`, Caddy `web`):
+   `docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build`
+3. Create the initial admin (never run `db:seed` in production):
+   run `npm run deploy:create-admin` inside the `migrate` (`tools` stage) container with `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ORG_NAME`, and `MIGRATION_DATABASE_URL`.
+4. Verify with `npm run deploy:smoke -- https://localhost:8443 --insecure` (or `NODE_EXTRA_CA_CERTS` pointing to Caddy's local root CA in `caddy_data`).
+5. Back up `pgdata` (via `backup:create` in `tools`) and `storage` (`--with-storage`). Never run `down -v` against production volumes.
+
+## 2. Manual Single-Machine Start Order
 
 1. **PostgreSQL:** `docker compose up -d postgres` (wait for `pg_isready`).
 2. **Database migrations (owner role):** `npm run db:migrate && npm run db:status`.

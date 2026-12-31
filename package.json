@@ -54,7 +54,10 @@
     "exceptions:backfill": "tsx scripts/dev-backfill-exceptions.ts",
     "recon:golden:update": "tsx scripts/recon-golden-update.ts",
     "perf:recon:cold": "tsx scripts/perf-recon-cold.ts",
-    "engine:bench": "tsx packages/engine/src/bench.ts"
+    "engine:bench": "tsx packages/engine/src/bench.ts",
+    "deploy:gen-env": "tsx scripts/deploy/gen-env.ts",
+    "deploy:create-admin": "tsx scripts/deploy/create-admin.ts",
+    "deploy:smoke": "tsx scripts/deploy/smoke.ts"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",

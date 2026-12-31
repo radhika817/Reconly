@@ -16,7 +16,7 @@ Reconly is designed to run end-to-end using **free software only**, with no paid
 | AI Model (Optional) | `AnthropicProvider` (`anthropic` SDK) | Optional hosted LLM adapter | MIT SDK; hosted API is commercial (check current terms) | Paid-optional | Yes (inactive unless `AI_PROVIDER=anthropic` + key set) |
 | Testing | Vitest, Playwright (Chromium), `pytest`, `ruff`, `mypy`, `@axe-core/playwright` | Unit, integration, E2E, a11y, and AI replay tests | MIT / Apache-2.0 | Free | Yes |
 | CI | GitHub Actions (`ci.yml`) | Build, lint, typecheck, tests, recorded AI replay | GitHub Actions (free tier for public/standard usage; check current terms) | Free within limits | Yes (runs locally too; zero secrets required) |
-| Containerization & Hosting (Phase 8) | Docker, Docker Compose, local reverse proxy, local backups | Self-hosted deployment | Apache-2.0 (Docker Compose); check current Docker Desktop terms on commercial workstations | Free | Yes (no cloud account required) |
+| Containerization & Hosting (Phase 8) | Docker, Docker Compose, Caddy (`caddy:2-alpine`), multi-stage Node 22 images | Self-hosted deployment & automatic local HTTPS | Apache-2.0 (Docker Compose, Caddy); check current Docker Desktop terms on commercial workstations | Free | Yes (no cloud account required) |
 
 There are **zero `paid-required` entries**.
 

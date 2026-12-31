@@ -146,7 +146,50 @@ All seeded accounts use the password configured in `SEED_USER_PASSWORD` in your 
 
 ## Self-Hosted Deployment
 
-See [docs/operations.md](./docs/operations.md) for the single-machine start order, forward-only migrations (`npm run db:migrate && npm run db:status`), backups (`npm run backup:create -- --with-storage`), restore drills (`npm run backup:restore-test`), and opt-in WAL archiving ([docker-compose.pitr.yml](./docker-compose.pitr.yml)). Production compose (`docker-compose.prod.yml`) and `deploy:smoke` are not yet added in this repository.
+Reconly ships a self-hosted production-style stack ([docker-compose.prod.yml](./docker-compose.prod.yml)) using PostgreSQL 16, multi-stage Node 22 images ([apps/api/Dockerfile](./apps/api/Dockerfile)), and Caddy ([deploy/web.Dockerfile](./deploy/web.Dockerfile), [deploy/Caddyfile](./deploy/Caddyfile)) with zero paid dependencies. **Single API replica by design:** HTTP rate limiters are in-memory per process ([docs/decisions/0017-self-hosted-deployment.md](./docs/decisions/0017-self-hosted-deployment.md)).
+
+1. **Generate `.env.prod` (mode `0600`, untracked, random secrets):**
+   ```bash
+   npm run deploy:gen-env
+   # Custom host/origin or HTTP-only behind your own TLS proxy:
+   # npm run deploy:gen-env -- --origin https://reconly.example:8443
+   # npm run deploy:gen-env -- --origin http://localhost:8080
+   ```
+2. **Build and start the stack** (only Caddy publishes `HTTP_PORT` `8080` and `HTTPS_PORT` `8443`; PostgreSQL stays private):
+   ```bash
+   docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
+   ```
+3. **Create the initial organization and admin** (`db:seed` is never run in production):
+   ```bash
+   set -a; . ./.env.prod; set +a
+   docker compose -f docker-compose.prod.yml --env-file .env.prod run --rm --no-deps \
+     -e ADMIN_EMAIL=admin@your-org.test \
+     -e ADMIN_PASSWORD='YourStrong!Password12' \
+     -e ORG_NAME='Your Organization' \
+     -e MIGRATION_DATABASE_URL="$MIGRATION_DATABASE_URL" \
+     migrate npm run deploy:create-admin
+   ```
+4. **Run the deployment smoke check** (`--insecure` is for local `tls internal` self-signed certs only; in production pass `NODE_EXTRA_CA_CERTS` to Caddy's root CA from the `caddy_data` volume):
+   ```bash
+   ADMIN_EMAIL=admin@your-org.test ADMIN_PASSWORD='YourStrong!Password12' \
+     npm run deploy:smoke -- https://localhost:8443 --insecure
+   ```
+5. **Optional local AI assistant (Ollama on host):** set `AI_MODEL=<your-tool-model>` and `AI_SERVICE_URL=http://ai-service:8001` in `.env.prod`, then start with `--profile ai`:
+   ```bash
+   docker compose -f docker-compose.prod.yml --env-file .env.prod --profile ai up -d
+   ```
+6. **Operations (logs, backups, update/rollback, stop):**
+   - **Logs:** `docker compose -f docker-compose.prod.yml --env-file .env.prod logs -f api worker web`
+   - **Backups & restore drill (`pgdata` + `storage`):**
+     ```bash
+     docker compose -f docker-compose.prod.yml --env-file .env.prod run --rm -T --no-deps \
+       -e MIGRATION_DATABASE_URL="$MIGRATION_DATABASE_URL" -e APP_DB_PASSWORD="$APP_DB_PASSWORD" \
+       migrate sh -c 'npm run backup:create && npm run backup:restore-test'
+     ```
+   - **Update / Rollback:** pull the target revision, re-run `up -d --build` (migrations are forward-only; never run `down -v` on production).
+   - **Stop (preserving volumes):** `docker compose -f docker-compose.prod.yml --env-file .env.prod down`
+
+Full runbook and PITR WAL archiving: [docs/operations.md](./docs/operations.md) and [docker-compose.pitr.yml](./docker-compose.pitr.yml).
 
 ---
 
@@ -200,6 +243,7 @@ reconly/
 ├── apps/
 │   ├── api/
 │   │   ├── src/
+│   │   ├── Dockerfile
 │   │   ├── package.json
 │   │   ├── tsconfig.json
 │   │   ├── vitest.config.ts
@@ -235,6 +279,10 @@ reconly/
 │   │   └── 018_cleanup.sql
 │   └── seed/
 │       └── .gitkeep
+├── deploy/
+│   ├── Caddyfile
+│   ├── Caddyfile.http
+│   └── web.Dockerfile
 ├── docs/
 │   ├── decisions/
 │   │   ├── 0001-modular-monolith-and-stack.md
@@ -253,6 +301,7 @@ reconly/
 │   │   ├── 0014-ai-service.md
 │   │   ├── 0015-ai-chat-endpoint.md
 │   │   ├── 0016-ai-evaluation.md
+│   │   ├── 0017-self-hosted-deployment.md
 │   │   └── README.md
 │   ├── screenshots/
 │   │   ├── assistant-375.png
@@ -350,6 +399,10 @@ reconly/
 │   │   ├── lib.ts
 │   │   ├── prune.ts
 │   │   └── restore-test.ts
+│   ├── deploy/
+│   │   ├── create-admin.ts
+│   │   ├── gen-env.ts
+│   │   └── smoke.ts
 │   ├── docs/
 │   │   ├── gen-api-doc.ts
 │   │   ├── gen-config-table.ts
@@ -388,6 +441,8 @@ reconly/
 │       ├── Dockerfile
 │       ├── pyproject.toml
 │       └── README.md
+├── test-results/
+│   └── .last-run.json
 ├── tests/
 │   ├── e2e/
 │   │   ├── support/
@@ -408,14 +463,17 @@ reconly/
 │       ├── mapping-profiles/
 │       ├── .gitkeep
 │       └── ai-tool-schemas.json
+├── .dockerignore
 ├── .editorconfig
 ├── .env.example
+├── .env.prod.example
 ├── .gitignore
 ├── .nvmrc
 ├── .prettierignore
 ├── .prettierrc
 ├── CHANGELOG.md
 ├── docker-compose.pitr.yml
+├── docker-compose.prod.yml
 ├── docker-compose.yml
 ├── eslint.config.mjs
 ├── package-lock.json

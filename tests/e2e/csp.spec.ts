@@ -19,6 +19,9 @@ const MIME_TYPES: Record<string, string> = {
 };
 
 test.describe('Phase 8 reverse-proxy CSP verification', () => {
+  if (process.env.E2E_BASE_URL) {
+    test.use({ ignoreHTTPSErrors: true });
+  }
   test('production build pages load with zero CSP violations under strict Phase 8 CSP headers', async ({
     page,
   }) => {
@@ -44,42 +47,46 @@ test.describe('Phase 8 reverse-proxy CSP verification', () => {
       });
     });
 
-    await page.route('**/*', async (route) => {
-      const url = new URL(route.request().url());
-      if (!url.origin.startsWith('http://localhost:')) {
-        await route.continue();
-        return;
-      }
-      if (url.pathname.startsWith('/api/')) {
-        await route.continue();
-        return;
-      }
+    const deployedBaseUrl = process.env.E2E_BASE_URL?.replace(/\/+$/, '');
+    if (!deployedBaseUrl) {
+      await page.route('**/*', async (route) => {
+        const url = new URL(route.request().url());
+        if (!url.origin.startsWith('http://localhost:')) {
+          await route.continue();
+          return;
+        }
+        if (url.pathname.startsWith('/api/')) {
+          await route.continue();
+          return;
+        }
 
-      const relPath = url.pathname === '/' ? 'index.html' : url.pathname.replace(/^\/+/, '');
-      let filePath = path.resolve(DIST_DIR, relPath);
-      if (!filePath.startsWith(DIST_DIR) || !fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
-        filePath = path.join(DIST_DIR, 'index.html');
-      }
+        const relPath = url.pathname === '/' ? 'index.html' : url.pathname.replace(/^\/+/, '');
+        let filePath = path.resolve(DIST_DIR, relPath);
+        if (!filePath.startsWith(DIST_DIR) || !fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
+          filePath = path.join(DIST_DIR, 'index.html');
+        }
 
-      const ext = path.extname(filePath).toLowerCase();
-      const contentType = MIME_TYPES[ext] ?? 'application/octet-stream';
-      const body = fs.readFileSync(filePath);
-      await route.fulfill({
-        status: 200,
-        contentType,
-        headers:
-          ext === '.html'
-            ? { 'content-security-policy': PHASE8_CSP }
-            : {},
-        body,
+        const ext = path.extname(filePath).toLowerCase();
+        const contentType = MIME_TYPES[ext] ?? 'application/octet-stream';
+        const body = fs.readFileSync(filePath);
+        await route.fulfill({
+          status: 200,
+          contentType,
+          headers:
+            ext === '.html'
+              ? { 'content-security-policy': PHASE8_CSP }
+              : {},
+          body,
+        });
       });
-    });
+    }
 
-    await page.goto('/sign-in');
+    await page.goto(deployedBaseUrl ? `${deployedBaseUrl}/sign-in` : '/sign-in');
     await expect(page.getByRole('heading', { name: 'Sign in to Reconly' })).toBeVisible();
 
-    const password = process.env.SEED_USER_PASSWORD ?? 'ReconlyDev123!';
-    await page.getByLabel('Email').fill('admin@acme.test');
+    const email = process.env.E2E_ADMIN_EMAIL ?? 'admin@acme.test';
+    const password = process.env.E2E_ADMIN_PASSWORD ?? process.env.SEED_USER_PASSWORD ?? 'ReconlyDev123!';
+    await page.getByLabel('Email').fill(email);
     await page.getByLabel('Password', { exact: true }).fill(password);
     await page.getByRole('button', { name: 'Sign in' }).click();
     await page.waitForURL(/\/orgs\/[0-9a-f-]+\/overview$/);
@@ -96,7 +103,7 @@ test.describe('Phase 8 reverse-proxy CSP verification', () => {
     ];
 
     for (const r of routes) {
-      await page.goto(r);
+      await page.goto(deployedBaseUrl ? `${deployedBaseUrl}${r}` : r);
       await page.waitForLoadState('networkidle');
       await expect(page.locator('main')).toBeVisible();
     }
