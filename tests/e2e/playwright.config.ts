@@ -17,6 +17,7 @@ export default defineConfig({
   testDir: __dirname,
   outputDir: path.join(__dirname, '.artifacts'),
   globalSetup: path.join(__dirname, 'global-setup.ts'),
+  globalTeardown: path.join(__dirname, 'global-teardown.ts'),
   fullyParallel: false,
   workers: 1,
   retries: 0,

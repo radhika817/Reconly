@@ -1,6 +1,11 @@
+/**
+ * Needs: Acme org and an exception id for the Exception Workspace (AI SSE responses are mocked via page.route).
+ * Provided by: tests/e2e/support/seed-fixtures.ts (via globalSetup -> fixtures.json).
+ */
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
-import { getMe, signIn, signOut } from './support/auth';
+import { signIn, signOut } from './support/auth';
+import { loadE2eFixtures } from './support/fixtures';
 
 async function assertNoBlockingAxe(page: import('@playwright/test').Page) {
   const axe = await new AxeBuilder({ page }).analyze();
@@ -14,14 +19,10 @@ test.describe('Phase 6 Step 6c: Exception Workspace AI Assistant', () => {
   test('analyst asks suggested question, sees progress and answer with citations, opens prefilled Use as note dialog, passes axe; auditor sees no panel', async ({
     page,
   }) => {
+    const fixtures = loadE2eFixtures();
+    const acmeId = fixtures.orgId;
+    const excId = fixtures.inInvestigationExceptionId;
     await signIn(page, 'analyst@acme.test');
-    const analystMe = await getMe(page);
-    const acmeId = analystMe.memberships.find((m) => m.orgName.includes('Acme'))!.orgId;
-
-    const listRes = await page.request.get(`/api/v1/orgs/${acmeId}/exceptions?limit=5`);
-    expect(listRes.ok()).toBe(true);
-    const listBody = (await listRes.json()) as { items: Array<{ id: string }> };
-    const excId = listBody.items[0]!.id;
 
     const sessionId = '30000000-0000-4000-8000-000000000001';
     const msgId = '50000000-0000-4000-8000-000000000001';

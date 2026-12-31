@@ -96,4 +96,55 @@ The following owner-owned `SECURITY DEFINER` functions (with `SET search_path = 
 - `public.cleanup_idempotency_keys(older_than interval, max_rows int) -> int` (Migration `018_cleanup.sql`): deletes at most `max_rows` (`1..5000`) `idempotency_keys` rows older than `older_than`.
 - `public.list_expired_exports(max_rows int) -> TABLE(id uuid, org_id uuid, storage_key text)` (Migration `018_cleanup.sql`): lists up to `max_rows` (`1..5000`) succeeded exports past `expires_at` so the worker can expire each inside `withTenant`.
 
+## Entity-Relationship Overview
+
+```mermaid
+erDiagram
+  organizations ||--o{ memberships : "has (RLS)"
+  users ||--o{ memberships : "belongs"
+  users ||--o{ sessions : "authenticates"
+  organizations ||--o{ data_sources : "owns (RLS)"
+  data_sources ||--o{ mapping_profiles : "append-only (RLS)"
+  data_sources ||--o{ import_batches : "receives (RLS)"
+  import_batches ||--o{ raw_records : "append-only (RLS)"
+  import_batches ||--o{ transactions : "append-only (RLS)"
+  organizations ||--o{ rule_sets : "append-only (RLS)"
+  rule_sets ||--o{ rule_set_activations : "append-only (RLS)"
+  rule_sets ||--o{ recon_runs : "executes (RLS)"
+  recon_runs ||--o{ match_groups : "append-only (RLS)"
+  match_groups ||--o{ match_group_members : "append-only (RLS)"
+  match_groups ||--o{ exceptions : "opens (RLS)"
+  exceptions ||--o{ exception_events : "append-only (RLS)"
+  exceptions ||--o{ decisions : "append-only (RLS)"
+  exceptions ||--o{ ai_sessions : "investigates (RLS)"
+  ai_sessions ||--o{ ai_messages : "contains (RLS)"
+  ai_messages ||--o{ ai_tool_calls : "append-only (RLS)"
+  organizations ||--o{ exports : "generates (RLS)"
+  organizations ||--o{ audit_events : "append-only (RLS)"
+```
+
+## Migrations Index (`database/migrations/`)
+
+| Migration | Summary |
+| --- | --- |
+| `001_core_tenancy.sql` | `organizations`, `users`, `memberships`, `audit_events` |
+| `002_rls_and_grants.sql` | Forced RLS policies and `reconly_app` grants |
+| `003_sessions_and_auth_events.sql` | `sessions` and insert-only `auth_events` |
+| `004_jobs_and_idempotency.sql` | Tenant-scoped `jobs` and `idempotency_keys` |
+| `005_pgboss_queue.sql` | Owner-managed `pgboss` schema and least-privilege grants |
+| `006_data_sources_and_imports.sql` | `data_sources`, `import_batches`, `imports.preview` queue |
+| `007_import_preview.sql` | Preview JSONB columns on `import_batches` |
+| `008_mapping_profiles.sql` | Append-only `mapping_profiles` and snapshot columns |
+| `009_import_validation.sql` | Validation report columns and `imports.validate` queue |
+| `010_raw_records_and_transactions.sql` | Append-only `raw_records`, `transactions`, `imports.commit` queue |
+| `011_rule_sets.sql` | Immutable `rule_sets` and append-only `rule_set_activations` |
+| `012_recon_runs.sql` | `recon_runs`, append-only `match_groups` & `match_group_members` |
+| `013_exceptions.sql` | `exceptions` and append-only `exception_events` |
+| `014_exception_workflow.sql` | Append-only `decisions` and four-eyes DB trigger |
+| `015_exports.sql` | `exports`, `exports.generate` queue, explorer indexes |
+| `016_match_group_currency.sql` | `match_groups.currency` column and backfill |
+| `017_ai_tables.sql` | `ai_sessions`, `ai_messages`, append-only `ai_tool_calls` |
+| `018_cleanup.sql` | `cleanup_idempotency_keys`, `list_expired_exports`, `maintenance.cleanup` queue |
+
+
 

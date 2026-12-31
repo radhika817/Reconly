@@ -32,6 +32,8 @@ jobs:
           npm run lint
           npm run typecheck
           npm run security:scan-secrets
+          npm run docs:check
+          npm run docs:links
           npm test
 
       - name: Setup AI service venv and run deterministic checks + recorded replay

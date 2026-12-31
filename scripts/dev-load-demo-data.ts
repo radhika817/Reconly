@@ -19,12 +19,12 @@
 import 'dotenv/config';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { generateDatasetToDir } from '@reconly/synth';
 import { mappingProfileSchema, type ImportBatch, type JobResponse } from '@reconly/shared';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const REPO_ROOT = path.resolve(__dirname, '..');
+export const REPO_ROOT = path.resolve(__dirname, '..');
 
 const JOB_POLL_INTERVAL_MS = 1000;
 const JOB_TIMEOUT_MS = 5 * 60 * 1000;
@@ -45,7 +45,7 @@ function assertNotProduction(): void {
   }
 }
 
-async function pollJob(
+export async function pollJob(
   apiBase: string,
   orgId: string,
   jobId: string,
@@ -79,7 +79,7 @@ async function pollJob(
   throw new Error(`Timed out after 5 minutes waiting for ${label} job ${jobId}`);
 }
 
-async function getBatch(
+export async function getBatch(
   apiBase: string,
   orgId: string,
   batchId: string,
@@ -94,7 +94,7 @@ async function getBatch(
   return (await res.json()) as ImportBatch;
 }
 
-async function waitForBatchPreviewed(
+export async function waitForBatchPreviewed(
   apiBase: string,
   orgId: string,
   batchId: string,
@@ -116,6 +116,171 @@ async function waitForBatchPreviewed(
     await new Promise((r) => setTimeout(r, JOB_POLL_INTERVAL_MS));
   }
   throw new Error(`Timed out waiting for preview on batch ${batchId}`);
+}
+
+export interface LoginSession {
+  userId: string;
+  csrfToken: string;
+  memberships: Array<{ orgId: string; orgName: string; role: string }>;
+  authHeaders: Record<string, string>;
+}
+
+export async function loginWithPassword(
+  apiBase: string,
+  webOrigin: string,
+  email: string,
+  password: string,
+): Promise<LoginSession> {
+  const loginRes = await fetch(`${apiBase}/api/v1/auth/login`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Origin: webOrigin,
+    },
+    body: JSON.stringify({ email, password }),
+  });
+  if (!loginRes.ok) {
+    throw new Error(`Login failed for ${email}: HTTP ${loginRes.status}`);
+  }
+  const setCookie = loginRes.headers.get('set-cookie');
+  const sessionCookie = setCookie ? setCookie.split(';')[0] ?? '' : '';
+  const loginBody = (await loginRes.json()) as {
+    user: { id: string };
+    csrfToken: string;
+    memberships: Array<{ orgId: string; orgName: string; role: string }>;
+  };
+  return {
+    userId: loginBody.user.id,
+    csrfToken: loginBody.csrfToken,
+    memberships: loginBody.memberships,
+    authHeaders: {
+      Cookie: sessionCookie,
+      'X-CSRF-Token': loginBody.csrfToken,
+      Origin: webOrigin,
+    },
+  };
+}
+
+export interface ImportTarget {
+  label: string;
+  sourceId: string;
+  fileName: string;
+  filePath: string;
+  profile: Record<string, unknown>;
+}
+
+export async function advanceImportToStatus(
+  apiBase: string,
+  orgId: string,
+  authHeaders: Record<string, string>,
+  target: ImportTarget,
+  desiredStatus: 'previewed' | 'validated' | 'committed',
+): Promise<{ batch: ImportBatch; note: string }> {
+  const fileBuf = await readFile(target.filePath);
+  const form = new FormData();
+  form.append('sourceId', target.sourceId);
+  form.append('file', new Blob([fileBuf], { type: 'text/csv' }), target.fileName);
+
+  const uploadRes = await fetch(`${apiBase}/api/v1/orgs/${orgId}/imports`, {
+    method: 'POST',
+    headers: authHeaders,
+    body: form,
+  });
+  if (!uploadRes.ok) {
+    throw new Error(`Upload failed for ${target.fileName}: HTTP ${uploadRes.status}`);
+  }
+  const uploadBody = (await uploadRes.json()) as {
+    batch: ImportBatch;
+    duplicate: boolean;
+    jobId: string | null;
+  };
+
+  let batch = uploadBody.batch;
+  let note = uploadBody.duplicate ? `resumed from ${batch.status}` : 'uploaded';
+
+  if (batch.status === 'failed') {
+    throw new Error(
+      `Batch ${batch.id} (${target.fileName}) is in failed state: ${batch.failure?.code ?? 'unknown'}`,
+    );
+  }
+
+  if (batch.status === 'uploaded') {
+    if (uploadBody.jobId) {
+      await pollJob(apiBase, orgId, uploadBody.jobId, authHeaders, `${target.label} preview`);
+    }
+    batch = await waitForBatchPreviewed(apiBase, orgId, batch.id, authHeaders, target.label);
+  }
+
+  if (desiredStatus === 'previewed') {
+    return { batch, note };
+  }
+
+  if (batch.status === 'previewed') {
+    console.log(`  [${target.label}] applying mapping profile...`);
+    const mapRes = await fetch(`${apiBase}/api/v1/orgs/${orgId}/imports/${batch.id}/mapping`, {
+      method: 'PUT',
+      headers: {
+        ...authHeaders,
+        'Content-Type': 'application/json',
+        'If-Match': String(batch.version),
+      },
+      body: JSON.stringify({
+        profile: target.profile,
+        saveAsProfile: true,
+      }),
+    });
+    if (!mapRes.ok) {
+      throw new Error(`PUT mapping failed for ${batch.id}: HTTP ${mapRes.status}`);
+    }
+    batch = await getBatch(apiBase, orgId, batch.id, authHeaders);
+  }
+
+  if (batch.status === 'mapped') {
+    console.log(`  [${target.label}] starting validation...`);
+    const valRes = await fetch(`${apiBase}/api/v1/orgs/${orgId}/imports/${batch.id}/validate`, {
+      method: 'POST',
+      headers: authHeaders,
+    });
+    if (!valRes.ok) {
+      throw new Error(`POST validate failed for ${batch.id}: HTTP ${valRes.status}`);
+    }
+    const valBody = (await valRes.json()) as { jobId: string };
+    await pollJob(apiBase, orgId, valBody.jobId, authHeaders, `${target.label} validate`);
+    batch = await getBatch(apiBase, orgId, batch.id, authHeaders);
+  }
+
+  if (desiredStatus === 'validated') {
+    return { batch, note };
+  }
+
+  if (batch.status === 'committed') {
+    console.log(`  [${target.label}] already committed (batch ${batch.id})`);
+    return { batch, note: 'already done' };
+  }
+
+  if (batch.status === 'validated') {
+    console.log(`  [${target.label}] starting commit...`);
+    const commitRes = await fetch(`${apiBase}/api/v1/orgs/${orgId}/imports/${batch.id}/commit`, {
+      method: 'POST',
+      headers: {
+        ...authHeaders,
+        'If-Match': String(batch.version),
+      },
+    });
+    if (!commitRes.ok) {
+      throw new Error(`POST commit failed for ${batch.id}: HTTP ${commitRes.status}`);
+    }
+    const commitBody = (await commitRes.json()) as { jobId: string };
+    await pollJob(apiBase, orgId, commitBody.jobId, authHeaders, `${target.label} commit`);
+    batch = await getBatch(apiBase, orgId, batch.id, authHeaders);
+    note = 'committed';
+  }
+
+  if (batch.status === 'failed') {
+    throw new Error(`Batch ${batch.id} (${target.fileName}) failed: ${batch.failure?.code ?? 'unknown'}`);
+  }
+
+  return { batch, note };
 }
 
 async function main(): Promise<void> {
@@ -140,33 +305,12 @@ async function main(): Promise<void> {
   const groundTruthPath = path.join(outDir, 'ground-truth.json');
 
   // Authenticate as analyst@acme.test
-  const loginRes = await fetch(`${apiBase}/api/v1/auth/login`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Origin: webOrigin,
-    },
-    body: JSON.stringify({ email: 'analyst@acme.test', password }),
-  });
-  if (!loginRes.ok) {
-    throw new Error(`Login failed: HTTP ${loginRes.status}`);
-  }
-  const setCookie = loginRes.headers.get('set-cookie');
-  const sessionCookie = setCookie ? setCookie.split(';')[0] ?? '' : '';
-  const loginBody = (await loginRes.json()) as {
-    csrfToken: string;
-    memberships: Array<{ orgId: string; orgName: string }>;
-  };
-  const acme = loginBody.memberships.find((m) => m.orgName.includes('Acme'));
+  const session = await loginWithPassword(apiBase, webOrigin, 'analyst@acme.test', password);
+  const acme = session.memberships.find((m) => m.orgName.includes('Acme'));
   if (!acme) {
     throw new Error('Acme organization membership not found for analyst@acme.test');
   }
-
-  const authHeaders: Record<string, string> = {
-    Cookie: sessionCookie,
-    'X-CSRF-Token': loginBody.csrfToken,
-    Origin: webOrigin,
-  };
+  const { authHeaders } = session;
 
   // Load sources
   const sourcesRes = await fetch(`${apiBase}/api/v1/orgs/${acme.orgId}/sources`, {
@@ -223,128 +367,13 @@ async function main(): Promise<void> {
 
   for (const target of targets) {
     console.log(`\nProcessing ${target.fileName} -> ${target.label}...`);
-    const fileBuf = await readFile(target.filePath);
-    const form = new FormData();
-    form.append('sourceId', target.sourceId);
-    form.append('file', new Blob([fileBuf], { type: 'text/csv' }), target.fileName);
-
-    const uploadRes = await fetch(`${apiBase}/api/v1/orgs/${acme.orgId}/imports`, {
-      method: 'POST',
-      headers: authHeaders,
-      body: form,
-    });
-    if (!uploadRes.ok) {
-      throw new Error(`Upload failed for ${target.fileName}: HTTP ${uploadRes.status}`);
-    }
-    const uploadBody = (await uploadRes.json()) as {
-      batch: ImportBatch;
-      duplicate: boolean;
-      jobId: string | null;
-    };
-
-    let batch = uploadBody.batch;
-    let note = uploadBody.duplicate ? `resumed from ${batch.status}` : 'uploaded';
-
-    if (batch.status === 'failed') {
-      throw new Error(
-        `Batch ${batch.id} (${target.fileName}) is in failed state: ${batch.failure?.code ?? 'unknown'}`,
-      );
-    }
-
-    if (batch.status === 'committed') {
-      console.log(`  [${target.label}] already committed (batch ${batch.id})`);
-      summary.push({
-        file: target.fileName,
-        batchId: batch.id,
-        status: batch.status,
-        committed: batch.committedRowCount ?? 0,
-        skippedRejected: batch.skippedRejectedCount ?? 0,
-        skippedExisting: batch.skippedExistingCount ?? 0,
-        note: 'already done',
-      });
-      continue;
-    }
-
-    if (batch.status === 'uploaded') {
-      if (uploadBody.jobId) {
-        await pollJob(apiBase, acme.orgId, uploadBody.jobId, authHeaders, `${target.label} preview`);
-      }
-      batch = await waitForBatchPreviewed(
-        apiBase,
-        acme.orgId,
-        batch.id,
-        authHeaders,
-        target.label,
-      );
-    }
-
-    if (batch.status === 'previewed') {
-      console.log(`  [${target.label}] applying mapping profile...`);
-      const mapRes = await fetch(
-        `${apiBase}/api/v1/orgs/${acme.orgId}/imports/${batch.id}/mapping`,
-        {
-          method: 'PUT',
-          headers: {
-            ...authHeaders,
-            'Content-Type': 'application/json',
-            'If-Match': String(batch.version),
-          },
-          body: JSON.stringify({
-            profile: target.profile,
-            saveAsProfile: true,
-          }),
-        },
-      );
-      if (!mapRes.ok) {
-        throw new Error(`PUT mapping failed for ${batch.id}: HTTP ${mapRes.status}`);
-      }
-      batch = await getBatch(apiBase, acme.orgId, batch.id, authHeaders);
-    }
-
-    if (batch.status === 'mapped') {
-      console.log(`  [${target.label}] starting validation...`);
-      const valRes = await fetch(
-        `${apiBase}/api/v1/orgs/${acme.orgId}/imports/${batch.id}/validate`,
-        {
-          method: 'POST',
-          headers: authHeaders,
-        },
-      );
-      if (!valRes.ok) {
-        throw new Error(`POST validate failed for ${batch.id}: HTTP ${valRes.status}`);
-      }
-      const valBody = (await valRes.json()) as { jobId: string };
-      await pollJob(apiBase, acme.orgId, valBody.jobId, authHeaders, `${target.label} validate`);
-      batch = await getBatch(apiBase, acme.orgId, batch.id, authHeaders);
-    }
-
-    if (batch.status === 'validated') {
-      console.log(`  [${target.label}] starting commit...`);
-      const commitRes = await fetch(
-        `${apiBase}/api/v1/orgs/${acme.orgId}/imports/${batch.id}/commit`,
-        {
-          method: 'POST',
-          headers: {
-            ...authHeaders,
-            'If-Match': String(batch.version),
-          },
-        },
-      );
-      if (!commitRes.ok) {
-        throw new Error(`POST commit failed for ${batch.id}: HTTP ${commitRes.status}`);
-      }
-      const commitBody = (await commitRes.json()) as { jobId: string };
-      await pollJob(apiBase, acme.orgId, commitBody.jobId, authHeaders, `${target.label} commit`);
-      batch = await getBatch(apiBase, acme.orgId, batch.id, authHeaders);
-      note = 'committed';
-    }
-
-    if (batch.status === 'failed') {
-      throw new Error(
-        `Batch ${batch.id} (${target.fileName}) failed: ${batch.failure?.code ?? 'unknown'}`,
-      );
-    }
-
+    const { batch, note } = await advanceImportToStatus(
+      apiBase,
+      acme.orgId,
+      authHeaders,
+      target,
+      'committed',
+    );
     summary.push({
       file: target.fileName,
       batchId: batch.id,
@@ -361,8 +390,10 @@ async function main(): Promise<void> {
   console.log(`Ground truth: ${groundTruthPath}`);
 }
 
-main().catch((err) => {
-  console.error(err instanceof Error ? err.message : err);
-  process.exit(1);
-});
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main().catch((err) => {
+    console.error(err instanceof Error ? err.message : err);
+    process.exit(1);
+  });
+}
 

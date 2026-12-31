@@ -1,7 +1,12 @@
+/**
+ * Needs: Acme org, committed transactions, a succeeded reconciliation run, and open exceptions (mutates state by creating one export).
+ * Provided by: tests/e2e/support/seed-fixtures.ts (via globalSetup -> fixtures.json).
+ */
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import path from 'node:path';
-import { getMe, signIn, signOut } from './support/auth';
+import { signIn, signOut } from './support/auth';
+import { loadE2eFixtures } from './support/fixtures';
 
 const SCREENSHOTS_DIR = path.resolve(process.cwd(), 'docs/screenshots');
 
@@ -17,9 +22,9 @@ test.describe('Phase 5 Step 5b: Dashboard, Transactions Explorer, and Reports/Ex
   test('analyst views dashboard, trend table, transactions explorer + drawer, creates & downloads export; auditor sees read-only views + New export button; passes axe and captures screenshots', async ({
     page,
   }) => {
+    const fixtures = loadE2eFixtures();
+    const acmeId = fixtures.orgId;
     await signIn(page, 'analyst@acme.test');
-    const analystMe = await getMe(page);
-    const acmeId = analystMe.memberships.find((m) => m.orgName.includes('Acme'))!.orgId;
 
     // 1. Overview dashboard
     await page.setViewportSize({ width: 1280, height: 800 });

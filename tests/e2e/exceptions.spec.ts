@@ -1,7 +1,12 @@
+/**
+ * Needs: Acme org, one in_investigation exception, and one pending_approval exception proposed by analyst@acme.test.
+ * Provided by: tests/e2e/support/seed-fixtures.ts (via globalSetup -> fixtures.json).
+ */
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import path from 'node:path';
-import { getMe, signIn, signOut } from './support/auth';
+import { signIn, signOut } from './support/auth';
+import { loadE2eFixtures } from './support/fixtures';
 
 const SCREENSHOTS_DIR = path.resolve(process.cwd(), 'docs/screenshots');
 
@@ -17,10 +22,13 @@ test.describe('Phase 4 Step 4b: Exceptions UI', () => {
   test('renders list, workspace, propose dialog, pending approval views, auditor read-only, passes axe, and captures screenshots', async ({
     page,
   }) => {
+    const fixtures = loadE2eFixtures();
+    const acmeId = fixtures.orgId;
+    const invExId = fixtures.inInvestigationExceptionId;
+    const pendExId = fixtures.pendingApprovalExceptionId;
+
     // 1. Analyst views list + in_investigation workspace + propose dialog (no mutations)
     await signIn(page, 'analyst@acme.test');
-    const analystMe = await getMe(page);
-    const acmeId = analystMe.memberships.find((m) => m.orgName.includes('Acme'))!.orgId;
 
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto(`/orgs/${acmeId}/exceptions`);
@@ -36,25 +44,8 @@ test.describe('Phase 4 Step 4b: Exceptions UI', () => {
     await page.screenshot({ path: path.join(SCREENSHOTS_DIR, 'exceptions-375.png') });
     await page.setViewportSize({ width: 1280, height: 800 });
 
-    // Find an in_investigation exception and a pending_approval exception via read-only GET
-    const invRes = await page.request.get(
-      `/api/v1/orgs/${acmeId}/exceptions?status=in_investigation&limit=10`,
-    );
-    expect(invRes.ok()).toBe(true);
-    const invBody = (await invRes.json()) as { items: Array<{ id: string }> };
-    const invEx = invBody.items[0];
-    expect(invEx, 'Expected an in_investigation exception in dev DB').toBeDefined();
-
-    const pendRes = await page.request.get(
-      `/api/v1/orgs/${acmeId}/exceptions?pending=approval&limit=10`,
-    );
-    expect(pendRes.ok()).toBe(true);
-    const pendBody = (await pendRes.json()) as { items: Array<{ id: string }> };
-    const pendEx = pendBody.items[0];
-    expect(pendEx, 'Expected a pending_approval exception in dev DB').toBeDefined();
-
     // Open in_investigation workspace as analyst
-    await page.goto(`/orgs/${acmeId}/exceptions/${invEx!.id}`);
+    await page.goto(`/orgs/${acmeId}/exceptions/${invExId}`);
     await expect(page.getByRole('heading', { name: /Exception / })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Expected versus observed' })).toBeVisible();
     await expect(page.getByRole('region', { name: 'Related records' })).toBeVisible();
@@ -79,7 +70,7 @@ test.describe('Phase 4 Step 4b: Exceptions UI', () => {
     await expect(page.getByRole('dialog')).toHaveCount(0);
 
     // As proposer analyst on pending_approval exception: NO Approve button, four-eyes text visible
-    await page.goto(`/orgs/${acmeId}/exceptions/${pendEx!.id}`);
+    await page.goto(`/orgs/${acmeId}/exceptions/${pendExId}`);
     await expect(page.getByRole('heading', { name: 'Pending decision' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Approve' })).toHaveCount(0);
     await expect(
@@ -90,7 +81,7 @@ test.describe('Phase 4 Step 4b: Exceptions UI', () => {
 
     // 2. As reviewer on pending_approval exception: Approve & Reject visible (do NOT click!)
     await signIn(page, 'reviewer@acme.test');
-    await page.goto(`/orgs/${acmeId}/exceptions/${pendEx!.id}`);
+    await page.goto(`/orgs/${acmeId}/exceptions/${pendExId}`);
     await expect(page.getByRole('heading', { name: 'Pending decision' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Approve' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Reject' })).toBeVisible();
@@ -100,7 +91,7 @@ test.describe('Phase 4 Step 4b: Exceptions UI', () => {
 
     // 3. As auditor: zero workflow action buttons
     await signIn(page, 'auditor@acme.test');
-    await page.goto(`/orgs/${acmeId}/exceptions/${invEx!.id}`);
+    await page.goto(`/orgs/${acmeId}/exceptions/${invExId}`);
     await expect(page.getByRole('heading', { name: 'Actions' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Add note' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Propose resolution' })).toHaveCount(0);

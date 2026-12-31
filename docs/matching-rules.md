@@ -172,5 +172,5 @@ Pool consists of records NOT claimed by Stages 1 and 2 and NOT in `ambiguousIds`
 - **Stage 4 suggestions never confirm matches:** `REQUIRES_REVIEW` groups own their members for tracking but require human review in Phase 4 and never auto-claim transactions.
 - **Gateway refunds pair only with bank debits:** Stage 1 requires `gateway.direction === bank.direction` (`payment` = `credit`, `refund`/`chargeback` = `debit`).
 - **Same-currency partitions only:** Transactions are partitioned strictly by `currency`; cross-currency FX matching is out of scope.
-- **Planner-statistics independence:** Run performance does not depend on planner statistics; see [ADR 0009](file:///home/radhika/Programming/Reconly/docs/decisions/0009-reconciliation-engine-design.md).
+- **Planner-statistics independence:** Run performance does not depend on planner statistics; see [ADR 0009](./decisions/0009-reconciliation-engine-design.md).
 

@@ -148,7 +148,7 @@ sequenceDiagram
     participant Browser
     participant API
     participant AISvc as AI Service (services/ai-service)
-    participant LLM as LlmProvider (Anthropic / Demo / Fake)
+    participant LLM as LlmProvider (OpenAICompatible / Demo / Fake / Optional Anthropic)
     participant DB as PostgreSQL (RLS)
 
     Browser->>API: POST /exceptions/:id/ai/messages (Accept: text/event-stream, Idempotency-Key)

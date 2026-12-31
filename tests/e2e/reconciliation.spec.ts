@@ -1,7 +1,12 @@
+/**
+ * Needs: Acme org and a succeeded reconciliation run with match groups.
+ * Provided by: tests/e2e/support/seed-fixtures.ts (via globalSetup -> fixtures.json).
+ */
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import path from 'node:path';
-import { getMe, signIn, signOut } from './support/auth';
+import { signIn, signOut } from './support/auth';
+import { loadE2eFixtures } from './support/fixtures';
 
 const SCREENSHOTS_DIR = path.resolve(process.cwd(), 'docs/screenshots');
 
@@ -17,24 +22,16 @@ test.describe('Phase 3 Step 3h: Reconciliation UI', () => {
   test('analyst views run list, new run dialog, run detail, group dialog, passes axe, and captures screenshots; auditor sees no New run button', async ({
     page,
   }) => {
+    const fixtures = loadE2eFixtures();
+    const acmeId = fixtures.orgId;
     await signIn(page, 'analyst@acme.test');
-    const analystMe = await getMe(page);
-    const acmeId = analystMe.memberships.find((m) => m.orgName.includes('Acme'))!.orgId;
-
-    const runsRes = await page.request.get(`/api/v1/orgs/${acmeId}/recon-runs`);
-    expect(runsRes.ok()).toBe(true);
-    const runsBody = (await runsRes.json()) as {
-      items: Array<{ id: string; status: string; asOf: string }>;
-    };
-    const succeededRun = runsBody.items.find((r) => r.status === 'succeeded');
-    expect(succeededRun, 'Expected a succeeded demo recon run in dev DB').toBeDefined();
 
     // 1. Run list
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto(`/orgs/${acmeId}/reconciliation`);
     await expect(page.getByRole('heading', { name: 'Reconciliation' })).toBeVisible();
     await expect(page.getByRole('button', { name: /New run/i })).toBeVisible();
-    await expect(page.getByText(succeededRun!.asOf).first()).toBeVisible();
+    await expect(page.getByText(fixtures.runAsOf).first()).toBeVisible();
 
     await assertNoBlockingAxe(page);
     await page.screenshot({ path: path.join(SCREENSHOTS_DIR, 'reconciliation-list.png') });
@@ -49,8 +46,8 @@ test.describe('Phase 3 Step 3h: Reconciliation UI', () => {
     await expect(page.getByRole('dialog')).toHaveCount(0);
 
     // 3. Run detail
-    await page.goto(`/orgs/${acmeId}/reconciliation/${succeededRun!.id}`);
-    await expect(page.getByRole('heading', { name: `Run as of ${succeededRun!.asOf}` })).toBeVisible();
+    await page.goto(`/orgs/${acmeId}/reconciliation/${fixtures.runId}`);
+    await expect(page.getByRole('heading', { name: `Run as of ${fixtures.runAsOf}` })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Outcome breakdown' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Match groups' })).toBeVisible();
     await expect(page.getByRole('region', { name: 'Match groups' })).toBeVisible();
