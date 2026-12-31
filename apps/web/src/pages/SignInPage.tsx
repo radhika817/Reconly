@@ -202,10 +202,10 @@ export function SignInPage() {
             aria-invalid={fieldErrors.email ? true : undefined}
             aria-describedby={fieldErrors.email ? emailErrorId : undefined}
             required
-            className={`min-h-[44px] sm:min-h-[38px] w-full rounded-[var(--radius-md)] border bg-surface px-3 text-[14px] text-text-primary placeholder:text-text-tertiary transition-colors duration-150 ease-out disabled:cursor-not-allowed disabled:bg-surface-subtle disabled:text-text-tertiary ${
+            className={`min-h-[44px] sm:min-h-[40px] w-full rounded-[var(--radius-md)] border bg-surface px-3 text-[14px] text-text-primary placeholder:text-text-tertiary transition-all duration-150 ease-out focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:bg-surface-subtle disabled:text-text-tertiary ${
               fieldErrors.email
-                ? 'border-danger focus:border-danger'
-                : 'border-border hover:border-border-strong focus:border-auth-royal'
+                ? 'border-danger focus:border-danger focus:ring-danger/20'
+                : 'border-border hover:border-border-strong focus:border-auth-royal focus:ring-auth-royal/20'
             }`}
           />
           {fieldErrors.email && (
@@ -232,10 +232,10 @@ export function SignInPage() {
               aria-invalid={fieldErrors.password ? true : undefined}
               aria-describedby={fieldErrors.password ? passwordErrorId : undefined}
               required
-              className={`min-h-[44px] sm:min-h-[38px] w-full rounded-[var(--radius-md)] border bg-surface px-3 pr-11 text-[14px] text-text-primary placeholder:text-text-tertiary transition-colors duration-150 ease-out disabled:cursor-not-allowed disabled:bg-surface-subtle disabled:text-text-tertiary ${
+              className={`min-h-[44px] sm:min-h-[40px] w-full rounded-[var(--radius-md)] border bg-surface px-3 pr-11 text-[14px] text-text-primary placeholder:text-text-tertiary transition-all duration-150 ease-out focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:bg-surface-subtle disabled:text-text-tertiary ${
                 fieldErrors.password
-                  ? 'border-danger focus:border-danger'
-                  : 'border-border hover:border-border-strong focus:border-auth-royal'
+                  ? 'border-danger focus:border-danger focus:ring-danger/20'
+                  : 'border-border hover:border-border-strong focus:border-auth-royal focus:ring-auth-royal/20'
               }`}
             />
             <button
@@ -271,13 +271,13 @@ export function SignInPage() {
       </form>
 
       {import.meta.env.DEV && (
-        <div className="mt-5 border-t border-border pt-4">
+        <div className="mt-6 rounded-[var(--radius-md)] border border-border bg-bg-page p-2">
           <button
             type="button"
             aria-expanded={demoOpen}
             aria-controls={demoPanelId}
             onClick={() => setDemoOpen((prev) => !prev)}
-            className="flex min-h-[44px] sm:min-h-[32px] w-full items-center justify-between rounded-[var(--radius-sm)] px-1 text-[12px] font-medium text-text-secondary transition-colors duration-150 ease-out hover:text-text-primary"
+            className="flex min-h-[44px] sm:min-h-[34px] w-full items-center justify-between rounded-[var(--radius-sm)] px-2 text-[12px] font-medium text-text-secondary transition-colors duration-150 ease-out hover:text-text-primary"
           >
             <span>Demo accounts</span>
             <ChevronDown
@@ -290,7 +290,7 @@ export function SignInPage() {
           </button>
 
           {demoOpen && (
-            <ul id={demoPanelId} className="mt-2 flex flex-col gap-1">
+            <ul id={demoPanelId} className="mt-1.5 flex flex-col gap-1 border-t border-border pt-2">
               {DEMO_ACCOUNTS.map((acct) => (
                 <li key={acct.email}>
                   <button
@@ -300,10 +300,14 @@ export function SignInPage() {
                       setFieldErrors((prev) => ({ ...prev, email: undefined }));
                       passwordRef.current?.focus();
                     }}
-                    className="flex min-h-[44px] sm:min-h-[32px] w-full items-center justify-between gap-2 rounded-[var(--radius-sm)] px-2 py-1 text-left transition-colors duration-150 ease-out hover:bg-surface-subtle"
+                    className="flex min-h-[44px] sm:min-h-[34px] w-full items-center justify-between gap-2 rounded-[var(--radius-sm)] bg-surface px-2.5 py-1 text-left transition-colors duration-150 ease-out hover:bg-surface-subtle"
                   >
-                    <span className="font-mono text-[12px] text-accent">{acct.email}</span>
-                    <span className="truncate text-[11px] text-text-tertiary">{acct.role}</span>
+                    <span className="font-mono text-[12px] font-medium text-accent">
+                      {acct.email}
+                    </span>
+                    <span className="truncate rounded-[var(--radius-sm)] border border-border bg-bg-page px-1.5 py-0.5 text-[10.5px] font-medium text-text-secondary">
+                      {acct.role}
+                    </span>
                   </button>
                 </li>
               ))}

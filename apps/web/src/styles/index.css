@@ -45,12 +45,31 @@
     opacity: 0.45;
   }
   50% {
-    opacity: 0.9;
+    opacity: 0.95;
+  }
+}
+
+@keyframes authDashFlow {
+  to {
+    stroke-dashoffset: -16;
   }
 }
 
 .auth-flow-pulse {
   animation: authFlowPulse 4s ease-in-out infinite;
+}
+
+.auth-flow-line {
+  animation: authDashFlow 2.8s linear infinite;
+}
+
+.auth-illustration-glow {
+  background: radial-gradient(
+    ellipse at 50% 50%,
+    rgba(49, 86, 163, 0.34) 0%,
+    rgba(84, 120, 197, 0.12) 42%,
+    rgba(10, 20, 40, 0) 72%
+  );
 }
 
 @media (prefers-reduced-motion: reduce) {
