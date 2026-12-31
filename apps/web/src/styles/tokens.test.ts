@@ -59,5 +59,19 @@ describe('Design tokens WCAG AA contrast', () => {
     expect(contrastRatio('#ffffff', royal)).toBeGreaterThanOrEqual(4.5);
     expect(contrastRatio('#ffffff', royalHover)).toBeGreaterThanOrEqual(4.5);
   });
+
+  it('ensures sidebar navy tokens meet >= 4.5:1 WCAG AA contrast', () => {
+    const css = readFileSync(path.join(__dirname, 'tokens.css'), 'utf8');
+    const sidebarBg = readToken(css, '--color-sidebar-bg');
+    const sidebarText = readToken(css, '--color-sidebar-text');
+    const sidebarMuted = readToken(css, '--color-sidebar-muted');
+    const sidebarSubtle = readToken(css, '--color-sidebar-subtle');
+    const sidebarActive = readToken(css, '--color-sidebar-active');
+
+    expect(contrastRatio(sidebarText, sidebarBg)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(sidebarMuted, sidebarBg)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(sidebarSubtle, sidebarBg)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio('#ffffff', sidebarActive)).toBeGreaterThanOrEqual(4.5);
+  });
 });
 

@@ -1,20 +1,21 @@
 @import 'tailwindcss';
 
 @theme {
-  /* Neutrals (warm, stone-toned) */
-  --color-bg-page: #fafaf8;
+  /* Neutrals (crisp fintech slate-tinted) */
+  --color-bg-page: #f5f7fb;
   --color-surface: #ffffff;
   --color-surface-subtle: #f4f4f1;
-  --color-border: #e6e5e0;
-  --color-border-strong: #d4d2cb;
-  --color-text-primary: #1b1b18;
-  --color-text-secondary: #5f5e58;
-  --color-text-tertiary: #71706a;
+  --color-border: #e2e6ef;
+  --color-border-strong: #cbd2e0;
+  --color-text-primary: #101c35;
+  --color-text-secondary: #525d73;
+  --color-text-tertiary: #667085;
 
-  /* Accent (deep ink-blue) */
-  --color-accent: #2b4a8b;
-  --color-accent-hover: #243f78;
-  --color-accent-tint: #eaeff8;
+  /* Accent (primary fintech blue) */
+  --color-accent: #3156a3;
+  --color-accent-hover: #274687;
+  --color-accent-soft: #5478c5;
+  --color-accent-tint: #ebf0fa;
 
   /* Status (WCAG AA >= 4.5:1 text on subtle tint) */
   --color-success: #2e7a57;
@@ -37,8 +38,19 @@
   --radius-md: 6px;
   --radius-lg: 8px;
 
-  /* Shadow (only for popovers/dialogs) */
-  --shadow-popover: 0 4px 16px rgba(27, 27, 24, 0.08), 0 1px 3px rgba(27, 27, 24, 0.04);
+  /* Shadow */
+  --shadow-popover: 0 4px 16px rgba(16, 28, 53, 0.08), 0 1px 3px rgba(16, 28, 53, 0.04);
+  --shadow-card: 0 1px 3px rgba(16, 28, 53, 0.04), 0 1px 2px rgba(16, 28, 53, 0.02);
+
+  /* Sidebar navy tokens */
+  --color-sidebar-bg: #101c35;
+  --color-sidebar-surface: #172747;
+  --color-sidebar-hover: #1b2d52;
+  --color-sidebar-active: #3156a3;
+  --color-sidebar-border: #22355c;
+  --color-sidebar-text: #f5f7fb;
+  --color-sidebar-muted: #b3c2dc;
+  --color-sidebar-subtle: #8ea1c4;
 
   /* Auth pages exception tokens (Sign-in & Select-organization only; ADR 0019) */
   --color-auth-navy-950: #0a1428;

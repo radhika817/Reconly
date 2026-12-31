@@ -59,6 +59,10 @@ export function TrendChartPanel({
     )
     .join(' ');
 
+  const matchedAreaPath =
+    points.length > 0
+      ? `${matchedPath} L ${xFor(points.length - 1).toFixed(1)} ${(padTop + plotH).toFixed(1)} L ${xFor(0).toFixed(1)} ${(padTop + plotH).toFixed(1)} Z`
+      : '';
   // Pick at most 5 evenly spaced x-axis labels to avoid label collisions.
   const labelIndices = new Set<number>();
   if (points.length > 0) {
@@ -184,6 +188,9 @@ export function TrendChartPanel({
             aria-label={`Line chart of matched groups and exceptions opened across ${points.length} reconciliation runs`}
             className="w-full overflow-visible"
           >
+            {matchedAreaPath && (
+              <path d={matchedAreaPath} fill="var(--color-accent)" fillOpacity={0.08} />
+            )}
             {/* Horizontal grid lines */}
             {[0, 0.5, 1].map((frac) => {
               const y = padTop + plotH * (1 - frac);

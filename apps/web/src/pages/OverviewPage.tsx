@@ -6,7 +6,16 @@ import {
   type ReconRunStatus,
 } from '@reconly/shared';
 import { useQuery } from '@tanstack/react-query';
-import { Check, LayoutDashboard, RefreshCw } from 'lucide-react';
+import {
+  AlertTriangle,
+  ArrowUpRight,
+  Check,
+  CheckCircle2,
+  Clock,
+  Landmark,
+  LayoutDashboard,
+  RefreshCw,
+} from 'lucide-react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Badge,
@@ -22,6 +31,7 @@ import {
 } from '../components/ui';
 import { ACTION_DESCRIPTIONS, Can, formatRoleLabel } from '../features/auth/permissions';
 import { getDashboardSummary, getDashboardTrends } from '../features/dashboard/api';
+import { MatchRateDonut, SegmentedDistributionBar } from '../features/dashboard/OutcomeCharts';
 import { TrendChartPanel } from '../features/dashboard/TrendChartPanel';
 import {
   EXCEPTION_STATUS_META,
@@ -62,6 +72,21 @@ function outcomeBarClass(variant: BadgeVariant): string {
       return 'bg-info';
     default:
       return 'bg-border-strong';
+  }
+}
+
+function outcomeColorVar(variant: BadgeVariant): string {
+  switch (variant) {
+    case 'success':
+      return 'var(--color-success)';
+    case 'danger':
+      return 'var(--color-danger)';
+    case 'warning':
+      return 'var(--color-warning)';
+    case 'info':
+      return 'var(--color-info)';
+    default:
+      return 'var(--color-border-strong)';
   }
 }
 
@@ -195,17 +220,22 @@ export function OverviewPage() {
         </Panel>
       ) : summary ? (
         <>
-          {/* 5 Figures Panel */}
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+          {/* 5 KPI Cards */}
+          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-5">
             <Link
               to={`/orgs/${orgId}/transactions?sourceKind=gateway`}
-              className="rounded-[var(--radius-lg)] border border-border bg-surface p-4 transition-colors duration-150 hover:border-border-strong"
+              className="group rounded-[var(--radius-lg)] border border-border bg-surface p-4 shadow-[var(--shadow-card)] transition-all duration-150 hover:border-border-strong"
             >
-              <div className="text-[11px] font-medium uppercase tracking-wider text-text-secondary">
-                Gateway transactions
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-text-secondary">
+                  Gateway transactions
+                </span>
+                <span className="flex h-7 w-7 items-center justify-center rounded-[var(--radius-md)] bg-accent-tint text-accent">
+                  <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                </span>
               </div>
               <div
-                className={`mt-1 text-[22px] font-semibold tabular-nums ${
+                className={`mt-2 text-[24px] font-semibold leading-tight tabular-nums ${
                   summary.imports.gatewayTransactions === 0
                     ? 'text-text-tertiary'
                     : 'text-text-primary'
@@ -213,23 +243,34 @@ export function OverviewPage() {
               >
                 {summary.imports.gatewayTransactions}
               </div>
+              <div className="mt-1 text-[11px] text-text-tertiary group-hover:text-text-secondary">
+                Committed gateway rows
+              </div>
             </Link>
 
             <Link
               to={`/orgs/${orgId}/transactions?sourceKind=bank`}
-              className="rounded-[var(--radius-lg)] border border-border bg-surface p-4 transition-colors duration-150 hover:border-border-strong"
+              className="group rounded-[var(--radius-lg)] border border-border bg-surface p-4 shadow-[var(--shadow-card)] transition-all duration-150 hover:border-border-strong"
             >
-              <div className="text-[11px] font-medium uppercase tracking-wider text-text-secondary">
-                Bank transactions
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-text-secondary">
+                  Bank transactions
+                </span>
+                <span className="flex h-7 w-7 items-center justify-center rounded-[var(--radius-md)] bg-accent-tint text-accent">
+                  <Landmark className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                </span>
               </div>
               <div
-                className={`mt-1 text-[22px] font-semibold tabular-nums ${
+                className={`mt-2 text-[24px] font-semibold leading-tight tabular-nums ${
                   summary.imports.bankTransactions === 0
                     ? 'text-text-tertiary'
                     : 'text-text-primary'
                 }`}
               >
                 {summary.imports.bankTransactions}
+              </div>
+              <div className="mt-1 text-[11px] text-text-tertiary group-hover:text-text-secondary">
+                Committed bank rows
               </div>
             </Link>
 
@@ -239,13 +280,18 @@ export function OverviewPage() {
                   ? `/orgs/${orgId}/reconciliation/${run.id}?outcome=MATCHED`
                   : `/orgs/${orgId}/reconciliation`
               }
-              className="rounded-[var(--radius-lg)] border border-border bg-surface p-4 transition-colors duration-150 hover:border-border-strong"
+              className="group rounded-[var(--radius-lg)] border border-border bg-surface p-4 shadow-[var(--shadow-card)] transition-all duration-150 hover:border-border-strong"
             >
-              <div className="text-[11px] font-medium uppercase tracking-wider text-text-secondary">
-                Matched groups
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-text-secondary">
+                  Matched groups
+                </span>
+                <span className="flex h-7 w-7 items-center justify-center rounded-[var(--radius-md)] bg-success-bg text-success">
+                  <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                </span>
               </div>
               <div
-                className={`mt-1 text-[22px] font-semibold tabular-nums ${
+                className={`mt-2 text-[24px] font-semibold leading-tight tabular-nums ${
                   summary.reconciliation.matched.count === 0
                     ? 'text-text-tertiary'
                     : 'text-text-primary'
@@ -254,7 +300,7 @@ export function OverviewPage() {
                 {summary.reconciliation.matched.count}
               </div>
               {summary.reconciliation.matched.amountMinor.length > 0 && (
-                <div className="mt-1 flex flex-col gap-0.5 text-[12px]">
+                <div className="mt-1 flex flex-col gap-0.5 text-[11px] text-text-secondary">
                   {summary.reconciliation.matched.amountMinor.map((amt) => (
                     <Money key={amt.currency} amountMinor={amt.minor} currency={amt.currency} />
                   ))}
@@ -264,13 +310,24 @@ export function OverviewPage() {
 
             <Link
               to={`/orgs/${orgId}/exceptions`}
-              className="rounded-[var(--radius-lg)] border border-border bg-surface p-4 transition-colors duration-150 hover:border-border-strong"
+              className="group rounded-[var(--radius-lg)] border border-border bg-surface p-4 shadow-[var(--shadow-card)] transition-all duration-150 hover:border-border-strong"
             >
-              <div className="text-[11px] font-medium uppercase tracking-wider text-text-secondary">
-                Open exceptions
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-text-secondary">
+                  Open exceptions
+                </span>
+                <span
+                  className={`flex h-7 w-7 items-center justify-center rounded-[var(--radius-md)] ${
+                    summary.exceptions.openTotal > 0
+                      ? 'bg-warning-bg text-warning'
+                      : 'bg-surface-subtle text-text-tertiary'
+                  }`}
+                >
+                  <AlertTriangle className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                </span>
               </div>
               <div
-                className={`mt-1 text-[22px] font-semibold tabular-nums ${
+                className={`mt-2 text-[24px] font-semibold leading-tight tabular-nums ${
                   summary.exceptions.openTotal === 0
                     ? 'text-text-tertiary'
                     : 'text-text-primary'
@@ -278,23 +335,40 @@ export function OverviewPage() {
               >
                 {summary.exceptions.openTotal}
               </div>
+              <div className="mt-1 text-[11px] text-text-tertiary group-hover:text-text-secondary">
+                Active investigation queue
+              </div>
             </Link>
 
             <Link
               to={`/orgs/${orgId}/exceptions?pending=approval`}
-              className="rounded-[var(--radius-lg)] border border-border bg-surface p-4 transition-colors duration-150 hover:border-border-strong"
+              className="group rounded-[var(--radius-lg)] border border-border bg-surface p-4 shadow-[var(--shadow-card)] transition-all duration-150 hover:border-border-strong"
             >
-              <div className="text-[11px] font-medium uppercase tracking-wider text-text-secondary">
-                Awaiting approval
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-text-secondary">
+                  Awaiting approval
+                </span>
+                <span
+                  className={`flex h-7 w-7 items-center justify-center rounded-[var(--radius-md)] ${
+                    summary.exceptions.awaitingApproval > 0
+                      ? 'bg-info-bg text-info'
+                      : 'bg-surface-subtle text-text-tertiary'
+                  }`}
+                >
+                  <Clock className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                </span>
               </div>
               <div
-                className={`mt-1 text-[22px] font-semibold tabular-nums ${
+                className={`mt-2 text-[24px] font-semibold leading-tight tabular-nums ${
                   summary.exceptions.awaitingApproval === 0
                     ? 'text-text-tertiary'
                     : 'text-text-primary'
                 }`}
               >
                 {summary.exceptions.awaitingApproval}
+              </div>
+              <div className="mt-1 text-[11px] text-text-tertiary group-hover:text-text-secondary">
+                Four-eyes reviewer sign-off
               </div>
             </Link>
           </div>
@@ -323,8 +397,34 @@ export function OverviewPage() {
                 {/* Outcomes in this run */}
                 <div className="lg:col-span-2">
                   <Panel title="Outcomes in this run" description={`${totalGroups} groups total`}>
-                    <div className="flex flex-col gap-3">
-                      {summary.reconciliation.byOutcome.map((row) => {
+                    <div className="flex flex-col gap-4">
+                      <MatchRateDonut
+                        matchedCount={summary.reconciliation.matched.count}
+                        totalGroups={totalGroups}
+                        totalTransactions={summary.reconciliation.transactions}
+                      />
+
+                      <div className="flex flex-col gap-1.5">
+                        <div className="flex items-center justify-between text-[11px] font-medium uppercase tracking-wider text-text-secondary">
+                          <span>Outcome distribution</span>
+                          <span className="tabular-nums">{totalGroups} groups</span>
+                        </div>
+                        <SegmentedDistributionBar
+                          total={totalGroups}
+                          ariaLabel="Reconciliation outcome distribution"
+                          segments={summary.reconciliation.byOutcome.map((row) => ({
+                            key: row.outcome,
+                            label: getOutcomeMeta(row.outcome as ReconciliationOutcome).label,
+                            count: row.count,
+                            color: outcomeColorVar(
+                              getOutcomeMeta(row.outcome as ReconciliationOutcome).variant,
+                            ),
+                          }))}
+                        />
+                      </div>
+
+                      <div className="flex flex-col gap-3">
+                        {summary.reconciliation.byOutcome.map((row) => {
                         const meta = getOutcomeMeta(row.outcome as ReconciliationOutcome);
                         const pct = integerPercent(row.count, totalGroups);
                         const currencies = Array.from(
@@ -397,6 +497,7 @@ export function OverviewPage() {
                           </Link>
                         );
                       })}
+                      </div>
                     </div>
                   </Panel>
                 </div>
@@ -404,24 +505,61 @@ export function OverviewPage() {
                 {/* Open exceptions */}
                 <Panel
                   title="Open exceptions"
+                  description="Severity and workflow queue breakdown."
                   actions={
                     <Link
                       to={`/orgs/${orgId}/exceptions`}
-                      className="text-[12px] font-medium text-accent hover:underline"
+                      className="inline-flex items-center rounded-[var(--radius-sm)] border border-border bg-bg-page px-2.5 py-1 text-[12px] font-medium text-accent transition-colors hover:border-border-strong"
                     >
                       View queue
                     </Link>
                   }
                 >
                   <div className="flex flex-col gap-4">
-                    <div>
-                      <div className="text-[11px] font-medium uppercase tracking-wider text-text-secondary">
-                        By severity
+                    <div className="flex flex-col gap-2">
+                      <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-text-secondary">
+                        <span>By severity</span>
+                        <span className="tabular-nums">{summary.exceptions.openTotal} open</span>
                       </div>
-                      <div className="mt-2 flex flex-col gap-1.5 text-[13px]">
+                      <SegmentedDistributionBar
+                        total={
+                          summary.exceptions.bySeverity.high +
+                          summary.exceptions.bySeverity.medium +
+                          summary.exceptions.bySeverity.low
+                        }
+                        ariaLabel="Exception severity distribution"
+                        segments={[
+                          {
+                            key: 'high',
+                            label: 'High',
+                            count: summary.exceptions.bySeverity.high,
+                            color: 'var(--color-danger)',
+                          },
+                          {
+                            key: 'medium',
+                            label: 'Medium',
+                            count: summary.exceptions.bySeverity.medium,
+                            color: 'var(--color-warning)',
+                          },
+                          {
+                            key: 'low',
+                            label: 'Low',
+                            count: summary.exceptions.bySeverity.low,
+                            color: 'var(--color-border-strong)',
+                          },
+                        ]}
+                      />
+                      <div className="mt-1 flex flex-col gap-1.5 text-[13px]">
                         {(['high', 'medium', 'low'] as const).map((sev) => (
                           <div key={sev} className="flex items-center justify-between">
-                            <span className="text-text-secondary">{SEVERITY_META[sev].label}</span>
+                            <span className="inline-flex items-center gap-2 text-text-secondary">
+                              <StatusDot
+                                variant={
+                                  sev === 'high' ? 'danger' : sev === 'medium' ? 'warning' : 'neutral'
+                                }
+                              />
+                              {SEVERITY_META[sev].label}
+                            </span>
                             <span className="font-semibold tabular-nums text-text-primary">
                               {summary.exceptions.bySeverity[sev]}
                             </span>
@@ -431,16 +569,16 @@ export function OverviewPage() {
                     </div>
 
                     <div className="border-t border-border pt-3">
-                      <div className="text-[11px] font-medium uppercase tracking-wider text-text-secondary">
+                      <div className="text-[11px] font-semibold uppercase tracking-wider text-text-secondary">
                         By status
                       </div>
-                      <div className="mt-2 flex flex-col gap-1.5 text-[13px]">
+                      <div className="mt-2 flex flex-col gap-2 text-[13px]">
                         {Object.entries(summary.exceptions.byStatus).map(([st, cnt]) => {
-                          const label =
+                          const meta =
                             st in EXCEPTION_STATUS_META
                               ? EXCEPTION_STATUS_META[st as keyof typeof EXCEPTION_STATUS_META]
-                                  .label
-                              : st;
+                              : null;
+                          const label = meta ? meta.label : st;
                           return (
                             <div key={st} className="flex items-center justify-between">
                               <span className="text-text-secondary">{label}</span>
@@ -453,8 +591,8 @@ export function OverviewPage() {
                       </div>
                     </div>
 
-                    <div className="border-t border-border pt-3 text-[12px] text-text-secondary">
-                      Resolved in last 7 days:{' '}
+                    <div className="flex items-center justify-between rounded-[var(--radius-md)] border border-border bg-bg-page px-3 py-2 text-[12px] text-text-secondary">
+                      <span>Resolved in last 7 days</span>
                       <span className="font-semibold tabular-nums text-text-primary">
                         {summary.exceptions.resolvedLast7Days}
                       </span>
