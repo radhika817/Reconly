@@ -65,6 +65,6 @@
   --color-auth-royal: #1d4ed8;
   --color-auth-royal-hover: #1e40af;
   --color-auth-royal-ring: #60a5fa;
-  --shadow-auth-card: 0 12px 32px rgba(10, 20, 40, 0.08), 0 2px 6px rgba(10, 20, 40, 0.04);
+  --shadow-auth-card: 0 24px 60px rgba(4, 10, 24, 0.45), 0 4px 16px rgba(4, 10, 24, 0.25);
 }
 

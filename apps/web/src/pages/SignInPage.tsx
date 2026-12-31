@@ -151,10 +151,10 @@ export function SignInPage() {
   return (
     <AuthLayout>
       <div className="mb-6">
-        <h1 className="text-[22px] font-semibold leading-7 tracking-[-0.015em] text-text-primary">
+        <h1 className="text-[23px] font-semibold leading-7 tracking-[-0.02em] text-text-primary">
           Welcome back
         </h1>
-        <p className="mt-1.5 text-[13px] leading-5 text-text-secondary">
+        <p className="mt-1 text-[13.5px] leading-5 text-text-secondary">
           Sign in to your reconciliation workspace.
         </p>
       </div>
@@ -186,7 +186,7 @@ export function SignInPage() {
         )}
 
         <div className="flex flex-col gap-1.5">
-          <label htmlFor={emailId} className="text-[12px] font-medium text-text-secondary">
+          <label htmlFor={emailId} className="text-[12.5px] font-medium text-text-primary">
             Email
           </label>
           <input
@@ -202,7 +202,7 @@ export function SignInPage() {
             aria-invalid={fieldErrors.email ? true : undefined}
             aria-describedby={fieldErrors.email ? emailErrorId : undefined}
             required
-            className={`min-h-[44px] sm:min-h-[40px] w-full rounded-[var(--radius-md)] border bg-surface px-3 text-[14px] text-text-primary placeholder:text-text-tertiary transition-all duration-150 ease-out focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:bg-surface-subtle disabled:text-text-tertiary ${
+            className={`min-h-[44px] sm:min-h-[42px] w-full rounded-[var(--radius-md)] border bg-bg-page/70 px-3.5 text-[14px] text-text-primary placeholder:text-text-tertiary transition-all duration-150 ease-out focus:bg-surface focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:bg-surface-subtle disabled:text-text-tertiary ${
               fieldErrors.email
                 ? 'border-danger focus:border-danger focus:ring-danger/20'
                 : 'border-border hover:border-border-strong focus:border-auth-royal focus:ring-auth-royal/20'
@@ -216,7 +216,7 @@ export function SignInPage() {
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <label htmlFor={passwordId} className="text-[12px] font-medium text-text-secondary">
+          <label htmlFor={passwordId} className="text-[12.5px] font-medium text-text-primary">
             Password
           </label>
           <div className="relative">
@@ -232,7 +232,7 @@ export function SignInPage() {
               aria-invalid={fieldErrors.password ? true : undefined}
               aria-describedby={fieldErrors.password ? passwordErrorId : undefined}
               required
-              className={`min-h-[44px] sm:min-h-[40px] w-full rounded-[var(--radius-md)] border bg-surface px-3 pr-11 text-[14px] text-text-primary placeholder:text-text-tertiary transition-all duration-150 ease-out focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:bg-surface-subtle disabled:text-text-tertiary ${
+              className={`min-h-[44px] sm:min-h-[42px] w-full rounded-[var(--radius-md)] border bg-bg-page/70 px-3.5 pr-11 text-[14px] text-text-primary placeholder:text-text-tertiary transition-all duration-150 ease-out focus:bg-surface focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:bg-surface-subtle disabled:text-text-tertiary ${
                 fieldErrors.password
                   ? 'border-danger focus:border-danger focus:ring-danger/20'
                   : 'border-border hover:border-border-strong focus:border-auth-royal focus:ring-auth-royal/20'
@@ -263,7 +263,7 @@ export function SignInPage() {
         <button
           type="submit"
           disabled={submitting}
-          className="mt-1 inline-flex min-h-[44px] sm:min-h-[40px] w-full items-center justify-center gap-2 rounded-[var(--radius-md)] bg-auth-royal px-4 text-[14px] font-medium text-white transition-colors duration-150 ease-out hover:bg-auth-royal-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-auth-royal disabled:cursor-not-allowed disabled:opacity-60"
+          className="mt-1.5 inline-flex min-h-[44px] sm:min-h-[42px] w-full items-center justify-center gap-2 rounded-[var(--radius-md)] bg-auth-royal px-4 text-[14px] font-medium text-white shadow-xs transition-colors duration-150 ease-out hover:bg-auth-royal-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-auth-royal disabled:cursor-not-allowed disabled:opacity-60"
         >
           {submitting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
           <span>Sign in</span>
@@ -271,7 +271,7 @@ export function SignInPage() {
       </form>
 
       {import.meta.env.DEV && (
-        <div className="mt-6 rounded-[var(--radius-md)] border border-border bg-bg-page p-2">
+        <div className="mt-5 rounded-[var(--radius-md)] border border-border bg-bg-page/80 p-2">
           <button
             type="button"
             aria-expanded={demoOpen}
@@ -279,7 +279,15 @@ export function SignInPage() {
             onClick={() => setDemoOpen((prev) => !prev)}
             className="flex min-h-[44px] sm:min-h-[34px] w-full items-center justify-between rounded-[var(--radius-sm)] px-2 text-[12px] font-medium text-text-secondary transition-colors duration-150 ease-out hover:text-text-primary"
           >
-            <span>Demo accounts</span>
+            <span className="inline-flex items-center gap-2">
+              <span>Demo accounts</span>
+              <span
+                aria-hidden="true"
+                className="rounded-full border border-border bg-surface px-1.5 py-0.2 text-[10.5px] tabular-nums text-text-tertiary"
+              >
+                {DEMO_ACCOUNTS.length}
+              </span>
+            </span>
             <ChevronDown
               className={`h-4 w-4 transition-transform duration-150 ease-out ${
                 demoOpen ? 'rotate-180' : ''
