@@ -172,7 +172,7 @@ Published numbers come only from result files: [docs/performance.md](./docs/perf
 | Check | Command | Proves |
 | --- | --- | --- |
 | Workspace tests | `npm test` | Unit, component, and PostgreSQL RLS/RBAC/pipeline integration suites (`reconly_test`) |
-| E2E browser suite | `npm run test:e2e` | Chromium flows, axe accessibility, and Phase 8 CSP headers (start `dev:worker` first) |
+| E2E browser suite | `npm run test:e2e` | Chromium flows, axe accessibility, and Phase 8 CSP headers (Playwright starts `dev:api`, `dev:worker`, and `dev:web` and seeds isolated E2E fixtures automatically; requires PostgreSQL migrated + `npm run db:seed`) |
 | AI service & replay | `npm run ai:check` | `ruff`, `mypy --strict`, `pytest`, and 30-case `recorded_replay` + 6 flawed recordings |
 | Security & licenses | `npm run security:scan-secrets && npm run security:licenses` | Zero leaked secrets and 100% allowlisted production dependencies |
 | Docs consistency | `npm run docs:check && npm run docs:links` | Generated `README.md`/`docs/api.md` match code and zero broken markdown links |
@@ -397,6 +397,7 @@ reconly/
 │   │   ├── csp.spec.ts
 │   │   ├── exceptions.spec.ts
 │   │   ├── global-setup.ts
+│   │   ├── global-teardown.ts
 │   │   ├── imports.spec.ts
 │   │   ├── phase5.spec.ts
 │   │   ├── playwright.config.ts

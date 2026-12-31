@@ -169,14 +169,14 @@ export async function seedE2eFixtures(
   });
   await generateDatasetToDir({
     seed: 4243,
-    volume: 100,
-    gatewayFormat: 'a',
+    volume: 50,
+    gatewayFormat: 'b',
     asOf: '2026-03-31',
     outDir: stagingDir,
   });
   await generateDatasetToDir({
     seed: 4244,
-    volume: 100,
+    volume: 50,
     gatewayFormat: 'b',
     asOf: '2026-03-31',
     outDir: validatedDir,
@@ -245,7 +245,7 @@ export async function seedE2eFixtures(
       sourceId: e2eStagingGatewayId,
       fileName: 'gateway-transactions.csv',
       filePath: path.join(stagingDir, 'gateway-transactions.csv'),
-      profile: gatewayAProfile,
+      profile: gatewayBProfile,
     },
     'previewed',
   );
