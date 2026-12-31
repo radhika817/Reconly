@@ -40,5 +40,24 @@ describe('Design tokens WCAG AA contrast', () => {
     expect(contrastRatio(tertiary, pageBg)).toBeGreaterThanOrEqual(4.5);
     expect(contrastRatio(tertiary, subtleBg)).toBeGreaterThanOrEqual(4.5);
   });
+
+  it('ensures auth navy and royal-blue tokens meet >= 4.5:1 WCAG AA contrast', () => {
+    const css = readFileSync(path.join(__dirname, 'tokens.css'), 'utf8');
+    const navy900 = readToken(css, '--color-auth-navy-900');
+    const navy950 = readToken(css, '--color-auth-navy-950');
+    const navyText = readToken(css, '--color-auth-navy-text');
+    const navyMuted = readToken(css, '--color-auth-navy-muted');
+    const navySubtle = readToken(css, '--color-auth-navy-subtle');
+    const royal = readToken(css, '--color-auth-royal');
+    const royalHover = readToken(css, '--color-auth-royal-hover');
+
+    for (const bg of [navy900, navy950]) {
+      expect(contrastRatio(navyText, bg)).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(navyMuted, bg)).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(navySubtle, bg)).toBeGreaterThanOrEqual(4.5);
+    }
+    expect(contrastRatio('#ffffff', royal)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio('#ffffff', royalHover)).toBeGreaterThanOrEqual(4.5);
+  });
 });
 

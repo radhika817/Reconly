@@ -19,4 +19,5 @@
 | [0015](./0015-ai-chat-endpoint.md) | AI Chat Endpoint | SSE progress + validated final answer (never raw tokens), per-user session visibility, org budgets | Accepted |
 | [0016](./0016-ai-evaluation.md) | AI Evaluation Suite | Frozen pipeline-built cases, deterministic scorer, CI `recorded_replay`, local-only `live` runner | Accepted |
 | [0017](./0017-self-hosted-deployment.md) | Self-Hosted Deployment | Single-machine `docker-compose.prod.yml` + Caddy HTTPS/CSP, `tools` vs `runtime` stages, single API replica | Accepted |
+| [0019](./0019-auth-pages-visual-exception.md) | Auth Pages Visual Exception | Dedicated `--color-auth-*` navy/royal-blue tokens and split layout scoped to sign-in and select-organization | Accepted |
 

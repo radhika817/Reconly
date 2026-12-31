@@ -1,9 +1,8 @@
 import type { MeResponse } from '@reconly/shared';
-import { Eye, EyeOff } from 'lucide-react';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { ChevronDown, Eye, EyeOff, Loader2 } from 'lucide-react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { ReconlyMark } from '../components/layout/ReconlyMark';
-import { Button, IconButton, Input, Panel } from '../components/ui';
+import { AuthLayout } from '../components/layout/AuthLayout';
 import { useAuth } from '../features/auth/AuthProvider';
 import { getLastOrgId, sanitizeReturnTo, setLastOrgId } from '../features/auth/returnTo';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
@@ -61,6 +60,7 @@ export function SignInPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [demoOpen, setDemoOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [requestId, setRequestId] = useState<string | null>(null);
@@ -69,6 +69,12 @@ export function SignInPage() {
   const alertRef = useRef<HTMLDivElement>(null);
   const emailRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
+
+  const emailId = useId();
+  const passwordId = useId();
+  const emailErrorId = useId();
+  const passwordErrorId = useId();
+  const demoPanelId = useId();
 
   useEffect(() => {
     if (status === 'signedIn') {
@@ -143,116 +149,148 @@ export function SignInPage() {
   }
 
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center bg-bg-page px-4 py-10">
-      <div className="w-full max-w-[360px]">
-        <div className="mb-6 flex flex-col gap-2">
-          <div className="flex items-center gap-2 text-[15px] font-semibold tracking-[-0.01em] text-text-primary">
-            <ReconlyMark />
-            <span>Reconly</span>
-          </div>
-          <h1 className="mt-2 text-[20px] font-semibold leading-7 tracking-[-0.01em] text-text-primary">
-            Sign in to Reconly
-          </h1>
-          <p className="text-[13px] leading-5 text-text-secondary">
-            Payment reconciliation and exception workspace.
-          </p>
-        </div>
+    <AuthLayout>
+      <div className="mb-6">
+        <h1 className="text-[22px] font-semibold leading-7 tracking-[-0.015em] text-text-primary">
+          Welcome back
+        </h1>
+        <p className="mt-1.5 text-[13px] leading-5 text-text-secondary">
+          Sign in to your reconciliation workspace.
+        </p>
+      </div>
 
-        {state?.reason === 'expired' && !formError && (
+      {state?.reason === 'expired' && !formError && (
+        <div
+          role="status"
+          className="mb-4 rounded-[var(--radius-md)] border border-border bg-surface-subtle px-3 py-2.5 text-[13px] text-text-secondary"
+        >
+          Your session expired. Sign in again to continue.
+        </div>
+      )}
+
+      <form onSubmit={(e) => void handleSubmit(e)} noValidate className="flex flex-col gap-4">
+        {formError && (
           <div
-            role="status"
-            className="mb-4 rounded-[var(--radius-md)] border border-border bg-surface-subtle px-3 py-2.5 text-[13px] text-text-secondary"
+            ref={alertRef}
+            role="alert"
+            tabIndex={-1}
+            className="rounded-[var(--radius-md)] border border-danger/30 bg-danger-bg px-3 py-2.5 text-[13px] text-danger outline-none"
           >
-            Your session expired. Sign in again to continue.
+            <p>{formError}</p>
+            {requestId && (
+              <p className="mt-1 font-mono text-[11px] text-text-tertiary">
+                Request ID: {requestId}
+              </p>
+            )}
           </div>
         )}
 
-        <Panel>
-          <form onSubmit={(e) => void handleSubmit(e)} noValidate className="flex flex-col gap-4">
-            {formError && (
-              <div
-                ref={alertRef}
-                role="alert"
-                tabIndex={-1}
-                className="rounded-[var(--radius-md)] border border-danger/30 bg-danger-bg px-3 py-2.5 text-[13px] text-danger outline-none"
-              >
-                <p>{formError}</p>
-                {requestId && (
-                  <p className="mt-1 font-mono text-[11px] text-text-tertiary">
-                    Request ID: {requestId}
-                  </p>
-                )}
-              </div>
-            )}
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor={emailId} className="text-[12px] font-medium text-text-secondary">
+            Email
+          </label>
+          <input
+            ref={emailRef}
+            id={emailId}
+            name="email"
+            type="email"
+            autoComplete="username"
+            placeholder="name@company.com"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            disabled={submitting}
+            aria-invalid={fieldErrors.email ? true : undefined}
+            aria-describedby={fieldErrors.email ? emailErrorId : undefined}
+            required
+            className={`min-h-[44px] sm:min-h-[38px] w-full rounded-[var(--radius-md)] border bg-surface px-3 text-[14px] text-text-primary placeholder:text-text-tertiary transition-colors duration-150 ease-out disabled:cursor-not-allowed disabled:bg-surface-subtle disabled:text-text-tertiary ${
+              fieldErrors.email
+                ? 'border-danger focus:border-danger'
+                : 'border-border hover:border-border-strong focus:border-auth-royal'
+            }`}
+          />
+          {fieldErrors.email && (
+            <p id={emailErrorId} className="text-[12px] text-danger">
+              {fieldErrors.email}
+            </p>
+          )}
+        </div>
 
-            <Input
-              ref={emailRef}
-              label="Email"
-              type="email"
-              name="email"
-              autoComplete="username"
-              placeholder="name@company.com"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              error={fieldErrors.email}
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor={passwordId} className="text-[12px] font-medium text-text-secondary">
+            Password
+          </label>
+          <div className="relative">
+            <input
+              ref={passwordRef}
+              id={passwordId}
+              name="password"
+              type={showPassword ? 'text' : 'password'}
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
               disabled={submitting}
+              aria-invalid={fieldErrors.password ? true : undefined}
+              aria-describedby={fieldErrors.password ? passwordErrorId : undefined}
               required
+              className={`min-h-[44px] sm:min-h-[38px] w-full rounded-[var(--radius-md)] border bg-surface px-3 pr-11 text-[14px] text-text-primary placeholder:text-text-tertiary transition-colors duration-150 ease-out disabled:cursor-not-allowed disabled:bg-surface-subtle disabled:text-text-tertiary ${
+                fieldErrors.password
+                  ? 'border-danger focus:border-danger'
+                  : 'border-border hover:border-border-strong focus:border-auth-royal'
+              }`}
             />
-
-            <div className="flex flex-col gap-1">
-              <label htmlFor="signin-password" className="text-[12px] font-medium text-text-secondary">
-                Password
-              </label>
-              <div className="relative">
-                <input
-                  ref={passwordRef}
-                  id="signin-password"
-                  name="password"
-                  type={showPassword ? 'text' : 'password'}
-                  autoComplete="current-password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  disabled={submitting}
-                  aria-invalid={fieldErrors.password ? true : undefined}
-                  required
-                  className={`h-8 w-full rounded-[var(--radius-sm)] border bg-surface px-2.5 pr-9 text-[14px] text-text-primary placeholder:text-text-tertiary transition-colors duration-150 ease-out disabled:cursor-not-allowed disabled:bg-surface-subtle disabled:text-text-tertiary ${
-                    fieldErrors.password
-                      ? 'border-danger focus:border-danger'
-                      : 'border-border hover:border-border-strong focus:border-accent'
-                  }`}
-                />
-                <div className="absolute right-1 top-1/2 -translate-y-1/2">
-                  <IconButton
-                    label={showPassword ? 'Hide password' : 'Show password'}
-                    size="sm"
-                    onClick={() => setShowPassword((prev) => !prev)}
-                    disabled={submitting}
-                  >
-                    {showPassword ? (
-                      <EyeOff className="h-3.5 w-3.5" strokeWidth={1.5} />
-                    ) : (
-                      <Eye className="h-3.5 w-3.5" strokeWidth={1.5} />
-                    )}
-                  </IconButton>
-                </div>
-              </div>
-              {fieldErrors.password && (
-                <p className="text-[12px] text-danger">{fieldErrors.password}</p>
+            <button
+              type="button"
+              onClick={() => setShowPassword((prev) => !prev)}
+              disabled={submitting}
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+              aria-pressed={showPassword}
+              className="absolute right-0.5 top-1/2 -translate-y-1/2 inline-flex h-[40px] w-[40px] sm:h-8 sm:w-8 items-center justify-center rounded-[var(--radius-sm)] text-text-secondary transition-colors duration-150 ease-out hover:bg-surface-subtle hover:text-text-primary disabled:pointer-events-none disabled:opacity-50"
+            >
+              {showPassword ? (
+                <EyeOff className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
+              ) : (
+                <Eye className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
               )}
-            </div>
+            </button>
+          </div>
+          {fieldErrors.password && (
+            <p id={passwordErrorId} className="text-[12px] text-danger">
+              {fieldErrors.password}
+            </p>
+          )}
+        </div>
 
-            <Button type="submit" variant="primary" loading={submitting} className="mt-1 w-full">
-              Sign in
-            </Button>
-          </form>
-        </Panel>
+        <button
+          type="submit"
+          disabled={submitting}
+          className="mt-1 inline-flex min-h-[44px] sm:min-h-[40px] w-full items-center justify-center gap-2 rounded-[var(--radius-md)] bg-auth-royal px-4 text-[14px] font-medium text-white transition-colors duration-150 ease-out hover:bg-auth-royal-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-auth-royal disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {submitting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+          <span>Sign in</span>
+        </button>
+      </form>
 
-        {import.meta.env.DEV && (
-          <details className="mt-4 rounded-[var(--radius-lg)] border border-border bg-surface px-3.5 py-2.5 text-[12px]">
-            <summary className="cursor-pointer select-none font-medium text-text-secondary hover:text-text-primary">
-              Demo accounts
-            </summary>
-            <ul className="mt-2.5 flex flex-col gap-1 border-t border-border pt-2">
+      {import.meta.env.DEV && (
+        <div className="mt-5 border-t border-border pt-4">
+          <button
+            type="button"
+            aria-expanded={demoOpen}
+            aria-controls={demoPanelId}
+            onClick={() => setDemoOpen((prev) => !prev)}
+            className="flex min-h-[44px] sm:min-h-[32px] w-full items-center justify-between rounded-[var(--radius-sm)] px-1 text-[12px] font-medium text-text-secondary transition-colors duration-150 ease-out hover:text-text-primary"
+          >
+            <span>Demo accounts</span>
+            <ChevronDown
+              className={`h-4 w-4 transition-transform duration-150 ease-out ${
+                demoOpen ? 'rotate-180' : ''
+              }`}
+              strokeWidth={1.5}
+              aria-hidden="true"
+            />
+          </button>
+
+          {demoOpen && (
+            <ul id={demoPanelId} className="mt-2 flex flex-col gap-1">
               {DEMO_ACCOUNTS.map((acct) => (
                 <li key={acct.email}>
                   <button
@@ -262,7 +300,7 @@ export function SignInPage() {
                       setFieldErrors((prev) => ({ ...prev, email: undefined }));
                       passwordRef.current?.focus();
                     }}
-                    className="flex w-full items-center justify-between gap-2 rounded-[var(--radius-sm)] px-1.5 py-1 text-left transition-colors duration-150 hover:bg-surface-subtle"
+                    className="flex min-h-[44px] sm:min-h-[32px] w-full items-center justify-between gap-2 rounded-[var(--radius-sm)] px-2 py-1 text-left transition-colors duration-150 ease-out hover:bg-surface-subtle"
                   >
                     <span className="font-mono text-[12px] text-accent">{acct.email}</span>
                     <span className="truncate text-[11px] text-text-tertiary">{acct.role}</span>
@@ -270,10 +308,9 @@ export function SignInPage() {
                 </li>
               ))}
             </ul>
-          </details>
-        )}
-      </div>
-    </main>
+          )}
+        </div>
+      )}
+    </AuthLayout>
   );
 }
-

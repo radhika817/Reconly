@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { apiFetch, setCsrfToken } from '../../lib/api';
+import { SelectOrganizationPage } from '../../pages/SelectOrganizationPage';
 import { SignInPage } from '../../pages/SignInPage';
 import { OrgProvider } from '../orgs/OrgContext';
 import { AuthProvider, useAuth } from './AuthProvider';
@@ -310,6 +311,127 @@ describe('Auth, SignInPage, returnTo, and usePermission', () => {
         expect(result.current).toBe(can(role, action));
       }
     }
+  });
+
+  it('toggles password visibility, aria-pressed, and accessible button name', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ code: 'unauthorized' }), {
+        status: 401,
+        headers: { 'Content-Type': 'application/problem+json' },
+      }),
+    );
+
+    renderWithAuth('/sign-in');
+    const pwInput = screen.getByLabelText('Password');
+    expect(pwInput).toHaveAttribute('type', 'password');
+
+    const toggle = screen.getByRole('button', { name: 'Show password' });
+    expect(toggle).toHaveAttribute('aria-pressed', 'false');
+
+    await user.click(toggle);
+    expect(pwInput).toHaveAttribute('type', 'text');
+    const hideBtn = screen.getByRole('button', { name: 'Hide password' });
+    expect(hideBtn).toHaveAttribute('aria-pressed', 'true');
+
+    await user.click(hideBtn);
+    expect(pwInput).toHaveAttribute('type', 'password');
+  });
+
+  it('expands demo accounts accordion and fills email when clicked', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ code: 'unauthorized' }), {
+        status: 401,
+        headers: { 'Content-Type': 'application/problem+json' },
+      }),
+    );
+
+    renderWithAuth('/sign-in');
+    const accordion = screen.getByRole('button', { name: 'Demo accounts' });
+    expect(accordion).toHaveAttribute('aria-expanded', 'false');
+
+    await user.click(accordion);
+    expect(accordion).toHaveAttribute('aria-expanded', 'true');
+
+    await user.click(screen.getByRole('button', { name: /analyst@acme\.test/i }));
+    expect(screen.getByLabelText('Email')).toHaveValue('analyst@acme.test');
+  });
+
+  it('disables submit button while login request is pending and shows NetworkError alert', async () => {
+    const user = userEvent.setup();
+    let rejectLogin!: (err: Error) => void;
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.endsWith('/api/v1/me')) {
+        return new Response(JSON.stringify({ code: 'unauthorized' }), {
+          status: 401,
+          headers: { 'Content-Type': 'application/problem+json' },
+        });
+      }
+      return new Promise((_, reject) => {
+        rejectLogin = reject;
+      });
+    });
+
+    renderWithAuth('/sign-in');
+    await user.type(screen.getByLabelText('Email'), 'analyst@acme.test');
+    await user.type(screen.getByLabelText('Password'), 'Password123!');
+
+    const submit = screen.getByRole('button', { name: 'Sign in' });
+    await user.click(submit);
+    expect(submit).toBeDisabled();
+
+    rejectLogin(new TypeError('Failed to fetch'));
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'Cannot reach the server. Check your connection and try again.',
+      );
+      expect(submit).not.toBeDisabled();
+    });
+  });
+
+  it('renders SelectOrganizationPage inside AuthLayout with brand landmark and org choices', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          user: {
+            id: '20000000-0000-4000-8000-000000000001',
+            email: 'multi@reconly.test',
+            displayName: 'Multi Org',
+          },
+          memberships: [
+            { orgId: ACME_ID, orgName: 'Acme Payments Pvt Ltd', role: 'analyst' },
+            {
+              orgId: '10000000-0000-4000-8000-000000000002',
+              orgName: 'Northwind Retail',
+              role: 'reviewer',
+            },
+          ],
+          csrfToken: 'csrf-tok-2',
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      ),
+    );
+
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={['/select-organization']}>
+          <AuthProvider>
+            <Routes>
+              <Route path="/select-organization" element={<SelectOrganizationPage />} />
+            </Routes>
+          </AuthProvider>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /Acme Payments Pvt Ltd/i })).toBeInTheDocument();
+    });
+    expect(screen.getByRole('heading', { name: 'Choose an organization' })).toBeInTheDocument();
+    expect(screen.getByRole('complementary', { name: 'Reconly overview' })).toBeInTheDocument();
   });
 });
 

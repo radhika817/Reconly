@@ -15,11 +15,14 @@ test.describe('Phase 1 Step 5 Screenshots', () => {
   test('capture sign-in, error, no-access, audit log, select-org, org-switcher, and 375px views', async ({
     page,
   }) => {
-    // 1. Clean sign-in (1280x800) & 375x812
+    // 1. Clean sign-in (1280x800), 768x1024 & 375x812
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('/sign-in');
-    await expect(page.getByRole('heading', { name: 'Sign in to Reconly' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
     await page.screenshot({ path: path.join(screenshotsDir, 'signin.png') });
+
+    await page.setViewportSize({ width: 768, height: 1024 });
+    await page.screenshot({ path: path.join(screenshotsDir, 'signin-768.png') });
 
     await page.setViewportSize({ width: 375, height: 812 });
     await page.screenshot({ path: path.join(screenshotsDir, 'signin-375.png') });

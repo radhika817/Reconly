@@ -82,7 +82,7 @@ test.describe('Phase 8 reverse-proxy CSP verification', () => {
     }
 
     await page.goto(deployedBaseUrl ? `${deployedBaseUrl}/sign-in` : '/sign-in');
-    await expect(page.getByRole('heading', { name: 'Sign in to Reconly' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
 
     const email = process.env.E2E_ADMIN_EMAIL ?? 'admin@acme.test';
     const password = process.env.E2E_ADMIN_PASSWORD ?? process.env.SEED_USER_PASSWORD ?? 'ReconlyDev123!';

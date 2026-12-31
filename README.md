@@ -302,6 +302,7 @@ reconly/
 │   │   ├── 0015-ai-chat-endpoint.md
 │   │   ├── 0016-ai-evaluation.md
 │   │   ├── 0017-self-hosted-deployment.md
+│   │   ├── 0019-auth-pages-visual-exception.md
 │   │   └── README.md
 │   ├── screenshots/
 │   │   ├── assistant-375.png
@@ -344,6 +345,7 @@ reconly/
 │   │   ├── reports-exports.png
 │   │   ├── select-organization.png
 │   │   ├── signin-375.png
+│   │   ├── signin-768.png
 │   │   ├── signin-error.png
 │   │   ├── signin.png
 │   │   ├── transaction-detail-drawer.png

@@ -39,5 +39,20 @@
 
   /* Shadow (only for popovers/dialogs) */
   --shadow-popover: 0 4px 16px rgba(27, 27, 24, 0.08), 0 1px 3px rgba(27, 27, 24, 0.04);
+
+  /* Auth pages exception tokens (Sign-in & Select-organization only; ADR 0019) */
+  --color-auth-navy-950: #0a1428;
+  --color-auth-navy-900: #0f1d38;
+  --color-auth-navy-800: #16294d;
+  --color-auth-navy-700: #223b6b;
+  --color-auth-navy-text: #f5f7fb;
+  --color-auth-navy-muted: #c2cde0;
+  --color-auth-navy-subtle: #9fb0cc;
+  --color-auth-bg: #f3f6fb;
+  --color-auth-card-border: #dce3ee;
+  --color-auth-royal: #1d4ed8;
+  --color-auth-royal-hover: #1e40af;
+  --color-auth-royal-ring: #60a5fa;
+  --shadow-auth-card: 0 12px 32px rgba(10, 20, 40, 0.08), 0 2px 6px rgba(10, 20, 40, 0.04);
 }
 

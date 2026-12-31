@@ -93,6 +93,7 @@ test.describe('Phase 1 Step 5: Auth, Org Switcher, Permissions & Audit Log', () 
     await signIn(page, 'multi@reconly.test');
 
     if (page.url().includes('/select-organization')) {
+      await checkAccessibility(page, 'select-organization page');
       await page.getByRole('button', { name: /Acme Payments Pvt Ltd/i }).click();
       await page.waitForURL(/\/orgs\/[^/]+\/overview$/);
     }
@@ -157,7 +158,11 @@ test.describe('Phase 1 Step 5: Auth, Org Switcher, Permissions & Audit Log', () 
     await page.goBack();
 
     await page.waitForURL(/\/sign-in/);
-    await expect(page.getByRole('heading', { name: 'Sign in to Reconly' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
+    await checkAccessibility(page, 'sign-in desktop');
+    await page.setViewportSize({ width: 375, height: 812 });
+    await checkAccessibility(page, 'sign-in 375px');
+    await page.setViewportSize({ width: 1280, height: 800 });
     await expect(page.locator('tbody tr')).toHaveCount(0);
   });
 

@@ -72,7 +72,7 @@ export async function signOut(page: Page): Promise<void> {
   await page.getByRole('button', { name: /Account menu/i }).click();
   await page.getByRole('menuitem', { name: 'Sign out' }).click();
   await page.waitForURL(/\/sign-in/);
-  await expect(page.getByRole('heading', { name: 'Sign in to Reconly' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
 }
 
 export async function getMe(page: Page): Promise<MePayload> {
