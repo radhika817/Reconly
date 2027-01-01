@@ -1,15 +1,15 @@
 @import 'tailwindcss';
 
 @theme {
-  /* Neutrals (crisp fintech slate-tinted) */
-  --color-bg-page: #f5f7fb;
+  /* Neutrals (unified cool slate-navy ramp) */
+  --color-bg-page: #f6f8fb;
   --color-surface: #ffffff;
-  --color-surface-subtle: #f4f4f1;
-  --color-border: #e2e6ef;
-  --color-border-strong: #cbd2e0;
-  --color-text-primary: #101c35;
-  --color-text-secondary: #525d73;
-  --color-text-tertiary: #667085;
+  --color-surface-subtle: #eff3f8;
+  --color-border: #e2e8f0;
+  --color-border-strong: #cbd5e1;
+  --color-text-primary: #0f172a;
+  --color-text-secondary: #475569;
+  --color-text-tertiary: #5b677a;
 
   /* Accent (primary fintech blue) */
   --color-accent: #3156a3;
@@ -20,20 +20,27 @@
   /* Status (WCAG AA >= 4.5:1 text on subtle tint) */
   --color-success: #2e7a57;
   --color-success-bg: #eaf4ef;
-  --color-warning: #a8661a;
+  --color-warning: #8f530f;
   --color-warning-bg: #fdf4e7;
   --color-danger: #b23a2e;
   --color-danger-bg: #fbecea;
   --color-info: #2b4a8b;
   --color-info-bg: #eaeff8;
-  --color-neutral: #5f5e58;
-  --color-neutral-bg: #f4f4f1;
+  --color-neutral: #475569;
+  --color-neutral-bg: #eff3f8;
 
   /* Typography */
   --font-sans: 'Inter Variable', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-mono: 'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  /* Radii */
+  /* Spacing & Radii (4px grid) */
+  --spacing-1: 4px;
+  --spacing-2: 8px;
+  --spacing-3: 12px;
+  --spacing-4: 16px;
+  --spacing-5: 20px;
+  --spacing-6: 24px;
+  --spacing-8: 32px;
   --radius-sm: 4px;
   --radius-md: 6px;
   --radius-lg: 8px;

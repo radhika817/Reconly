@@ -50,7 +50,8 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         aria-busy={loading || undefined}
         className={clsx(
           'inline-flex items-center justify-center rounded-[var(--radius-md)] font-medium transition-colors duration-150 ease-out',
-          'disabled:cursor-not-allowed disabled:opacity-50',
+          'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
+          'active:scale-[0.99] disabled:pointer-events-none disabled:opacity-50',
           variantClasses[variant],
           sizeClasses[size],
           className,

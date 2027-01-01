@@ -93,17 +93,17 @@ const SAMPLE_ROWS: SampleReconRow[] = [
 ];
 
 const COLOR_SWATCHES = [
-  { name: 'Page background', hex: '#FAFAF8', className: 'bg-bg-page' },
+  { name: 'Page background', hex: '#F6F8FB', className: 'bg-bg-page' },
   { name: 'Surface', hex: '#FFFFFF', className: 'bg-surface' },
-  { name: 'Subtle surface', hex: '#F4F4F1', className: 'bg-surface-subtle' },
-  { name: 'Border', hex: '#E6E5E0', className: 'bg-border' },
-  { name: 'Strong border', hex: '#D4D2CB', className: 'bg-border-strong' },
-  { name: 'Text primary', hex: '#1B1B18', className: 'bg-text-primary' },
-  { name: 'Text secondary', hex: '#5F5E58', className: 'bg-text-secondary' },
-  { name: 'Text tertiary', hex: '#8C8B84', className: 'bg-text-tertiary' },
-  { name: 'Accent', hex: '#2B4A8B', className: 'bg-accent' },
+  { name: 'Subtle surface', hex: '#EFF3F8', className: 'bg-surface-subtle' },
+  { name: 'Border', hex: '#E2E8F0', className: 'bg-border' },
+  { name: 'Strong border', hex: '#CBD5E1', className: 'bg-border-strong' },
+  { name: 'Text primary', hex: '#0F172A', className: 'bg-text-primary' },
+  { name: 'Text secondary', hex: '#475569', className: 'bg-text-secondary' },
+  { name: 'Text tertiary', hex: '#5B677A', className: 'bg-text-tertiary' },
+  { name: 'Accent', hex: '#3156A3', className: 'bg-accent' },
   { name: 'Success', hex: '#2E7A57', className: 'bg-success' },
-  { name: 'Warning', hex: '#A8661A', className: 'bg-warning' },
+  { name: 'Warning', hex: '#8F530F', className: 'bg-warning' },
   { name: 'Danger', hex: '#B23A2E', className: 'bg-danger' },
 ];
 

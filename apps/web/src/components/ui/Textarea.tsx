@@ -25,12 +25,12 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
           rows={rows}
           aria-invalid={error ? true : undefined}
           className={clsx(
-            'w-full rounded-[var(--radius-sm)] border bg-surface px-2.5 py-2 text-[14px] text-text-primary',
-            'placeholder:text-text-tertiary transition-colors duration-150 ease-out',
+            'w-full rounded-[var(--radius-md)] border bg-surface px-3 py-2 text-[13px] leading-5 text-text-primary',
+            'placeholder:text-text-tertiary transition-colors duration-150 ease-out focus:outline-none focus:ring-2',
             'disabled:cursor-not-allowed disabled:bg-surface-subtle disabled:text-text-tertiary',
             error
-              ? 'border-danger focus:border-danger'
-              : 'border-border hover:border-border-strong focus:border-accent',
+              ? 'border-danger focus:border-danger focus:ring-danger/20'
+              : 'border-border hover:border-border-strong focus:border-accent focus:ring-accent/20',
             className,
           )}
           {...props}

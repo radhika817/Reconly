@@ -157,7 +157,7 @@ export function AppShell({ children }: AppShellProps) {
     if (items.length === 0) return null;
     return (
       <div className="flex flex-col gap-1">
-        <div className="px-2.5 pb-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-sidebar-subtle">
+        <div className="px-2.5 pb-1 text-[11px] font-medium text-sidebar-subtle">
           {title}
         </div>
         <ul className="flex flex-col gap-0.5">
@@ -173,10 +173,10 @@ export function AppShell({ children }: AppShellProps) {
                   aria-current={isActive ? 'page' : undefined}
                   onClick={() => setMobileNavOpen(false)}
                   className={clsx(
-                    'relative flex items-center gap-2.5 rounded-[var(--radius-md)] px-2.5 py-2 text-[13px] transition-colors duration-150 ease-out',
+                    'relative flex h-8 items-center gap-2.5 rounded-[var(--radius-md)] px-2.5 text-[13px] transition-colors duration-150 ease-out',
                     isActive
-                      ? 'bg-sidebar-active font-semibold text-white'
-                      : 'font-medium text-sidebar-muted hover:bg-sidebar-hover hover:text-sidebar-text',
+                      ? 'bg-sidebar-active font-medium text-white'
+                      : 'font-normal text-sidebar-muted hover:bg-sidebar-hover hover:text-sidebar-text',
                   )}
                 >
                   <Icon
@@ -185,17 +185,15 @@ export function AppShell({ children }: AppShellProps) {
                       isActive ? 'text-white' : 'text-sidebar-subtle',
                     )}
                     size={16}
-                    strokeWidth={1.6}
+                    strokeWidth={1.5}
                   />
                   <span className="truncate">{item.label}</span>
                   {item.section === 'exceptions' && openExceptionsCount > 0 && (
                     <span
                       aria-label={`${openExceptionsCount} open exceptions`}
                       className={clsx(
-                        'ml-auto rounded-full px-1.5 py-0.5 text-[11px] font-semibold tabular-nums leading-none',
-                        isActive
-                          ? 'bg-white/20 text-white'
-                          : 'border border-sidebar-border bg-sidebar-surface text-sidebar-text',
+                        'ml-auto font-mono text-[11px] font-medium tabular-nums leading-none',
+                        isActive ? 'text-white/90' : 'text-sidebar-subtle',
                       )}
                     >
                       {openExceptionsCount}
@@ -279,9 +277,9 @@ export function AppShell({ children }: AppShellProps) {
         </div>
 
         {/* Grouped primary navigation */}
-        <nav aria-label="Primary" className="flex flex-1 flex-col gap-4 overflow-y-auto px-3 py-3.5">
-          {renderNavGroup('WORKSPACE', workspaceItems)}
-          {renderNavGroup('MANAGEMENT', managementItems)}
+        <nav aria-label="Primary" className="flex flex-1 flex-col gap-5 overflow-y-auto px-3 py-4">
+          {renderNavGroup('Workspace', workspaceItems)}
+          {renderNavGroup('Management', managementItems)}
         </nav>
       </div>
 
@@ -424,7 +422,7 @@ export function AppShell({ children }: AppShellProps) {
             >
               <Search className="h-3.5 w-3.5 text-text-tertiary" strokeWidth={1.5} aria-hidden="true" />
               <span className="sr-only sm:hidden">Search transactions</span>
-              <span className="hidden sm:inline">Search transactions…</span>
+              <span className="hidden sm:inline">Search transactions</span>
               <Kbd className="hidden sm:inline-flex">⌘K</Kbd>
             </button>
 
@@ -520,7 +518,7 @@ export function AppShell({ children }: AppShellProps) {
               autoFocus
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Enter transaction reference or ID…"
+              placeholder="Enter transaction reference or ID"
               className="h-9 w-full rounded-[var(--radius-md)] border border-border bg-surface pl-9 pr-3 text-[13px] text-text-primary placeholder:text-text-tertiary focus:border-accent"
             />
           </div>

@@ -71,8 +71,8 @@ export function DataTable<T>({
                   scope="col"
                   style={col.width ? { width: col.width } : undefined}
                   className={clsx(
-                    'px-3 py-2 text-[12px] font-medium text-text-secondary whitespace-nowrap',
-                    col.align === 'right' && 'text-right',
+                    'px-4 py-2 text-[12px] font-medium text-text-secondary whitespace-nowrap',
+                    col.align === 'right' && 'text-right tabular-nums',
                   )}
                 >
                   {col.sortable && onSort ? (
@@ -108,7 +108,7 @@ export function DataTable<T>({
             ? Array.from({ length: loadingRows }).map((_, idx) => (
                 <tr key={idx}>
                   {columns.map((col) => (
-                    <td key={col.key} className="px-3 py-2.5">
+                    <td key={col.key} className="px-4 py-2.5">
                       <Skeleton className="h-4 w-full" />
                     </td>
                   ))}
@@ -122,7 +122,7 @@ export function DataTable<T>({
                     data-row-key={key}
                     onClick={onRowClick ? () => onRowClick(row) : undefined}
                     className={clsx(
-                      'transition-colors duration-150 ease-out hover:bg-surface-subtle/60',
+                      'transition-colors duration-150 ease-out hover:bg-surface-subtle/70',
                       onRowClick && 'cursor-pointer',
                       rowClassName?.(row),
                     )}
@@ -131,7 +131,7 @@ export function DataTable<T>({
                       <td
                         key={col.key}
                         className={clsx(
-                          'px-3 py-2 text-text-primary',
+                          'px-4 py-2.5 text-text-primary',
                           col.align === 'right' && 'text-right tabular-nums',
                         )}
                       >
