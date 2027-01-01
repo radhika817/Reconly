@@ -1,7 +1,4 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import {
-  Scale,
-} from 'lucide-react';
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { AppShell } from './components/layout/AppShell';
 import { Button, Panel, Skeleton, StatusDot, ToastProvider, TooltipProvider } from './components/ui';
@@ -15,10 +12,10 @@ import { ImportDetailPage } from './pages/ImportDetailPage';
 import { ImportsPage } from './pages/ImportsPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { OverviewPage } from './pages/OverviewPage';
-import { PhasePlaceholderPage } from './pages/PhasePlaceholderPage';
 import { ReconciliationPage } from './pages/ReconciliationPage';
 import { ReconciliationRunDetailPage } from './pages/ReconciliationRunDetailPage';
 import { ReportsPage } from './pages/ReportsPage';
+import { RulesPage } from './pages/RulesPage';
 import { SelectOrganizationPage } from './pages/SelectOrganizationPage';
 import { SignInPage, resolvePostLoginPath } from './pages/SignInPage';
 import { TransactionsPage } from './pages/TransactionsPage';
@@ -127,18 +124,7 @@ export function AppRoutes() {
           <Route path="exceptions" element={<ExceptionsPage />} />
           <Route path="exceptions/:exceptionId" element={<ExceptionWorkspacePage />} />
           <Route path="reports" element={<ReportsPage />} />
-          <Route
-            path="rules"
-            element={
-              <PhasePlaceholderPage
-                title="Rules"
-                description="Review and activate versioned reconciliation rule sets."
-                phaseLabel="Arrives in Phase 3"
-                emptyDescription="Immutable rule set versioning and activation controls will be available in Phase 3."
-                icon={<Scale className="h-4 w-4" strokeWidth={1.5} />}
-              />
-            }
-          />
+          <Route path="rules" element={<RulesPage />} />
           <Route path="audit" element={<AuditLogPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>

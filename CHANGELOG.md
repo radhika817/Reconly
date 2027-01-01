@@ -16,7 +16,7 @@
 
 ### Phase 3 — Deterministic Reconciliation Engine & Runs
 - Pure 5-stage BigInt reconciliation engine (`@reconly/engine` v1.0.0) with 10 deterministic outcomes.
-- Immutable versioned `rule_sets` and append-only `rule_set_activations`.
+- Immutable versioned `rule_sets`, append-only `rule_set_activations`, and the Rules web screen (`/orgs/:orgId/rules` with version history, read-only diff, new version creation, and activation).
 - `recon_runs`, `match_groups`, `match_group_members`, scope-aware exception continuity (`exceptions`, `exception_events`), microsecond cursor pagination, and Reconciliation web screens.
 - Golden-file pipeline test and 30-seed database fuzz verification.
 

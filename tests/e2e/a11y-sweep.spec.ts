@@ -67,6 +67,7 @@ test.describe('UI Accessibility, Reflow & Focus Ring Sweep', () => {
       `/orgs/${orgId}/exceptions`,
       `/orgs/${orgId}/exceptions/${fixtures.inInvestigationExceptionId}`,
       `/orgs/${orgId}/reports`,
+      `/orgs/${orgId}/rules`,
     ];
 
     for (const route of analystRoutes) {

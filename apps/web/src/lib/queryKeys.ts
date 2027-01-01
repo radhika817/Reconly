@@ -16,6 +16,7 @@ export const queryKeys = {
     ['org', orgId, 'imports', importId, 'mapping'] as const,
   job: (orgId: string, jobId: string) => ['org', orgId, 'jobs', jobId] as const,
   activeRuleSet: (orgId: string) => ['org', orgId, 'rule-sets', 'active'] as const,
+  ruleSets: (orgId: string) => ['org', orgId, 'rule-sets', 'list'] as const,
   reconRuns: (orgId: string, filters?: { status?: string }) =>
     ['org', orgId, 'recon-runs', filters ?? {}] as const,
   reconRunDetail: (orgId: string, runId: string) =>

@@ -11,6 +11,7 @@ Rule sets are immutable JSON documents validated by `ruleSetSchema` and hashed c
 ### Storage, Versioning, and Activation (`011_rule_sets.sql`)
 - **`rule_sets`:** Immutable, append-only (`SELECT` and `INSERT` only for `reconly_app`). Versions are server-assigned as `max(version) + 1` per organization under a transaction-scoped advisory lock (`pg_advisory_xact_lock`). Submitting a configuration whose `config_hash` already exists returns the existing rule set (`200 OK`, `duplicate: true`).
 - **`rule_set_activations`:** Append-only activation history with a composite FK `(rule_set_id, org_id) REFERENCES rule_sets(id, org_id)`. The current active rule set is the latest row ordered by `(activated_at DESC, id DESC)`. Switching back to an older version inserts a new activation row and writes a `rule_set.activated` audit event; re-activating the already-active rule set is a no-op.
+- **Web UI (`/orgs/:orgId/rules`):** Visible to all organization roles (`data.view`); creating new versions and activating versions require `rules.manage` (`admin`). Provides the active rule set summary, version history, side-by-side parameter diffing, cloning into a new immutable version, and activation confirmation with impact summary.
 
 | Field | Type / Constraint | Default (`DEFAULT_RULE_SET`) | Meaning |
 | :--- | :--- | :--- | :--- |

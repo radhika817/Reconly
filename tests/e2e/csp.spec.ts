@@ -99,6 +99,7 @@ test.describe('Phase 8 reverse-proxy CSP verification', () => {
       `${orgUrl}/exceptions`,
       `${orgUrl}/transactions`,
       `${orgUrl}/exports`,
+      `${orgUrl}/rules`,
       `${orgUrl}/audit-log`,
     ];
 

@@ -32,7 +32,7 @@ Reconly (`v0.1.0`) is a multi-tenant payment reconciliation and exception-invest
   - **Stage 3:** Fee-aware settlement batching and single-payment net matching.
   - **Stage 4:** Weighted candidate suggestions (`REQUIRES_REVIEW`).
   - **Stage 5:** Duplicate detection (`DUPLICATE`) and unmatched classification (`MISSING_IN_BANK`, `MISSING_IN_GATEWAY`, `PENDING_OR_DELAYED`).
-  - Immutable versioned `rule_sets` with append-only `rule_set_activations` (backend API implemented; the `/orgs/:orgId/rules` web route currently renders a placeholder page).
+  - Immutable versioned `rule_sets` with append-only `rule_set_activations` and the `/orgs/:orgId/rules` web UI (version list, read-only diff comparison, cloning new versions, and activation controls).
 - **Exception Management and Four-Eyes Workflow:** Exceptions persist across reconciliation runs via fingerprints over sorted member transaction IDs, recording outcome transitions and scope-aware auto-resolution/supersession. Analysts can assign, start investigation, add notes, and propose resolutions or exclusions (`open` -> `in_investigation` -> `resolution_proposed` -> `pending_approval` -> `resolved`, plus `reopen`). Proposals above the configured minor-unit threshold require approval or rejection by a different `reviewer` user, enforced at both service and PostgreSQL trigger levels.
 - **Overview Dashboard, Transaction Explorer, and CSV Exports:** Run-scoped KPI summary and multi-run trend series, cursor-paginated transaction explorer with detail drawer, and background streaming CSV exports (`exports.generate`) with RFC 4180 and formula-injection escaping and configurable expiration (`EXPORT_TTL_HOURS`).
 - **Read-Only AI Investigation Service (`services/ai-service`):** Optional Python/FastAPI service invoked by the API using a short-lived HMAC-SHA256 scoped bearer token (`ai:read`). The service calls six read-only `/ai-tools` endpoints on the API, validates structured Pydantic v2 responses, and verifies every citation against observed tool outputs. Supports local-first `openai_compatible` (Ollama default), `demo` (`AI_ALLOW_FAKE_PROVIDER=true`), `fake`, and `anthropic` providers.
@@ -330,6 +330,7 @@ reconly/
 │   │   ├── phase5.spec.ts
 │   │   ├── playwright.config.ts
 │   │   ├── reconciliation.spec.ts
+│   │   ├── rules.spec.ts
 │   │   └── screenshots.spec.ts
 │   └── fixtures/
 │       ├── golden/
