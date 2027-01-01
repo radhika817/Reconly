@@ -163,12 +163,14 @@ def main(
             base_url = os.environ.get("AI_BASE_URL", "http://localhost:11434/v1").strip()
             api_key_opt = (os.environ.get("AI_API_KEY") or "").strip() or None
             min_gap = float(os.environ.get("AI_MIN_SECONDS_BETWEEN_CALLS", "0") or "0")
+            schema_compat = os.environ.get("AI_TOOL_SCHEMA_COMPAT", "standard").strip().lower()
             provider = OpenAICompatibleProvider(
                 base_url=base_url,
                 model=ai_model,
                 api_key=api_key_opt,
                 timeout_seconds=args.timeout_per_case,
                 min_seconds_between_calls=min_gap,
+                tool_schema_compat=schema_compat,
             )
     else:
         if os.environ.get("AI_ALLOW_FAKE_PROVIDER") != "true":

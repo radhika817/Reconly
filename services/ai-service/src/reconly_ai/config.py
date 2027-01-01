@@ -9,6 +9,7 @@ from urllib.parse import urlparse
 
 ProviderKind = Literal["fake", "demo", "openai_compatible", "anthropic"]
 EndpointKind = Literal["local", "remote"]
+ToolSchemaCompat = Literal["standard", "minimal"]
 PROMPT_VERSION = "v1"
 
 _SINGLE_LABEL_RE = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
@@ -64,6 +65,7 @@ class Settings:
     ai_api_key: str | None = None
     ai_allow_remote_provider: bool = False
     ai_min_seconds_between_calls: float = 0.0
+    ai_tool_schema_compat: ToolSchemaCompat = "standard"
     endpoint_kind: EndpointKind = "local"
     endpoint_host: str = "local"
 
@@ -130,6 +132,12 @@ def load_settings(env: dict[str, str] | None = None) -> Settings:
 
     allow_fake = _parse_bool(source.get("AI_ALLOW_FAKE_PROVIDER"), default=False)
     allow_remote = _parse_bool(source.get("AI_ALLOW_REMOTE_PROVIDER"), default=False)
+    raw_compat = (source.get("AI_TOOL_SCHEMA_COMPAT") or "standard").strip().lower()
+    if raw_compat not in ("standard", "minimal"):
+        raise ConfigError("AI_TOOL_SCHEMA_COMPAT must be 'standard' or 'minimal'")
+    ai_tool_schema_compat: ToolSchemaCompat = (
+        "minimal" if raw_compat == "minimal" else "standard"
+    )
     ai_model = (source.get("AI_MODEL") or "").strip() or None
     anthropic_api_key = (source.get("ANTHROPIC_API_KEY") or "").strip() or None
     ai_api_key = (source.get("AI_API_KEY") or "").strip() or None
@@ -193,6 +201,7 @@ def load_settings(env: dict[str, str] | None = None) -> Settings:
             0.0,
             120.0,
         ),
+        ai_tool_schema_compat=ai_tool_schema_compat,
         endpoint_kind=endpoint_kind,
         endpoint_host=endpoint_host,
     )

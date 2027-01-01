@@ -50,6 +50,7 @@ def build_provider(settings: Settings) -> LlmProvider:
             api_key=settings.ai_api_key,
             timeout_seconds=settings.ai_turn_timeout_seconds,
             min_seconds_between_calls=settings.ai_min_seconds_between_calls,
+            tool_schema_compat=settings.ai_tool_schema_compat,
         )
     if settings.ai_provider == "anthropic":
         assert settings.ai_model is not None

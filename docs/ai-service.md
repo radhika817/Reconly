@@ -15,6 +15,7 @@
 | `AI_API_KEY` | *(optional)* | Optional bearer key for `openai_compatible` (unused by Ollama; never logged). |
 | `AI_ALLOW_REMOTE_PROVIDER` | `false` | Required (`true`) when `AI_BASE_URL` is a remote host or `AI_PROVIDER=anthropic`. |
 | `AI_MIN_SECONDS_BETWEEN_CALLS` | `0` | Minimum client-side pacing interval (seconds, `0..120`) between provider calls. |
+| `AI_TOOL_SCHEMA_COMPAT` | `standard` | `standard` or `minimal` (strips `additionalProperties`, `$schema`, `title`, `default`, `examples` from tool schemas sent to hosted providers). |
 | `ANTHROPIC_API_KEY` | *(optional)* | Only used if `AI_PROVIDER=anthropic` is explicitly chosen; inactive otherwise. |
 | `AI_ALLOW_FAKE_PROVIDER` | `false` | Must be `true` to start with `AI_PROVIDER=fake` or `AI_PROVIDER=demo`. |
 | `AI_MAX_TOOL_CALLS` | `8` | Max tool calls per turn (`1..50`). |

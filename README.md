@@ -162,6 +162,7 @@ reconly/
 │   │   ├── 0015-ai-chat-endpoint.md
 │   │   ├── 0016-ai-evaluation.md
 │   │   ├── 0017-self-hosted-deployment.md
+│   │   ├── 0018-free-model-guard-and-doctor.md
 │   │   ├── 0019-auth-pages-visual-exception.md
 │   │   ├── 0020-ui-design-direction.md
 │   │   └── README.md
@@ -219,6 +220,7 @@ reconly/
 │   │   ├── transactions-375.png
 │   │   └── transactions-explorer.png
 │   ├── ai-evaluation.md
+│   ├── ai-models.md
 │   ├── ai-service.md
 │   ├── api.md
 │   ├── architecture.md
@@ -281,6 +283,7 @@ reconly/
 │   │   ├── prepare.ts
 │   │   ├── report.ts
 │   │   └── run.ts
+│   ├── ai-env-check.ts
 │   ├── build-ai-eval-cases.ts
 │   ├── check-docs-links.ts
 │   ├── check-licenses.ts
@@ -335,6 +338,7 @@ reconly/
 │       └── ai-tool-schemas.json
 ├── .dockerignore
 ├── .editorconfig
+├── .env.ai.example
 ├── .env.example
 ├── .env.prod.example
 ├── .gitignore

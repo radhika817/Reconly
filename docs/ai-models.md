@@ -42,12 +42,30 @@ AI_SERVICE_TIMEOUT_SECONDS=150
 ```env
 AI_PROVIDER=openai_compatible
 AI_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai/
-AI_MODEL=<choose from the provider's list>
-AI_API_KEY=<your key>
+AI_MODEL=<choose from Google's current model list with function calling>
+AI_API_KEY=
 AI_ALLOW_REMOTE_PROVIDER=true
 AI_MIN_SECONDS_BETWEEN_CALLS=4
+AI_TOOL_SCHEMA_COMPAT=minimal
+AI_TURN_TIMEOUT_SECONDS=60
 AI_SERVICE_URL=http://localhost:8001
 ```
+
+#### Gemini Free Tier Setup
+
+1. Create an API key in **Google AI Studio** with a Google account.
+2. Put the block above into `.env` (never commit `.env`), filling in `AI_MODEL` and `AI_API_KEY`.
+3. Verify your configuration without printing secrets: `npm run ai:env:check`.
+4. Run the doctor: `npm run ai:doctor`.
+5. Start the AI service and ask a question in the exception workspace **AI suggestion** panel.
+
+> **Gemini Privacy & Terms:** Prompts, tool outputs, and answers leave this machine; free tiers may retain or use prompts under Google's terms. Use **synthetic data only**. Re-check the OpenAI-compatible endpoint URL and free-tier terms in Google's current documentation before use. If a key leaks, **revoke it immediately in Google AI Studio and create a new one**.
+
+**Reading `ai:doctor` failures for Gemini:**
+- `401` or `403`: invalid, missing, or restricted `AI_API_KEY`.
+- `404`: `AI_MODEL` name does not match Google's current model list (or lacks OpenAI-compatible support).
+- `429`: rate limit hit — raise `AI_MIN_SECONDS_BETWEEN_CALLS` (e.g. `4` or higher).
+- `400` mentioning schema/parameters: ensure `AI_TOOL_SCHEMA_COMPAT=minimal` is set.
 
 ### 3. Groq Free Tier (Hosted)
 

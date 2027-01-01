@@ -99,7 +99,8 @@ async def run_doctor_async(
             status="PASS",
             detail=(
                 f"provider={cfg.ai_provider}, model={cfg.ai_model or 'default'}, "
-                f"base={_safe_scheme_host(cfg.ai_base_url)}"
+                f"base={_safe_scheme_host(cfg.ai_base_url)}, "
+                f"schema_compat={cfg.ai_tool_schema_compat}"
             ),
         )
     )
@@ -313,6 +314,7 @@ async def run_doctor_async(
         api_key=cfg.ai_api_key,
         timeout_seconds=cfg.ai_turn_timeout_seconds,
         min_seconds_between_calls=cfg.ai_min_seconds_between_calls,
+        tool_schema_compat=cfg.ai_tool_schema_compat,
         transport=transport,
     )
 

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 import random
 import re
@@ -364,6 +365,50 @@ def _to_openai_messages(
     return out
 
 
+_MINIMAL_STRIPPED_SCHEMA_KEYS = frozenset(
+    {"additionalProperties", "$schema", "title", "default", "examples"}
+)
+
+
+def strip_schema_keywords(node: Any) -> Any:
+    """Recursively remove JSON Schema keywords rejected by some hosted providers."""
+    if isinstance(node, dict):
+        return {
+            k: strip_schema_keywords(v)
+            for k, v in node.items()
+            if k not in _MINIMAL_STRIPPED_SCHEMA_KEYS
+        }
+    if isinstance(node, list):
+        return [strip_schema_keywords(item) for item in node]
+    return node
+
+
+def _extract_safe_error_message(resp: httpx.Response) -> str:
+    try:
+        body = resp.json()
+    except ValueError:
+        return ""
+    item: Any = body[0] if isinstance(body, list) and body else body
+    if not isinstance(item, dict):
+        return ""
+    err_obj = item.get("error")
+    raw_msg = ""
+    if isinstance(err_obj, dict) and err_obj.get("message"):
+        raw_msg = str(err_obj.get("message"))
+    elif item.get("message"):
+        raw_msg = str(item.get("message"))
+    elif item.get("detail"):
+        raw_msg = str(item.get("detail"))
+    cleaned = re.sub(r"[\x00-\x1f\x7f]+", " ", raw_msg).strip()
+    return cleaned[:160]
+
+
+def _synth_tool_call_id(index: int, name: str, args: dict[str, Any]) -> str:
+    canonical = f"{name}\x1f{json.dumps(args, sort_keys=True, separators=(',', ':'))}"
+    digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()[:8]
+    return f"call_{index}_{digest}"
+
+
 def parse_retry_after(header_value: str | None, *, cap_seconds: float = 20.0) -> float | None:
     if not header_value:
         return None
@@ -398,6 +443,7 @@ class OpenAICompatibleProvider(LlmProvider):
         api_key: str | None = None,
         timeout_seconds: float = 120.0,
         min_seconds_between_calls: float = 0.0,
+        tool_schema_compat: str = "standard",
         max_retries: int = 2,
         sleep_fn: Callable[[float], Awaitable[None]] | None = None,
         jitter_fn: Callable[[], float] | None = None,
@@ -414,6 +460,7 @@ class OpenAICompatibleProvider(LlmProvider):
         self._api_key = api_key
         self._timeout_seconds = timeout_seconds
         self._min_seconds_between_calls = max(0.0, min_seconds_between_calls)
+        self._tool_schema_compat = "minimal" if tool_schema_compat == "minimal" else "standard"
         self._max_retries = max(0, max_retries)
         self._sleep_fn = sleep_fn or asyncio.sleep
         self._jitter_fn = jitter_fn or random.Random(42).random  # noqa: S311
@@ -448,7 +495,11 @@ class OpenAICompatibleProvider(LlmProvider):
                     "function": {
                         "name": t["name"],
                         "description": t.get("description", ""),
-                        "parameters": t.get("input_schema", {"type": "object"}),
+                        "parameters": (
+                            strip_schema_keywords(t.get("input_schema", {"type": "object"}))
+                            if self._tool_schema_compat == "minimal"
+                            else t.get("input_schema", {"type": "object"})
+                        ),
                     },
                 }
                 for t in tools
@@ -513,6 +564,11 @@ class OpenAICompatibleProvider(LlmProvider):
                 raise UnsupportedToolsError("this model does not support tool calling")
 
             if resp.status_code >= 400:
+                safe_msg = _extract_safe_error_message(resp)
+                if safe_msg:
+                    raise ProviderRequestError(
+                        f"Model endpoint returned HTTP {resp.status_code}: {safe_msg}"
+                    )
                 raise ProviderRequestError(f"Model endpoint returned HTTP {resp.status_code}")
 
             try:
@@ -524,10 +580,18 @@ class OpenAICompatibleProvider(LlmProvider):
             if not choices or not isinstance(choices[0], dict):
                 raise ProviderRequestError("Model endpoint returned no choices")
 
-            message = choices[0].get("message") or {}
+            choice0 = choices[0]
+            finish_reason = choice0.get("finish_reason")
+            if finish_reason is not None and str(finish_reason) not in ("", "stop", "tool_calls"):
+                raise ProviderRequestError(
+                    f"Model response was truncated or incomplete (finish_reason={finish_reason})"
+                )
+
+            message = choice0.get("message") or {}
             text = str(message.get("content") or "")
 
             tool_calls: list[LlmToolCall] = []
+            seen_ids: set[str] = set()
             for idx, tc in enumerate(message.get("tool_calls") or []):
                 if not isinstance(tc, dict):
                     continue
@@ -537,21 +601,34 @@ class OpenAICompatibleProvider(LlmProvider):
                 if isinstance(raw_args, dict):
                     parsed_args: dict[str, Any] = raw_args
                 elif isinstance(raw_args, str):
-                    try:
-                        loaded = json.loads(raw_args)
-                        parsed_args = (
-                            loaded
-                            if isinstance(loaded, dict)
-                            else {"__malformed_arguments__": raw_args}
-                        )
-                    except ValueError:
-                        parsed_args = {"__malformed_arguments__": raw_args}
+                    if raw_args.strip() == "":
+                        parsed_args = {}
+                    else:
+                        try:
+                            loaded = json.loads(raw_args)
+                            parsed_args = (
+                                loaded
+                                if isinstance(loaded, dict)
+                                else {"__malformed_arguments__": raw_args}
+                            )
+                        except ValueError:
+                            parsed_args = {"__malformed_arguments__": raw_args}
                 else:
                     parsed_args = {}
 
+                raw_id = tc.get("id")
+                tc_id = (
+                    str(raw_id).strip()
+                    if raw_id is not None and str(raw_id).strip()
+                    else _synth_tool_call_id(idx, name, parsed_args)
+                )
+                while tc_id in seen_ids:
+                    tc_id = f"{tc_id}_{idx}"
+                seen_ids.add(tc_id)
+
                 tool_calls.append(
                     LlmToolCall(
-                        id=str(tc.get("id") or f"call_{idx + 1}"),
+                        id=tc_id,
                         name=name,
                         arguments=parsed_args,
                     )

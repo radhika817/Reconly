@@ -51,6 +51,7 @@
     "ai:eval:live": "cd services/ai-service && PYTHONPATH=src .venv/bin/python -m reconly_ai.evalkit.live",
     "ai:eval:report": "tsx scripts/render-eval-report.ts",
     "ai:doctor": "cd services/ai-service && PYTHONPATH=src .venv/bin/python -m reconly_ai.doctor",
+    "ai:env:check": "tsx scripts/ai-env-check.ts",
     "ai:check": "npm run ai:lint && npm run ai:typecheck && npm run ai:test && npm run ai:eval:replay",
     "exceptions:backfill": "tsx scripts/dev-backfill-exceptions.ts",
     "recon:golden:update": "tsx scripts/recon-golden-update.ts",
