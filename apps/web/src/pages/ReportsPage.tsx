@@ -143,7 +143,9 @@ export function ReportsPage() {
         }
         return (
           <Tooltip content={formatTimestamp(r.expiresAt, timezone)}>
-            <span className="text-text-secondary">{formatRelativeExpiry(r.expiresAt)}</span>
+            <span className="tabular-nums text-text-secondary">
+              {formatRelativeExpiry(r.expiresAt)}
+            </span>
           </Tooltip>
         );
       },
@@ -162,7 +164,7 @@ export function ReportsPage() {
           <a
             href={r.downloadUrl}
             download={r.filename}
-            className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-border px-2.5 py-1 text-[12px] font-medium text-text-primary transition-colors hover:border-border-strong hover:bg-surface-subtle"
+            className="inline-flex h-7 items-center gap-1.5 rounded-[var(--radius-md)] border border-border bg-surface px-2.5 text-[12px] font-medium text-text-primary transition-colors hover:border-border-strong hover:bg-surface-subtle"
           >
             <Download className="h-3.5 w-3.5" strokeWidth={1.5} />
             Download

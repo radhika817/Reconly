@@ -341,40 +341,40 @@ export function ExceptionWorkspacePage() {
           <Panel title="Expected versus observed">
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
               <div>
-                <div className="text-[11px] font-medium uppercase tracking-wider text-text-secondary">
+                <div className="text-[12px] font-medium text-text-secondary">
                   Expected
                 </div>
-                <div className="mt-1 text-[15px] font-semibold">
+                <div className="mt-1 text-[16px] font-semibold tabular-nums text-text-primary">
                   <Money amountMinor={group.expectedMinor} currency={primaryCurrency} />
                 </div>
               </div>
               <div>
-                <div className="text-[11px] font-medium uppercase tracking-wider text-text-secondary">
+                <div className="text-[12px] font-medium text-text-secondary">
                   Observed
                 </div>
-                <div className="mt-1 text-[15px] font-semibold">
+                <div className="mt-1 text-[16px] font-semibold tabular-nums text-text-primary">
                   <Money amountMinor={group.observedMinor} currency={primaryCurrency} />
                 </div>
               </div>
               <div>
-                <div className="text-[11px] font-medium uppercase tracking-wider text-text-secondary">
+                <div className="text-[12px] font-medium text-text-secondary">
                   Difference
                 </div>
                 <div
                   className={
                     group.diffMinor.startsWith('-')
-                      ? 'mt-1 text-[15px] font-semibold tabular-nums text-danger'
-                      : 'mt-1 text-[15px] font-semibold tabular-nums text-text-primary'
+                      ? 'mt-1 text-[18px] font-semibold tabular-nums text-danger'
+                      : 'mt-1 text-[18px] font-semibold tabular-nums text-text-primary'
                   }
                 >
                   {formatSignedMinorText(group.diffMinor, primaryCurrency)}
                 </div>
               </div>
               <div>
-                <div className="text-[11px] font-medium uppercase tracking-wider text-text-secondary">
+                <div className="text-[12px] font-medium text-text-secondary">
                   Currency
                 </div>
-                <div className="mt-1 font-mono text-[14px] text-text-primary">
+                <div className="mt-1 font-mono text-[14px] font-medium text-text-primary">
                   {primaryCurrency}
                 </div>
               </div>
@@ -474,13 +474,13 @@ export function ExceptionWorkspacePage() {
 
           <Panel title="Actions">
             {actionButtons.length > 0 ? (
-              <div className="flex flex-col gap-2.5">
+              <div className="flex flex-col divide-y divide-border">
                 {actionButtons.map((action) => {
                   const meta = WORKFLOW_ACTION_META[action];
                   return (
                     <div
                       key={action}
-                      className="flex items-start justify-between gap-3 rounded-[var(--radius-md)] border border-border px-3 py-2"
+                      className="flex items-start justify-between gap-3 py-2.5 first:pt-0 last:pb-0"
                     >
                       <div className="min-w-0">
                         <div className="text-[13px] font-medium text-text-primary">
@@ -503,7 +503,7 @@ export function ExceptionWorkspacePage() {
                   );
                 })}
                 {isProposerViewingPending && (
-                  <p className="text-[12px] text-text-secondary">
+                  <p className="pt-2.5 text-[12px] text-text-secondary">
                     You proposed this resolution, so another reviewer must decide it.
                   </p>
                 )}

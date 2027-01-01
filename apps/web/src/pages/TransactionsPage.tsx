@@ -460,10 +460,10 @@ export function TransactionsPage() {
                   label="Reference"
                   value={refInput}
                   onChange={(e) => setRefInput(e.target.value)}
-                  placeholder="Exact reference..."
+                  placeholder="Exact reference"
                 />
               </div>
-              <Button type="submit" variant="secondary" size="sm" aria-label="Search reference">
+              <Button type="submit" variant="secondary" size="md" aria-label="Search reference">
                 <Search className="h-3.5 w-3.5" strokeWidth={1.5} />
               </Button>
             </div>

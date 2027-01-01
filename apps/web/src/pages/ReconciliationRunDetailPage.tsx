@@ -363,7 +363,7 @@ export function ReconciliationRunDetailPage() {
               aria-valuenow={
                 jobQuery.data?.progress.total ? jobQuery.data.progress.done : undefined
               }
-              className="h-2 w-full overflow-hidden rounded-[var(--radius-sm)] bg-bg-subtle"
+              className="h-2 w-full overflow-hidden rounded-[var(--radius-sm)] bg-surface-subtle"
             >
               <div
                 className="h-full bg-accent transition-[width] duration-150 ease-out"
@@ -447,7 +447,7 @@ export function ReconciliationRunDetailPage() {
                       <div className="flex-1">
                         <div
                           aria-hidden="true"
-                          className="h-2 w-full overflow-hidden rounded-[var(--radius-sm)] bg-bg-subtle"
+                          className="h-2 w-full overflow-hidden rounded-[var(--radius-sm)] bg-surface-subtle"
                         >
                           <div
                             className={`h-full ${barTint}`}

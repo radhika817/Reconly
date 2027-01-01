@@ -7,12 +7,7 @@ import {
 } from '@reconly/shared';
 import { useQuery } from '@tanstack/react-query';
 import {
-  AlertTriangle,
-  ArrowUpRight,
   Check,
-  CheckCircle2,
-  Clock,
-  Landmark,
   LayoutDashboard,
   RefreshCw,
 } from 'lucide-react';
@@ -31,7 +26,7 @@ import {
 } from '../components/ui';
 import { ACTION_DESCRIPTIONS, Can, formatRoleLabel } from '../features/auth/permissions';
 import { getDashboardSummary, getDashboardTrends } from '../features/dashboard/api';
-import { MatchRateDonut, SegmentedDistributionBar } from '../features/dashboard/OutcomeCharts';
+import { SegmentedDistributionBar } from '../features/dashboard/OutcomeCharts';
 import { TrendChartPanel } from '../features/dashboard/TrendChartPanel';
 import {
   EXCEPTION_STATUS_META,
@@ -58,21 +53,6 @@ async function fetchHealth(): Promise<HealthResponse> {
   }
 
   return healthResponseSchema.parse(json);
-}
-
-function outcomeBarClass(variant: BadgeVariant): string {
-  switch (variant) {
-    case 'success':
-      return 'bg-success';
-    case 'danger':
-      return 'bg-danger';
-    case 'warning':
-      return 'bg-warning';
-    case 'info':
-      return 'bg-info';
-    default:
-      return 'bg-border-strong';
-  }
 }
 
 function outcomeColorVar(variant: BadgeVariant): string {
@@ -221,21 +201,16 @@ export function OverviewPage() {
       ) : summary ? (
         <>
           {/* 5 KPI Cards */}
-          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-5">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
             <Link
               to={`/orgs/${orgId}/transactions?sourceKind=gateway`}
-              className="group rounded-[var(--radius-lg)] border border-border bg-surface p-4 shadow-[var(--shadow-card)] transition-all duration-150 hover:border-border-strong"
+              className="group rounded-[var(--radius-lg)] border border-border bg-surface p-4 transition-colors duration-150 hover:border-border-strong"
             >
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-text-secondary">
-                  Gateway transactions
-                </span>
-                <span className="flex h-7 w-7 items-center justify-center rounded-[var(--radius-md)] bg-accent-tint text-accent">
-                  <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                </span>
+              <div className="text-[12px] font-medium text-text-secondary">
+                Gateway transactions
               </div>
               <div
-                className={`mt-2 text-[24px] font-semibold leading-tight tabular-nums ${
+                className={`mt-1.5 text-[24px] font-semibold leading-tight tabular-nums ${
                   summary.imports.gatewayTransactions === 0
                     ? 'text-text-tertiary'
                     : 'text-text-primary'
@@ -243,25 +218,20 @@ export function OverviewPage() {
               >
                 {summary.imports.gatewayTransactions}
               </div>
-              <div className="mt-1 text-[11px] text-text-tertiary group-hover:text-text-secondary">
+              <div className="mt-1 text-[12px] text-text-tertiary group-hover:text-text-secondary">
                 Committed gateway rows
               </div>
             </Link>
 
             <Link
               to={`/orgs/${orgId}/transactions?sourceKind=bank`}
-              className="group rounded-[var(--radius-lg)] border border-border bg-surface p-4 shadow-[var(--shadow-card)] transition-all duration-150 hover:border-border-strong"
+              className="group rounded-[var(--radius-lg)] border border-border bg-surface p-4 transition-colors duration-150 hover:border-border-strong"
             >
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-text-secondary">
-                  Bank transactions
-                </span>
-                <span className="flex h-7 w-7 items-center justify-center rounded-[var(--radius-md)] bg-accent-tint text-accent">
-                  <Landmark className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                </span>
+              <div className="text-[12px] font-medium text-text-secondary">
+                Bank transactions
               </div>
               <div
-                className={`mt-2 text-[24px] font-semibold leading-tight tabular-nums ${
+                className={`mt-1.5 text-[24px] font-semibold leading-tight tabular-nums ${
                   summary.imports.bankTransactions === 0
                     ? 'text-text-tertiary'
                     : 'text-text-primary'
@@ -269,7 +239,7 @@ export function OverviewPage() {
               >
                 {summary.imports.bankTransactions}
               </div>
-              <div className="mt-1 text-[11px] text-text-tertiary group-hover:text-text-secondary">
+              <div className="mt-1 text-[12px] text-text-tertiary group-hover:text-text-secondary">
                 Committed bank rows
               </div>
             </Link>
@@ -280,18 +250,13 @@ export function OverviewPage() {
                   ? `/orgs/${orgId}/reconciliation/${run.id}?outcome=MATCHED`
                   : `/orgs/${orgId}/reconciliation`
               }
-              className="group rounded-[var(--radius-lg)] border border-border bg-surface p-4 shadow-[var(--shadow-card)] transition-all duration-150 hover:border-border-strong"
+              className="group rounded-[var(--radius-lg)] border border-border bg-surface p-4 transition-colors duration-150 hover:border-border-strong"
             >
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-text-secondary">
-                  Matched groups
-                </span>
-                <span className="flex h-7 w-7 items-center justify-center rounded-[var(--radius-md)] bg-success-bg text-success">
-                  <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                </span>
+              <div className="text-[12px] font-medium text-text-secondary">
+                Matched groups
               </div>
               <div
-                className={`mt-2 text-[24px] font-semibold leading-tight tabular-nums ${
+                className={`mt-1.5 text-[24px] font-semibold leading-tight tabular-nums ${
                   summary.reconciliation.matched.count === 0
                     ? 'text-text-tertiary'
                     : 'text-text-primary'
@@ -300,7 +265,7 @@ export function OverviewPage() {
                 {summary.reconciliation.matched.count}
               </div>
               {summary.reconciliation.matched.amountMinor.length > 0 && (
-                <div className="mt-1 flex flex-col gap-0.5 text-[11px] text-text-secondary">
+                <div className="mt-1 flex flex-col gap-0.5 text-[12px] text-text-secondary">
                   {summary.reconciliation.matched.amountMinor.map((amt) => (
                     <Money key={amt.currency} amountMinor={amt.minor} currency={amt.currency} />
                   ))}
@@ -310,24 +275,13 @@ export function OverviewPage() {
 
             <Link
               to={`/orgs/${orgId}/exceptions`}
-              className="group rounded-[var(--radius-lg)] border border-border bg-surface p-4 shadow-[var(--shadow-card)] transition-all duration-150 hover:border-border-strong"
+              className="group rounded-[var(--radius-lg)] border border-border bg-surface p-4 transition-colors duration-150 hover:border-border-strong"
             >
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-text-secondary">
-                  Open exceptions
-                </span>
-                <span
-                  className={`flex h-7 w-7 items-center justify-center rounded-[var(--radius-md)] ${
-                    summary.exceptions.openTotal > 0
-                      ? 'bg-warning-bg text-warning'
-                      : 'bg-surface-subtle text-text-tertiary'
-                  }`}
-                >
-                  <AlertTriangle className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                </span>
+              <div className="text-[12px] font-medium text-text-secondary">
+                Open exceptions
               </div>
               <div
-                className={`mt-2 text-[24px] font-semibold leading-tight tabular-nums ${
+                className={`mt-1.5 text-[24px] font-semibold leading-tight tabular-nums ${
                   summary.exceptions.openTotal === 0
                     ? 'text-text-tertiary'
                     : 'text-text-primary'
@@ -335,31 +289,20 @@ export function OverviewPage() {
               >
                 {summary.exceptions.openTotal}
               </div>
-              <div className="mt-1 text-[11px] text-text-tertiary group-hover:text-text-secondary">
+              <div className="mt-1 text-[12px] text-text-tertiary group-hover:text-text-secondary">
                 Active investigation queue
               </div>
             </Link>
 
             <Link
               to={`/orgs/${orgId}/exceptions?pending=approval`}
-              className="group rounded-[var(--radius-lg)] border border-border bg-surface p-4 shadow-[var(--shadow-card)] transition-all duration-150 hover:border-border-strong"
+              className="group rounded-[var(--radius-lg)] border border-border bg-surface p-4 transition-colors duration-150 hover:border-border-strong"
             >
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-text-secondary">
-                  Awaiting approval
-                </span>
-                <span
-                  className={`flex h-7 w-7 items-center justify-center rounded-[var(--radius-md)] ${
-                    summary.exceptions.awaitingApproval > 0
-                      ? 'bg-info-bg text-info'
-                      : 'bg-surface-subtle text-text-tertiary'
-                  }`}
-                >
-                  <Clock className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                </span>
+              <div className="text-[12px] font-medium text-text-secondary">
+                Awaiting approval
               </div>
               <div
-                className={`mt-2 text-[24px] font-semibold leading-tight tabular-nums ${
+                className={`mt-1.5 text-[24px] font-semibold leading-tight tabular-nums ${
                   summary.exceptions.awaitingApproval === 0
                     ? 'text-text-tertiary'
                     : 'text-text-primary'
@@ -367,7 +310,7 @@ export function OverviewPage() {
               >
                 {summary.exceptions.awaitingApproval}
               </div>
-              <div className="mt-1 text-[11px] text-text-tertiary group-hover:text-text-secondary">
+              <div className="mt-1 text-[12px] text-text-tertiary group-hover:text-text-secondary">
                 Four-eyes reviewer sign-off
               </div>
             </Link>
@@ -396,18 +339,15 @@ export function OverviewPage() {
               <div className="grid gap-6 lg:grid-cols-3">
                 {/* Outcomes in this run */}
                 <div className="lg:col-span-2">
-                  <Panel title="Outcomes in this run" description={`${totalGroups} groups total`}>
+                  <Panel
+                    title="Outcomes in this run"
+                    description={`${summary.reconciliation.matched.count} matched of ${totalGroups} groups (${integerPercent(summary.reconciliation.matched.count, totalGroups)}%) · ${summary.reconciliation.transactions} transactions`}
+                  >
                     <div className="flex flex-col gap-4">
-                      <MatchRateDonut
-                        matchedCount={summary.reconciliation.matched.count}
-                        totalGroups={totalGroups}
-                        totalTransactions={summary.reconciliation.transactions}
-                      />
-
                       <div className="flex flex-col gap-1.5">
-                        <div className="flex items-center justify-between text-[11px] font-medium uppercase tracking-wider text-text-secondary">
+                        <div className="flex items-center justify-between text-[12px] font-medium text-text-secondary">
                           <span>Outcome distribution</span>
-                          <span className="tabular-nums">{totalGroups} groups</span>
+                          <span className="tabular-nums text-text-tertiary">{totalGroups} groups</span>
                         </div>
                         <SegmentedDistributionBar
                           total={totalGroups}
@@ -423,80 +363,109 @@ export function OverviewPage() {
                         />
                       </div>
 
-                      <div className="flex flex-col gap-3">
-                        {summary.reconciliation.byOutcome.map((row) => {
-                        const meta = getOutcomeMeta(row.outcome as ReconciliationOutcome);
-                        const pct = integerPercent(row.count, totalGroups);
-                        const currencies = Array.from(
-                          new Set([
-                            ...row.expectedMinor.map((c) => c.currency),
-                            ...row.observedMinor.map((c) => c.currency),
-                            ...row.diffMinor.map((c) => c.currency),
-                          ]),
-                        ).sort();
+                      <div
+                        tabIndex={0}
+                        role="region"
+                        aria-label="Run outcomes breakdown"
+                        className="overflow-x-auto rounded-[var(--radius-md)] border border-border"
+                      >
+                        <table className="w-full border-collapse text-left text-[13px]">
+                          <thead className="border-b border-border bg-surface-subtle">
+                            <tr>
+                              <th scope="col" className="px-3 py-2 text-[12px] font-medium text-text-secondary">
+                                Outcome
+                              </th>
+                              <th scope="col" className="px-3 py-2 text-right text-[12px] font-medium text-text-secondary tabular-nums">
+                                Groups
+                              </th>
+                              <th scope="col" className="px-3 py-2 text-right text-[12px] font-medium text-text-secondary">
+                                Expected / Observed
+                              </th>
+                              <th scope="col" className="px-3 py-2 text-right text-[12px] font-medium text-text-secondary">
+                                Difference
+                              </th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-border">
+                            {summary.reconciliation.byOutcome.map((row) => {
+                              const meta = getOutcomeMeta(row.outcome as ReconciliationOutcome);
+                              const pct = integerPercent(row.count, totalGroups);
+                              const currencies = Array.from(
+                                new Set([
+                                  ...row.expectedMinor.map((c) => c.currency),
+                                  ...row.observedMinor.map((c) => c.currency),
+                                  ...row.diffMinor.map((c) => c.currency),
+                                ]),
+                              ).sort();
 
-                        return (
-                          <Link
-                            key={row.outcome}
-                            to={`/orgs/${orgId}/reconciliation/${run.id}?outcome=${row.outcome}`}
-                            className="flex flex-col gap-2 rounded-[var(--radius-md)] border border-border p-3 transition-colors duration-150 hover:border-border-strong"
-                          >
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                              <Badge variant={meta.variant} dot>
-                                {meta.label}
-                              </Badge>
-                              <div className="text-[13px] tabular-nums text-text-primary">
-                                <span className="font-semibold">{row.count}</span>{' '}
-                                <span className="text-text-secondary">({pct}%)</span>
-                              </div>
-                            </div>
-                            <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-subtle">
-                              <div
-                                className={`h-full ${outcomeBarClass(meta.variant)}`}
-                                style={{ width: `${pct}%` }}
-                              />
-                            </div>
-                            <div className="flex flex-col gap-1 text-[12px]">
-                              {currencies.map((curr) => {
-                                const exp =
-                                  row.expectedMinor.find((c) => c.currency === curr)?.minor ?? '0';
-                                const obs =
-                                  row.observedMinor.find((c) => c.currency === curr)?.minor ?? '0';
-                                const diff =
-                                  row.diffMinor.find((c) => c.currency === curr)?.minor ?? '0';
-                                return (
-                                  <div
-                                    key={curr}
-                                    className="flex flex-wrap items-center justify-between gap-2 text-text-secondary"
-                                  >
-                                    <span className="font-mono text-[11px]">{curr}</span>
-                                    <div className="flex flex-wrap items-center gap-3 tabular-nums">
-                                      <span>
-                                        Exp: <Money amountMinor={exp} currency={curr} />
-                                      </span>
-                                      <span>
-                                        Obs: <Money amountMinor={obs} currency={curr} />
-                                      </span>
-                                      <span>
-                                        Diff:{' '}
-                                        <span
-                                          className={
-                                            diff.startsWith('-')
-                                              ? 'text-danger'
-                                              : 'text-text-primary'
-                                          }
-                                        >
-                                          {formatSignedMinorText(diff, curr)}
-                                        </span>
-                                      </span>
+                              return (
+                                <tr
+                                  key={row.outcome}
+                                  className="transition-colors duration-150 hover:bg-surface-subtle/70"
+                                >
+                                  <td className="px-3 py-2.5 whitespace-nowrap">
+                                    <Link
+                                      to={`/orgs/${orgId}/reconciliation/${run.id}?outcome=${row.outcome}`}
+                                      className="inline-flex items-center gap-2 font-medium text-text-primary hover:text-accent"
+                                    >
+                                      <StatusDot variant={meta.variant} />
+                                      <span>{meta.label}</span>
+                                    </Link>
+                                  </td>
+                                  <td className="px-3 py-2.5 text-right tabular-nums whitespace-nowrap">
+                                    <span className="font-medium text-text-primary">
+                                      {row.count}
+                                    </span>{' '}
+                                    <span className="text-text-secondary">({pct}%)</span>
+                                  </td>
+                                  <td className="px-3 py-2.5 text-right tabular-nums text-text-secondary">
+                                    <div className="flex flex-col items-end gap-0.5 text-[12px]">
+                                      {currencies.map((curr) => {
+                                        const exp =
+                                          row.expectedMinor.find((c) => c.currency === curr)
+                                            ?.minor ?? '0';
+                                        const obs =
+                                          row.observedMinor.find((c) => c.currency === curr)
+                                            ?.minor ?? '0';
+                                        return (
+                                          <span key={curr} className="whitespace-nowrap">
+                                            <span className="mr-1.5 font-mono text-[11px] text-text-tertiary">
+                                              {curr}
+                                            </span>
+                                            <Money amountMinor={exp} currency={curr} />
+                                            <span className="mx-1 text-text-tertiary">/</span>
+                                            <Money amountMinor={obs} currency={curr} />
+                                          </span>
+                                        );
+                                      })}
                                     </div>
-                                  </div>
-                                );
-                              })}
-                            </div>
-                          </Link>
-                        );
-                      })}
+                                  </td>
+                                  <td className="px-3 py-2.5 text-right tabular-nums">
+                                    <div className="flex flex-col items-end gap-0.5 text-[12px]">
+                                      {currencies.map((curr) => {
+                                        const diff =
+                                          row.diffMinor.find((c) => c.currency === curr)?.minor ??
+                                          '0';
+                                        return (
+                                          <span
+                                            key={curr}
+                                            className={
+                                              diff.startsWith('-')
+                                                ? 'font-medium text-danger'
+                                                : 'text-text-primary'
+                                            }
+                                          >
+                                            {formatSignedMinorText(diff, curr)}
+                                          </span>
+                                        );
+                                      })}
+                                    </div>
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
                       </div>
                     </div>
                   </Panel>
@@ -505,11 +474,11 @@ export function OverviewPage() {
                 {/* Open exceptions */}
                 <Panel
                   title="Open exceptions"
-                  description="Severity and workflow queue breakdown."
+                  description="Severity and workflow queue breakdown"
                   actions={
                     <Link
                       to={`/orgs/${orgId}/exceptions`}
-                      className="inline-flex items-center rounded-[var(--radius-sm)] border border-border bg-bg-page px-2.5 py-1 text-[12px] font-medium text-accent transition-colors hover:border-border-strong"
+                      className="inline-flex h-7 items-center rounded-[var(--radius-md)] border border-border bg-surface px-2.5 text-[12px] font-medium text-accent transition-colors hover:border-border-strong hover:bg-surface-subtle"
                     >
                       View queue
                     </Link>
@@ -517,9 +486,11 @@ export function OverviewPage() {
                 >
                   <div className="flex flex-col gap-4">
                     <div className="flex flex-col gap-2">
-                      <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-text-secondary">
+                      <div className="flex items-center justify-between text-[12px] font-medium text-text-secondary">
                         <span>By severity</span>
-                        <span className="tabular-nums">{summary.exceptions.openTotal} open</span>
+                        <span className="tabular-nums text-text-tertiary">
+                          {summary.exceptions.openTotal} open
+                        </span>
                       </div>
                       <SegmentedDistributionBar
                         total={
@@ -560,7 +531,7 @@ export function OverviewPage() {
                               />
                               {SEVERITY_META[sev].label}
                             </span>
-                            <span className="font-semibold tabular-nums text-text-primary">
+                            <span className="font-medium tabular-nums text-text-primary">
                               {summary.exceptions.bySeverity[sev]}
                             </span>
                           </div>
@@ -569,7 +540,7 @@ export function OverviewPage() {
                     </div>
 
                     <div className="border-t border-border pt-3">
-                      <div className="text-[11px] font-semibold uppercase tracking-wider text-text-secondary">
+                      <div className="text-[12px] font-medium text-text-secondary">
                         By status
                       </div>
                       <div className="mt-2 flex flex-col gap-2 text-[13px]">
@@ -582,7 +553,7 @@ export function OverviewPage() {
                           return (
                             <div key={st} className="flex items-center justify-between">
                               <span className="text-text-secondary">{label}</span>
-                              <span className="font-semibold tabular-nums text-text-primary">
+                              <span className="font-medium tabular-nums text-text-primary">
                                 {cnt}
                               </span>
                             </div>
@@ -593,7 +564,7 @@ export function OverviewPage() {
 
                     <div className="flex items-center justify-between rounded-[var(--radius-md)] border border-border bg-bg-page px-3 py-2 text-[12px] text-text-secondary">
                       <span>Resolved in last 7 days</span>
-                      <span className="font-semibold tabular-nums text-text-primary">
+                      <span className="font-medium tabular-nums text-text-primary">
                         {summary.exceptions.resolvedLast7Days}
                       </span>
                     </div>

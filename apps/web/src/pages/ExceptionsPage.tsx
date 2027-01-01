@@ -143,11 +143,10 @@ export function ExceptionsPage() {
           <Link
             to={`/orgs/${orgId}/exceptions/${row.id}`}
             onClick={(e) => e.stopPropagation()}
-            className="inline-flex items-center focus-visible:underline"
+            className="inline-flex items-center gap-2 font-medium text-text-primary hover:text-accent focus-visible:underline"
           >
-            <Badge variant={meta.variant} dot>
-              {meta.label}
-            </Badge>
+            <StatusDot variant={meta.variant} />
+            <span>{meta.label}</span>
           </Link>
         );
       },
@@ -157,11 +156,7 @@ export function ExceptionsPage() {
       header: 'Outcome',
       render: (row) => {
         const meta = getOutcomeMeta(row.outcome as ReconciliationOutcome);
-        return (
-          <Badge variant={meta.variant} dot>
-            {meta.label}
-          </Badge>
-        );
+        return <span className="text-text-primary">{meta.label}</span>;
       },
     },
     {
@@ -267,7 +262,7 @@ export function ExceptionsPage() {
       ) : summary ? (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
           <Panel className="py-3">
-            <div className="text-[11px] font-medium uppercase tracking-wider text-text-secondary">
+            <div className="text-[12px] font-medium text-text-secondary">
               Open total
             </div>
             <div className="mt-1 text-[20px] font-semibold tabular-nums text-text-primary">
@@ -275,7 +270,7 @@ export function ExceptionsPage() {
             </div>
           </Panel>
           <Panel className="py-3">
-            <div className="text-[11px] font-medium uppercase tracking-wider text-text-secondary">
+            <div className="text-[12px] font-medium text-text-secondary">
               High severity
             </div>
             <div className="mt-1 text-[20px] font-semibold tabular-nums text-danger">
@@ -283,7 +278,7 @@ export function ExceptionsPage() {
             </div>
           </Panel>
           <Panel className="py-3">
-            <div className="text-[11px] font-medium uppercase tracking-wider text-text-secondary">
+            <div className="text-[12px] font-medium text-text-secondary">
               Medium severity
             </div>
             <div className="mt-1 text-[20px] font-semibold tabular-nums text-warning">
@@ -291,7 +286,7 @@ export function ExceptionsPage() {
             </div>
           </Panel>
           <Panel className="py-3">
-            <div className="text-[11px] font-medium uppercase tracking-wider text-text-secondary">
+            <div className="text-[12px] font-medium text-text-secondary">
               Low severity
             </div>
             <div className="mt-1 text-[20px] font-semibold tabular-nums text-text-primary">
@@ -299,7 +294,7 @@ export function ExceptionsPage() {
             </div>
           </Panel>
           <Panel className="py-3">
-            <div className="text-[11px] font-medium uppercase tracking-wider text-text-secondary">
+            <div className="text-[12px] font-medium text-text-secondary">
               Awaiting approval
             </div>
             <div className="mt-1 text-[20px] font-semibold tabular-nums text-text-primary">

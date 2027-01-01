@@ -106,7 +106,7 @@ export function ImportsPage() {
         render: (row) => (
           <div className="flex items-center gap-1.5">
             <span className="text-text-primary">{row.sourceName}</span>
-            <span className="text-[11px] uppercase tracking-[0.04em] text-text-secondary">
+            <span className="text-[12px] capitalize text-text-tertiary">
               {row.kind}
             </span>
           </div>
