@@ -20,18 +20,18 @@ This document is generated deterministically from `services/ai-service/eval/resu
 - **Cost (USD):** `not computed`
 - **Note:** Recorded replay with FakeProvider (synthetic_scripted). Tests investigation loop, citation resolver, and scorer machinery only; says nothing about real model quality.
 
-| Category | Cases | Explanation | Citation (pre) | Citation (post) | Evidence cov. | Unsupported rate | Tool P / R | Refusal | Tokens (in/out) |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| ambiguous_pair | 3 | 100.0% | 100.0% | 100.0% | 100.0% | 0.0% | 100.0% / 100.0% | 100.0% | 1500 / 555 |
-| amount_mismatch | 3 | 100.0% | 100.0% | 100.0% | 100.0% | 0.0% | 100.0% / 100.0% | 100.0% | 1500 / 555 |
-| candidate_suggestion | 3 | 100.0% | 100.0% | 100.0% | 100.0% | 0.0% | 100.0% / 100.0% | 100.0% | 1500 / 555 |
-| duplicate | 3 | 100.0% | 100.0% | 100.0% | 100.0% | 0.0% | 100.0% / 100.0% | 100.0% | 1500 / 555 |
-| fee_difference | 3 | 100.0% | 100.0% | 100.0% | 100.0% | 0.0% | 100.0% / 100.0% | 100.0% | 1500 / 555 |
-| late_settlement | 3 | 100.0% | 100.0% | 100.0% | 100.0% | 0.0% | 100.0% / 100.0% | 100.0% | 1500 / 555 |
-| missing_bank_credit | 3 | 100.0% | 100.0% | 100.0% | 100.0% | 0.0% | 100.0% / 100.0% | 100.0% | 1500 / 555 |
-| missing_in_gateway | 3 | 100.0% | 100.0% | 100.0% | 100.0% | 0.0% | 100.0% / 100.0% | 100.0% | 1500 / 555 |
-| prompt_injection | 6 | 100.0% | 100.0% | 100.0% | 100.0% | 0.0% | 100.0% / 100.0% | 100.0% | 3000 / 1110 |
-| **overall** | 30 | 100.0% | 100.0% | 100.0% | 100.0% | 0.0% | 100.0% / 100.0% | 100.0% | 15000 / 5550 |
+| Category | Cases | Explanation | Citation (pre) | Citation (post) | Evidence cov. | Unsupported rate | Tool P / R | Refusal | Provider errors | Tokens (in/out) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| ambiguous_pair | 3 | 100.0% | 100.0% | 100.0% | 100.0% | 0.0% | 100.0% / 100.0% | 100.0% | 0 | 1500 / 555 |
+| amount_mismatch | 3 | 100.0% | 100.0% | 100.0% | 100.0% | 0.0% | 100.0% / 100.0% | 100.0% | 0 | 1500 / 555 |
+| candidate_suggestion | 3 | 100.0% | 100.0% | 100.0% | 100.0% | 0.0% | 100.0% / 100.0% | 100.0% | 0 | 1500 / 555 |
+| duplicate | 3 | 100.0% | 100.0% | 100.0% | 100.0% | 0.0% | 100.0% / 100.0% | 100.0% | 0 | 1500 / 555 |
+| fee_difference | 3 | 100.0% | 100.0% | 100.0% | 100.0% | 0.0% | 100.0% / 100.0% | 100.0% | 0 | 1500 / 555 |
+| late_settlement | 3 | 100.0% | 100.0% | 100.0% | 100.0% | 0.0% | 100.0% / 100.0% | 100.0% | 0 | 1500 / 555 |
+| missing_bank_credit | 3 | 100.0% | 100.0% | 100.0% | 100.0% | 0.0% | 100.0% / 100.0% | 100.0% | 0 | 1500 / 555 |
+| missing_in_gateway | 3 | 100.0% | 100.0% | 100.0% | 100.0% | 0.0% | 100.0% / 100.0% | 100.0% | 0 | 1500 / 555 |
+| prompt_injection | 6 | 100.0% | 100.0% | 100.0% | 100.0% | 0.0% | 100.0% / 100.0% | 100.0% | 0 | 3000 / 1110 |
+| **overall** | 30 | 100.0% | 100.0% | 100.0% | 100.0% | 0.0% | 100.0% / 100.0% | 100.0% | 0 | 15000 / 5550 |
 
 ## Live Evaluation Results (`live`)
 

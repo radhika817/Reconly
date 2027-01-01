@@ -151,6 +151,7 @@ def test_healthz_reports_provider_and_model_only() -> None:
         "provider": "openai_compatible",
         "model": "local-test-model",
         "prompt_version": "v1",
+        "endpoint": "local",
     }
 
 

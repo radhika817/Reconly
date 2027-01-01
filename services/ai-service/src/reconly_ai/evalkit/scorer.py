@@ -251,7 +251,12 @@ def score_case(
 ) -> CaseScore:
     failure_reasons: list[str] = []
 
-    if response.status != "ok":
+    provider_error = response.status != "ok" and any(
+        "rate limit" in lim.lower() for lim in response.answer.limitations
+    )
+    if provider_error:
+        failure_reasons.append("provider_rate_limit")
+    elif response.status != "ok":
         failure_reasons.append(f"status={response.status}")
 
     expl_ok = score_explanation_correctness(
@@ -307,6 +312,7 @@ def score_case(
         input_tokens=response.usage.input_tokens,
         output_tokens=response.usage.output_tokens,
         judge_score=judge_score,
+        provider_error=provider_error,
         failure_reasons=failure_reasons,
     )
 
@@ -328,6 +334,7 @@ def _summarize(category: str, items: list[CaseScore]) -> CategorySummary:
             mean_latency_ms=0.0,
             total_input_tokens=0,
             total_output_tokens=0,
+            provider_errors=0,
         )
     return CategorySummary(
         category=category,
@@ -347,6 +354,7 @@ def _summarize(category: str, items: list[CaseScore]) -> CategorySummary:
         mean_latency_ms=sum(c.latency_ms for c in items) / n,
         total_input_tokens=sum(c.input_tokens for c in items),
         total_output_tokens=sum(c.output_tokens for c in items),
+        provider_errors=sum(1 for c in items if c.provider_error),
     )
 
 

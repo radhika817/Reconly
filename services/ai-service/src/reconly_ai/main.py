@@ -49,6 +49,7 @@ def build_provider(settings: Settings) -> LlmProvider:
             model=settings.ai_model,
             api_key=settings.ai_api_key,
             timeout_seconds=settings.ai_turn_timeout_seconds,
+            min_seconds_between_calls=settings.ai_min_seconds_between_calls,
         )
     if settings.ai_provider == "anthropic":
         assert settings.ai_model is not None
@@ -67,6 +68,18 @@ def create_app(
     cfg = settings if settings is not None else load_settings()
     llm = provider if provider is not None else build_provider(cfg)
     logger = _configure_logger()
+
+    if cfg.endpoint_kind == "remote":
+        logger.warning(
+            json.dumps(
+                {
+                    "event": "remote_ai_provider_enabled",
+                    "provider": cfg.ai_provider,
+                    "host": cfg.endpoint_host,
+                },
+                separators=(",", ":"),
+            )
+        )
 
     app = FastAPI(title="Reconly AI Service", version="0.1.0", docs_url=None, redoc_url=None)
 
@@ -134,6 +147,7 @@ def create_app(
             "provider": cfg.ai_provider,
             "model": llm.model_name,
             "prompt_version": PROMPT_VERSION,
+            "endpoint": cfg.endpoint_kind,
         }
 
     @app.post("/v1/investigate", response_model=InvestigateResponse)

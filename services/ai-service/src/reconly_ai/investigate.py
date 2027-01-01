@@ -12,6 +12,7 @@ from reconly_ai.citation import validate_and_resolve_citations
 from reconly_ai.config import PROMPT_VERSION, Settings
 from reconly_ai.providers import (
     LlmProvider,
+    ProviderRateLimitError,
     ProviderRequestError,
     UnsupportedToolsError,
 )
@@ -78,6 +79,7 @@ def _insufficient_response(
     started_at: float,
     summary_text: str = "Insufficient validated evidence to produce a reliable explanation.",
     repair_used: bool = False,
+    provider_retries: int = 0,
 ) -> InvestigateResponse:
     safe_limitations = [strip_control_chars(lim)[:300] for lim in limitations[:10]]
     return InvestigateResponse(
@@ -107,6 +109,7 @@ def _insufficient_response(
         prompt_version=PROMPT_VERSION,
         latency_ms=max(0, int((time.monotonic() - started_at) * 1000)),
         repair_used=repair_used,
+        provider_retries=provider_retries,
     )
 
 
@@ -135,10 +138,11 @@ async def run_investigation(
     total_in = 0
     total_out = 0
     calls_used = 0
+    provider_retries = 0
     cap_hit = False
 
     async def _loop() -> InvestigateResponse:
-        nonlocal total_in, total_out, calls_used, cap_hit
+        nonlocal total_in, total_out, calls_used, cap_hit, provider_retries
 
         while True:
             try:
@@ -156,6 +160,18 @@ async def run_investigation(
                     total_out=total_out,
                     model_name=provider.model_name,
                     started_at=started_at,
+                    provider_retries=provider_retries,
+                )
+            except ProviderRateLimitError as exc:
+                provider_retries += exc.retries
+                return _insufficient_response(
+                    limitations=["the model provider's rate limit was reached; try again later"],
+                    recorded_calls=recorded_calls,
+                    total_in=total_in,
+                    total_out=total_out,
+                    model_name=provider.model_name,
+                    started_at=started_at,
+                    provider_retries=provider_retries,
                 )
             except ProviderRequestError as exc:
                 return _insufficient_response(
@@ -165,9 +181,11 @@ async def run_investigation(
                     total_out=total_out,
                     model_name=provider.model_name,
                     started_at=started_at,
+                    provider_retries=provider_retries,
                 )
             total_in += llm_resp.usage.input_tokens
             total_out += llm_resp.usage.output_tokens
+            provider_retries += llm_resp.provider_retries
 
             if (
                 not llm_resp.tool_calls
@@ -275,6 +293,7 @@ async def run_investigation(
                     )
                     total_in += final_resp.usage.input_tokens
                     total_out += final_resp.usage.output_tokens
+                    provider_retries += final_resp.provider_retries
                     candidate_text = final_resp.text
                     break
                 continue
@@ -305,6 +324,7 @@ async def run_investigation(
             )
             total_in += repair_resp.usage.input_tokens
             total_out += repair_resp.usage.output_tokens
+            provider_retries += repair_resp.provider_retries
             answer, resolved, errors = _parse_and_validate_answer(repair_resp.text, recorded_calls)
 
         if answer is None:
@@ -319,6 +339,7 @@ async def run_investigation(
                 model_name=provider.model_name,
                 started_at=started_at,
                 repair_used=repair_used,
+                provider_retries=provider_retries,
             )
 
         if cap_hit and not any(
@@ -352,6 +373,7 @@ async def run_investigation(
             prompt_version=PROMPT_VERSION,
             latency_ms=max(0, int((time.monotonic() - started_at) * 1000)),
             repair_used=repair_used,
+            provider_retries=provider_retries,
         )
 
     try:
@@ -366,6 +388,7 @@ async def run_investigation(
             total_out=total_out,
             model_name=provider.model_name,
             started_at=started_at,
+            provider_retries=provider_retries,
         )
     except ApiAccessRevokedError:
         return _insufficient_response(
@@ -375,4 +398,5 @@ async def run_investigation(
             total_out=total_out,
             model_name=provider.model_name,
             started_at=started_at,
+            provider_retries=provider_retries,
         )

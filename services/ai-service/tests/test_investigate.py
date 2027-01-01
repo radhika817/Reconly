@@ -628,6 +628,7 @@ def test_scenarios_n_o_fastapi_endpoints_redaction_and_size_limit(
         "provider": "fake",
         "model": "fake-reconly-v1",
         "prompt_version": "v1",
+        "endpoint": "local",
     }
 
     with caplog.at_level(logging.INFO, logger="reconly_ai"):

@@ -33,6 +33,7 @@
 - Isolated Python FastAPI AI service (`services/ai-service`) with citation validation, repair retry, `DemoProvider`, and local-first `OpenAICompatibleProvider` (Ollama).
 - SSE chat endpoint and Exception Workspace Assistant panel.
 - Frozen synthetic evaluation case set (30 cases + 6 flawed recordings), deterministic scorer, CI `recorded_replay`, and local-only `live` runner.
+- Free-model guard (`AI_ALLOW_REMOTE_PROVIDER`), `429`/`503` rate-limit retries and pacing (`AI_MIN_SECONDS_BETWEEN_CALLS`), `npm run ai:doctor`, provider presets (`.env.ai.example`, `docs/ai-models.md`), and ADR 0018.
 
 ### Phase 7 — Security Hardening, Load Testing & Backup/Restore
 - Isolated export memory verification (flat RSS/heap across 100k–400k rows), daily `maintenance.cleanup` job (`018_cleanup.sql`), central `ROUTE_POLICY` coverage guard, secrets scan, license checker, dependency advisory regression tests, and Phase 8 CSP E2E verification.

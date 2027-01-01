@@ -42,6 +42,7 @@ async def run_live_async(
     timestamp: str | None = None,
     judge: bool = False,
     timeout_per_case: float = 180.0,
+    delay_between_cases: float = 0.0,
 ) -> tuple[EvalReport, Path]:
     cases = _load_cases(cases_dir)
     if category:
@@ -52,7 +53,9 @@ async def run_live_async(
         raise RuntimeError("No matching cases selected for live evaluation.")
 
     scores: list[CaseScore] = []
-    for case in cases:
+    for idx, case in enumerate(cases):
+        if idx > 0 and delay_between_cases > 0:
+            await asyncio.sleep(delay_between_cases)
         client = FrozenCaseToolClient(case)
         req = InvestigateRequest(
             org_id=case.org_id,  # type: ignore[arg-type]
@@ -128,6 +131,7 @@ def main(
     parser.add_argument("--judge", action="store_true", default=False)
     parser.add_argument("--timestamp", type=str, default=None)
     parser.add_argument("--timeout-per-case", type=float, default=180.0)
+    parser.add_argument("--delay-between-cases", type=float, default=0.0)
     args = parser.parse_args(argv)
 
     if os.environ.get("AI_LIVE_EVAL") != "1":
@@ -158,11 +162,13 @@ def main(
         else:
             base_url = os.environ.get("AI_BASE_URL", "http://localhost:11434/v1").strip()
             api_key_opt = (os.environ.get("AI_API_KEY") or "").strip() or None
+            min_gap = float(os.environ.get("AI_MIN_SECONDS_BETWEEN_CALLS", "0") or "0")
             provider = OpenAICompatibleProvider(
                 base_url=base_url,
                 model=ai_model,
                 api_key=api_key_opt,
                 timeout_seconds=args.timeout_per_case,
+                min_seconds_between_calls=min_gap,
             )
     else:
         if os.environ.get("AI_ALLOW_FAKE_PROVIDER") != "true":
@@ -194,6 +200,7 @@ def main(
             else ("anthropic" if ai_provider == "anthropic" else "openai_compatible")
         ),
         ai_allow_fake_provider=injected_provider is not None,
+        ai_allow_remote_provider=os.environ.get("AI_ALLOW_REMOTE_PROVIDER", "").lower() == "true",
         ai_model=provider.model_name,
         anthropic_api_key=os.environ.get("ANTHROPIC_API_KEY", ""),
         ai_max_tool_calls=6,
@@ -210,6 +217,7 @@ def main(
             timestamp=args.timestamp,
             judge=args.judge,
             timeout_per_case=args.timeout_per_case,
+            delay_between_cases=args.delay_between_cases,
         )
     )
     print(f"Wrote live evaluation report ({report.overall.case_count} cases) to {out_path}")

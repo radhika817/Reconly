@@ -419,7 +419,7 @@ npm run demo:load
 npm run ai:setup
 ```
 
-Set `AI_SERVICE_URL=http://localhost:8001` in `.env`, configure `AI_PROVIDER` (`openai_compatible` for a local Ollama server at `http://localhost:11434/v1` with `AI_MODEL`, or `AI_PROVIDER=demo` with `AI_ALLOW_FAKE_PROVIDER=true` for deterministic templated responses), and start the service:
+Configure `AI_SERVICE_URL=http://localhost:8001` in `.env` and copy a provider preset from [`.env.ai.example`](./.env.ai.example) (see [docs/ai-models.md](./docs/ai-models.md) for Ollama local and hosted free-tier setup, privacy rules, and troubleshooting). Verify your model with `npm run ai:doctor`, then start the service:
 
 ```bash
 cd services/ai-service

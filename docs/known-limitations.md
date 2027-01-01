@@ -2,7 +2,7 @@
 
 This file consolidates all known limitations and deferred decisions across Reconly's ADRs and design documents:
 
-1. **No live AI evaluation run yet:** AI evaluation (`docs/ai-evaluation.md`) has been verified with `recorded_replay` (`FakeProvider`) and `OpenAICompatibleProvider` mock transport tests only. No live model evaluation result file exists yet.
+1. **No live AI evaluation run yet:** AI evaluation (`docs/ai-evaluation.md`) has been verified with `recorded_replay` (`FakeProvider`) and `OpenAICompatibleProvider` mock transport tests only. No live model evaluation result file exists yet. Hosted free-tier endpoints require `AI_ALLOW_REMOTE_PROVIDER=true` and must only be used with synthetic data.
 2. **Selected-outcome approval triggers & manual actions deferred:** Manual match confirmation, severity override, and bulk assign are not implemented. Exception workflow covers assign, start, notes, propose (`resolve`/`exclude`), approve, reject, and reopen.
 3. **Rule set & severity defaults are placeholders:** `DEFAULT_RULE_SET` (`windowDays: 3`, `expectedDays: 3`, `maxDays: 7`, `reviewerRequiredAboveMinor: "100000"`) and `high` severity threshold are baseline defaults subject to domain calibration.
 4. **Multi-currency reconciliation is partitioned:** `@reconly/engine` partitions transactions strictly by `currency`; cross-currency FX conversion and cross-currency netting are not supported.

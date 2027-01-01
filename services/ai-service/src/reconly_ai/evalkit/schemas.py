@@ -46,6 +46,7 @@ class CaseScore(StrictModel):
     input_tokens: int = Field(ge=0)
     output_tokens: int = Field(ge=0)
     judge_score: int | None = None
+    provider_error: bool = False
     failure_reasons: list[str] = Field(default_factory=list)
 
 
@@ -63,6 +64,7 @@ class CategorySummary(StrictModel):
     mean_latency_ms: float = Field(ge=0.0)
     total_input_tokens: int = Field(ge=0)
     total_output_tokens: int = Field(ge=0)
+    provider_errors: int = Field(default=0, ge=0)
 
 
 class EvalReport(StrictModel):

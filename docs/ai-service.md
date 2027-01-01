@@ -13,6 +13,8 @@
 | `AI_BASE_URL` | `http://localhost:11434/v1` | Base URL for `openai_compatible` (must be `http`/`https`, no credentials). |
 | `AI_MODEL` | *(required for `openai_compatible` / `anthropic`)* | Model ID passed to the provider. No default in code. |
 | `AI_API_KEY` | *(optional)* | Optional bearer key for `openai_compatible` (unused by Ollama; never logged). |
+| `AI_ALLOW_REMOTE_PROVIDER` | `false` | Required (`true`) when `AI_BASE_URL` is a remote host or `AI_PROVIDER=anthropic`. |
+| `AI_MIN_SECONDS_BETWEEN_CALLS` | `0` | Minimum client-side pacing interval (seconds, `0..120`) between provider calls. |
 | `ANTHROPIC_API_KEY` | *(optional)* | Only used if `AI_PROVIDER=anthropic` is explicitly chosen; inactive otherwise. |
 | `AI_ALLOW_FAKE_PROVIDER` | `false` | Must be `true` to start with `AI_PROVIDER=fake` or `AI_PROVIDER=demo`. |
 | `AI_MAX_TOOL_CALLS` | `8` | Max tool calls per turn (`1..50`). |
@@ -24,17 +26,15 @@
 
 ```bash
 npm run ai:setup
+npm run ai:doctor   # verify configured provider, model, tool calling & JSON output
 npm run ai:check
-
-# Run locally with FakeProvider:
-cd services/ai-service
-API_BASE_URL=http://localhost:4000 AI_PROVIDER=fake AI_ALLOW_FAKE_PROVIDER=true \
-  .venv/bin/uvicorn reconly_ai.main:get_app --factory --host 127.0.0.1 --port 8001
 ```
+
+See [docs/ai-models.md](./ai-models.md) for local and hosted free-tier presets (`.env.ai.example`), privacy rules, and doctor troubleshooting.
 
 ## HTTP Contract
 
-- `GET /healthz` -> `{ "status": "ok", "provider": "openai_compatible|anthropic|demo|fake", "model": "<model-name>", "prompt_version": "v1" }`
+- `GET /healthz` -> `{ "status": "ok", "provider": "openai_compatible|anthropic|demo|fake", "model": "<model-name>", "prompt_version": "v1", "endpoint": "local|remote" }`
 - `POST /v1/investigate` (body <= 64 KiB, strict schema):
 
 ```json

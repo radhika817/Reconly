@@ -1,16 +1,52 @@
 from __future__ import annotations
 
+import ipaddress
 import os
+import re
 from dataclasses import dataclass
 from typing import Literal
 from urllib.parse import urlparse
 
 ProviderKind = Literal["fake", "demo", "openai_compatible", "anthropic"]
+EndpointKind = Literal["local", "remote"]
 PROMPT_VERSION = "v1"
+
+_SINGLE_LABEL_RE = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
 
 
 class ConfigError(ValueError):
     """Raised when AI service configuration is invalid or unsafe."""
+
+
+def classify_endpoint(base_url: str) -> tuple[EndpointKind, str]:
+    """Classify an AI base URL as 'local' or 'remote' and return (kind, host)."""
+    parsed = urlparse(base_url.strip())
+    if parsed.scheme not in ("http", "https") or not parsed.netloc:
+        raise ConfigError("AI_BASE_URL must be a valid http:// or https:// URL")
+    if parsed.username is not None or parsed.password is not None:
+        raise ConfigError("AI_BASE_URL must not contain embedded credentials")
+
+    host = (parsed.hostname or "").strip().lower()
+    if not host:
+        raise ConfigError("AI_BASE_URL must include a valid host")
+
+    if host in ("localhost", "host.docker.internal"):
+        return ("local", host)
+
+    try:
+        ip = ipaddress.ip_address(host)
+    except ValueError:
+        # Single-label Docker service name (no dots, no colons)
+        if "." not in host and ":" not in host and _SINGLE_LABEL_RE.fullmatch(host):
+            return ("local", host)
+        return ("remote", host)
+
+    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
+        ip = ip.ipv4_mapped
+
+    if ip.is_loopback or ip.is_private or ip.is_link_local:
+        return ("local", host)
+    return ("remote", host)
 
 
 @dataclass(frozen=True)
@@ -26,6 +62,10 @@ class Settings:
     ai_max_tool_result_chars: int
     ai_base_url: str | None = None
     ai_api_key: str | None = None
+    ai_allow_remote_provider: bool = False
+    ai_min_seconds_between_calls: float = 0.0
+    endpoint_kind: EndpointKind = "local"
+    endpoint_host: str = "local"
 
 
 def _parse_bool(raw: str | None, default: bool = False) -> bool:
@@ -89,10 +129,13 @@ def load_settings(env: dict[str, str] | None = None) -> Settings:
     )
 
     allow_fake = _parse_bool(source.get("AI_ALLOW_FAKE_PROVIDER"), default=False)
+    allow_remote = _parse_bool(source.get("AI_ALLOW_REMOTE_PROVIDER"), default=False)
     ai_model = (source.get("AI_MODEL") or "").strip() or None
     anthropic_api_key = (source.get("ANTHROPIC_API_KEY") or "").strip() or None
     ai_api_key = (source.get("AI_API_KEY") or "").strip() or None
     ai_base_url: str | None = None
+    endpoint_kind: EndpointKind = "local"
+    endpoint_host = "local"
 
     if ai_provider in ("fake", "demo") and not allow_fake:
         raise ConfigError(f"AI_PROVIDER={ai_provider} requires AI_ALLOW_FAKE_PROVIDER=true")
@@ -101,11 +144,7 @@ def load_settings(env: dict[str, str] | None = None) -> Settings:
         if not ai_model:
             raise ConfigError("AI_MODEL is required when AI_PROVIDER=openai_compatible")
         raw_base = source.get("AI_BASE_URL", "http://localhost:11434/v1").strip().rstrip("/")
-        parsed_base = urlparse(raw_base)
-        if parsed_base.scheme not in ("http", "https") or not parsed_base.netloc:
-            raise ConfigError("AI_BASE_URL must be a valid http:// or https:// URL")
-        if parsed_base.username is not None or parsed_base.password is not None:
-            raise ConfigError("AI_BASE_URL must not contain embedded credentials")
+        endpoint_kind, endpoint_host = classify_endpoint(raw_base)
         ai_base_url = raw_base
 
     if ai_provider == "anthropic":
@@ -113,6 +152,14 @@ def load_settings(env: dict[str, str] | None = None) -> Settings:
             raise ConfigError("AI_MODEL is required when AI_PROVIDER=anthropic")
         if not anthropic_api_key:
             raise ConfigError("ANTHROPIC_API_KEY is required when AI_PROVIDER=anthropic")
+        endpoint_kind = "remote"
+        endpoint_host = "api.anthropic.com"
+
+    if endpoint_kind == "remote" and not allow_remote:
+        raise ConfigError(
+            f"Remote AI endpoint '{endpoint_host}' is blocked because prompts, tool data, "
+            "and answers would leave this machine. Set AI_ALLOW_REMOTE_PROVIDER=true to allow it."
+        )
 
     return Settings(
         api_base_url=api_base_url,
@@ -138,4 +185,14 @@ def load_settings(env: dict[str, str] | None = None) -> Settings:
         ),
         ai_base_url=ai_base_url,
         ai_api_key=ai_api_key,
+        ai_allow_remote_provider=allow_remote,
+        ai_min_seconds_between_calls=_parse_float(
+            "AI_MIN_SECONDS_BETWEEN_CALLS",
+            source.get("AI_MIN_SECONDS_BETWEEN_CALLS"),
+            0.0,
+            0.0,
+            120.0,
+        ),
+        endpoint_kind=endpoint_kind,
+        endpoint_host=endpoint_host,
     )

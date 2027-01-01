@@ -99,3 +99,4 @@ class InvestigateResponse(StrictModel):
     prompt_version: str
     latency_ms: int = Field(ge=0)
     repair_used: bool = False
+    provider_retries: int = Field(default=0, ge=0)

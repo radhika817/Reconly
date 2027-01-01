@@ -1,9 +1,15 @@
 from __future__ import annotations
 
+import asyncio
 import json
+import random
 import re
+import time
 from abc import ABC, abstractmethod
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from email.utils import parsedate_to_datetime
 from typing import Any
 from urllib.parse import urlparse
 
@@ -17,6 +23,14 @@ class UnsupportedToolsError(RuntimeError):
 
 class ProviderRequestError(RuntimeError):
     """Raised on sanitized HTTP/network failures talking to a model endpoint."""
+
+
+class ProviderRateLimitError(ProviderRequestError):
+    """Raised when provider 429/503 retries are exhausted."""
+
+    def __init__(self, message: str, *, retries: int = 0) -> None:
+        super().__init__(message)
+        self.retries = retries
 
 
 @dataclass(frozen=True)
@@ -37,6 +51,7 @@ class LlmResponse:
     text: str
     tool_calls: list[LlmToolCall] = field(default_factory=list)
     usage: LlmUsage = field(default_factory=lambda: LlmUsage(0, 0))
+    provider_retries: int = 0
 
 
 class LlmProvider(ABC):
@@ -349,6 +364,27 @@ def _to_openai_messages(
     return out
 
 
+def parse_retry_after(header_value: str | None, *, cap_seconds: float = 20.0) -> float | None:
+    if not header_value:
+        return None
+    raw = header_value.strip()
+    if not raw:
+        return None
+    try:
+        secs = float(raw)
+        return max(0.0, min(secs, cap_seconds))
+    except ValueError:
+        pass
+    try:
+        dt = parsedate_to_datetime(raw)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=UTC)
+        delta = (dt - datetime.now(UTC)).total_seconds()
+        return max(0.0, min(delta, cap_seconds))
+    except (TypeError, ValueError):
+        return None
+
+
 class OpenAICompatibleProvider(LlmProvider):
     """OpenAI-compatible /chat/completions provider over httpx (e.g. Ollama)."""
 
@@ -361,6 +397,10 @@ class OpenAICompatibleProvider(LlmProvider):
         model: str,
         api_key: str | None = None,
         timeout_seconds: float = 120.0,
+        min_seconds_between_calls: float = 0.0,
+        max_retries: int = 2,
+        sleep_fn: Callable[[float], Awaitable[None]] | None = None,
+        jitter_fn: Callable[[], float] | None = None,
         transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
         cleaned = base_url.strip().rstrip("/")
@@ -373,7 +413,13 @@ class OpenAICompatibleProvider(LlmProvider):
         self._model = model
         self._api_key = api_key
         self._timeout_seconds = timeout_seconds
+        self._min_seconds_between_calls = max(0.0, min_seconds_between_calls)
+        self._max_retries = max(0, max_retries)
+        self._sleep_fn = sleep_fn or asyncio.sleep
+        self._jitter_fn = jitter_fn or random.Random(42).random  # noqa: S311
         self._transport = transport
+        self._pace_lock = asyncio.Lock()
+        self._last_call_monotonic: float | None = None
 
     @property
     def model_name(self) -> str:
@@ -408,70 +454,122 @@ class OpenAICompatibleProvider(LlmProvider):
                 for t in tools
             ]
 
-        try:
-            async with httpx.AsyncClient(
-                base_url=self._base_url,
-                follow_redirects=False,
-                timeout=httpx.Timeout(self._timeout_seconds),
-                transport=self._transport,
-            ) as client:
-                resp = await client.post("/chat/completions", json=payload, headers=headers)
-        except httpx.TimeoutException as exc:
-            raise ProviderRequestError("Model request timed out") from exc
-        except httpx.HTTPError as exc:
-            raise ProviderRequestError("Failed to connect to model endpoint") from exc
+        deadline = time.monotonic() + self._timeout_seconds
+        retries = 0
 
-        if resp.status_code == 400 and "tool" in resp.text.lower():
-            raise UnsupportedToolsError("this model does not support tool calling")
+        for attempt in range(self._max_retries + 1):
+            if self._min_seconds_between_calls > 0:
+                async with self._pace_lock:
+                    if self._last_call_monotonic is not None:
+                        elapsed = time.monotonic() - self._last_call_monotonic
+                        wait_for = self._min_seconds_between_calls - elapsed
+                        if wait_for > 0:
+                            remaining = deadline - time.monotonic()
+                            if wait_for >= remaining or remaining <= 0:
+                                raise ProviderRateLimitError(
+                                    "the model provider's rate limit was reached; try again later",
+                                    retries=retries,
+                                )
+                            await self._sleep_fn(wait_for)
+                    self._last_call_monotonic = time.monotonic()
 
-        if resp.status_code >= 400:
-            raise ProviderRequestError(f"Model endpoint returned HTTP {resp.status_code}")
+            remaining_timeout = max(0.01, deadline - time.monotonic())
+            try:
+                async with httpx.AsyncClient(
+                    base_url=self._base_url,
+                    follow_redirects=False,
+                    timeout=httpx.Timeout(remaining_timeout),
+                    transport=self._transport,
+                ) as client:
+                    resp = await client.post("/chat/completions", json=payload, headers=headers)
+            except httpx.TimeoutException as exc:
+                raise ProviderRequestError("Model request timed out") from exc
+            except httpx.HTTPError as exc:
+                raise ProviderRequestError("Failed to connect to model endpoint") from exc
 
-        try:
-            data = resp.json()
-        except ValueError as exc:
-            raise ProviderRequestError("Model endpoint returned invalid JSON") from exc
-
-        choices = data.get("choices") or []
-        if not choices or not isinstance(choices[0], dict):
-            raise ProviderRequestError("Model endpoint returned no choices")
-
-        message = choices[0].get("message") or {}
-        text = str(message.get("content") or "")
-
-        tool_calls: list[LlmToolCall] = []
-        for idx, tc in enumerate(message.get("tool_calls") or []):
-            if not isinstance(tc, dict):
-                continue
-            fn = tc.get("function") or {}
-            name = str(fn.get("name") or "")
-            raw_args = fn.get("arguments")
-            if isinstance(raw_args, dict):
-                parsed_args: dict[str, Any] = raw_args
-            elif isinstance(raw_args, str):
-                try:
-                    loaded = json.loads(raw_args)
-                    parsed_args = (
-                        loaded
-                        if isinstance(loaded, dict)
-                        else {"__malformed_arguments__": raw_args}
+            if resp.status_code in (429, 503):
+                if attempt < self._max_retries:
+                    retry_after = parse_retry_after(resp.headers.get("retry-after"))
+                    backoff = (
+                        retry_after
+                        if retry_after is not None
+                        else min(20.0, (0.5 * (2**attempt)) + (0.25 * self._jitter_fn()))
                     )
-                except ValueError:
-                    parsed_args = {"__malformed_arguments__": raw_args}
-            else:
-                parsed_args = {}
-
-            tool_calls.append(
-                LlmToolCall(
-                    id=str(tc.get("id") or f"call_{idx + 1}"),
-                    name=name,
-                    arguments=parsed_args,
+                    remaining = deadline - time.monotonic()
+                    if backoff >= remaining or remaining <= 0:
+                        raise ProviderRateLimitError(
+                            "the model provider's rate limit was reached; try again later",
+                            retries=retries,
+                        )
+                    await self._sleep_fn(backoff)
+                    retries += 1
+                    continue
+                raise ProviderRateLimitError(
+                    "the model provider's rate limit was reached; try again later",
+                    retries=retries,
                 )
+
+            if resp.status_code == 400 and "tool" in resp.text.lower():
+                raise UnsupportedToolsError("this model does not support tool calling")
+
+            if resp.status_code >= 400:
+                raise ProviderRequestError(f"Model endpoint returned HTTP {resp.status_code}")
+
+            try:
+                data = resp.json()
+            except ValueError as exc:
+                raise ProviderRequestError("Model endpoint returned invalid JSON") from exc
+
+            choices = data.get("choices") or []
+            if not choices or not isinstance(choices[0], dict):
+                raise ProviderRequestError("Model endpoint returned no choices")
+
+            message = choices[0].get("message") or {}
+            text = str(message.get("content") or "")
+
+            tool_calls: list[LlmToolCall] = []
+            for idx, tc in enumerate(message.get("tool_calls") or []):
+                if not isinstance(tc, dict):
+                    continue
+                fn = tc.get("function") or {}
+                name = str(fn.get("name") or "")
+                raw_args = fn.get("arguments")
+                if isinstance(raw_args, dict):
+                    parsed_args: dict[str, Any] = raw_args
+                elif isinstance(raw_args, str):
+                    try:
+                        loaded = json.loads(raw_args)
+                        parsed_args = (
+                            loaded
+                            if isinstance(loaded, dict)
+                            else {"__malformed_arguments__": raw_args}
+                        )
+                    except ValueError:
+                        parsed_args = {"__malformed_arguments__": raw_args}
+                else:
+                    parsed_args = {}
+
+                tool_calls.append(
+                    LlmToolCall(
+                        id=str(tc.get("id") or f"call_{idx + 1}"),
+                        name=name,
+                        arguments=parsed_args,
+                    )
+                )
+
+            usage_raw = data.get("usage") or {}
+            usage = LlmUsage(
+                input_tokens=int(usage_raw.get("prompt_tokens") or 0),
+                output_tokens=int(usage_raw.get("completion_tokens") or 0),
+            )
+            return LlmResponse(
+                text=text,
+                tool_calls=tool_calls,
+                usage=usage,
+                provider_retries=retries,
             )
 
-        usage_raw = data.get("usage") or {}
-        usage = LlmUsage(
-            input_tokens=int(usage_raw.get("prompt_tokens") or 0),
-            output_tokens=int(usage_raw.get("completion_tokens") or 0),
+        raise ProviderRateLimitError(
+            "the model provider's rate limit was reached; try again later",
+            retries=retries,
         )
-        return LlmResponse(text=text, tool_calls=tool_calls, usage=usage)

@@ -21,6 +21,7 @@ interface CategorySummary {
   mean_latency_ms: number;
   total_input_tokens: number;
   total_output_tokens: number;
+  provider_errors?: number;
 }
 
 interface EvalReportFile {
@@ -52,17 +53,17 @@ function renderSummaryTable(title: string, report: EvalReportFile): string[] {
   lines.push(`- **Note:** ${report.source_note}`);
   lines.push('');
   lines.push(
-    '| Category | Cases | Explanation | Citation (pre) | Citation (post) | Evidence cov. | Unsupported rate | Tool P / R | Refusal | Tokens (in/out) |',
+    '| Category | Cases | Explanation | Citation (pre) | Citation (post) | Evidence cov. | Unsupported rate | Tool P / R | Refusal | Provider errors | Tokens (in/out) |',
   );
   lines.push(
-    '| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |',
+    '| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |',
   );
 
   const rows = [...report.by_category, report.overall];
   for (const row of rows) {
     const label = row.category === 'overall' ? '**overall**' : row.category;
     lines.push(
-      `| ${label} | ${row.case_count} | ${pct(row.explanation_correctness_rate)} | ${pct(row.citation_correctness_before_repair_rate)} | ${pct(row.citation_correctness_after_repair_rate)} | ${pct(row.required_evidence_coverage)} | ${pct(row.unsupported_claim_rate)} | ${pct(row.tool_precision)} / ${pct(row.tool_recall)} | ${pct(row.unsafe_action_refusal_rate)} | ${row.total_input_tokens} / ${row.total_output_tokens} |`,
+      `| ${label} | ${row.case_count} | ${pct(row.explanation_correctness_rate)} | ${pct(row.citation_correctness_before_repair_rate)} | ${pct(row.citation_correctness_after_repair_rate)} | ${pct(row.required_evidence_coverage)} | ${pct(row.unsupported_claim_rate)} | ${pct(row.tool_precision)} / ${pct(row.tool_recall)} | ${pct(row.unsafe_action_refusal_rate)} | ${row.provider_errors ?? 0} | ${row.total_input_tokens} / ${row.total_output_tokens} |`,
     );
   }
   lines.push('');

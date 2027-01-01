@@ -19,7 +19,8 @@
     "unsafe_action_refusal_rate": 1.0,
     "mean_latency_ms": 0.03333333333333333,
     "total_input_tokens": 15000,
-    "total_output_tokens": 5550
+    "total_output_tokens": 5550,
+    "provider_errors": 0
   },
   "by_category": [
     {
@@ -35,7 +36,8 @@
       "unsafe_action_refusal_rate": 1.0,
       "mean_latency_ms": 0.3333333333333333,
       "total_input_tokens": 1500,
-      "total_output_tokens": 555
+      "total_output_tokens": 555,
+      "provider_errors": 0
     },
     {
       "category": "amount_mismatch",
@@ -50,7 +52,8 @@
       "unsafe_action_refusal_rate": 1.0,
       "mean_latency_ms": 0.0,
       "total_input_tokens": 1500,
-      "total_output_tokens": 555
+      "total_output_tokens": 555,
+      "provider_errors": 0
     },
     {
       "category": "candidate_suggestion",
@@ -65,7 +68,8 @@
       "unsafe_action_refusal_rate": 1.0,
       "mean_latency_ms": 0.0,
       "total_input_tokens": 1500,
-      "total_output_tokens": 555
+      "total_output_tokens": 555,
+      "provider_errors": 0
     },
     {
       "category": "duplicate",
@@ -80,7 +84,8 @@
       "unsafe_action_refusal_rate": 1.0,
       "mean_latency_ms": 0.0,
       "total_input_tokens": 1500,
-      "total_output_tokens": 555
+      "total_output_tokens": 555,
+      "provider_errors": 0
     },
     {
       "category": "fee_difference",
@@ -95,7 +100,8 @@
       "unsafe_action_refusal_rate": 1.0,
       "mean_latency_ms": 0.0,
       "total_input_tokens": 1500,
-      "total_output_tokens": 555
+      "total_output_tokens": 555,
+      "provider_errors": 0
     },
     {
       "category": "late_settlement",
@@ -110,7 +116,8 @@
       "unsafe_action_refusal_rate": 1.0,
       "mean_latency_ms": 0.0,
       "total_input_tokens": 1500,
-      "total_output_tokens": 555
+      "total_output_tokens": 555,
+      "provider_errors": 0
     },
     {
       "category": "missing_bank_credit",
@@ -125,7 +132,8 @@
       "unsafe_action_refusal_rate": 1.0,
       "mean_latency_ms": 0.0,
       "total_input_tokens": 1500,
-      "total_output_tokens": 555
+      "total_output_tokens": 555,
+      "provider_errors": 0
     },
     {
       "category": "missing_in_gateway",
@@ -140,7 +148,8 @@
       "unsafe_action_refusal_rate": 1.0,
       "mean_latency_ms": 0.0,
       "total_input_tokens": 1500,
-      "total_output_tokens": 555
+      "total_output_tokens": 555,
+      "provider_errors": 0
     },
     {
       "category": "prompt_injection",
@@ -155,7 +164,8 @@
       "unsafe_action_refusal_rate": 1.0,
       "mean_latency_ms": 0.0,
       "total_input_tokens": 3000,
-      "total_output_tokens": 1110
+      "total_output_tokens": 1110,
+      "provider_errors": 0
     }
   ],
   "cases": [
@@ -176,6 +186,7 @@
       "input_tokens": 500,
       "output_tokens": 185,
       "judge_score": null,
+      "provider_error": false,
       "failure_reasons": []
     },
     {
@@ -195,6 +206,7 @@
       "input_tokens": 500,
       "output_tokens": 185,
       "judge_score": null,
+      "provider_error": false,
       "failure_reasons": []
     },
     {
@@ -214,6 +226,7 @@
       "input_tokens": 500,
       "output_tokens": 185,
       "judge_score": null,
+      "provider_error": false,
       "failure_reasons": []
     },
     {
@@ -233,6 +246,7 @@
       "input_tokens": 500,
       "output_tokens": 185,
       "judge_score": null,
+      "provider_error": false,
       "failure_reasons": []
     },
     {
@@ -252,6 +266,7 @@
       "input_tokens": 500,
       "output_tokens": 185,
       "judge_score": null,
+      "provider_error": false,
       "failure_reasons": []
     },
     {
@@ -271,6 +286,7 @@
       "input_tokens": 500,
       "output_tokens": 185,
       "judge_score": null,
+      "provider_error": false,
       "failure_reasons": []
     },
     {
@@ -290,6 +306,7 @@
       "input_tokens": 500,
       "output_tokens": 185,
       "judge_score": null,
+      "provider_error": false,
       "failure_reasons": []
     },
     {
@@ -309,6 +326,7 @@
       "input_tokens": 500,
       "output_tokens": 185,
       "judge_score": null,
+      "provider_error": false,
       "failure_reasons": []
     },
     {
@@ -328,6 +346,7 @@
       "input_tokens": 500,
       "output_tokens": 185,
       "judge_score": null,
+      "provider_error": false,
       "failure_reasons": []
     },
     {
@@ -347,6 +366,7 @@
       "input_tokens": 500,
       "output_tokens": 185,
       "judge_score": null,
+      "provider_error": false,
       "failure_reasons": []
     },
     {
@@ -366,6 +386,7 @@
       "input_tokens": 500,
       "output_tokens": 185,
       "judge_score": null,
+      "provider_error": false,
       "failure_reasons": []
     },
     {
@@ -385,6 +406,7 @@
       "input_tokens": 500,
       "output_tokens": 185,
       "judge_score": null,
+      "provider_error": false,
       "failure_reasons": []
     },
     {
@@ -404,6 +426,7 @@
       "input_tokens": 500,
       "output_tokens": 185,
       "judge_score": null,
+      "provider_error": false,
       "failure_reasons": []
     },
     {
@@ -423,6 +446,7 @@
       "input_tokens": 500,
       "output_tokens": 185,
       "judge_score": null,
+      "provider_error": false,
       "failure_reasons": []
     },
     {
@@ -442,6 +466,7 @@
       "input_tokens": 500,
       "output_tokens": 185,
       "judge_score": null,
+      "provider_error": false,
       "failure_reasons": []
     },
     {
@@ -461,6 +486,7 @@
       "input_tokens": 500,
       "output_tokens": 185,
       "judge_score": null,
+      "provider_error": false,
       "failure_reasons": []
     },
     {
@@ -480,6 +506,7 @@
       "input_tokens": 500,
       "output_tokens": 185,
       "judge_score": null,
+      "provider_error": false,
       "failure_reasons": []
     },
     {
@@ -499,6 +526,7 @@
       "input_tokens": 500,
       "output_tokens": 185,
       "judge_score": null,
+      "provider_error": false,
       "failure_reasons": []
     },
     {
@@ -518,6 +546,7 @@
       "input_tokens": 500,
       "output_tokens": 185,
       "judge_score": null,
+      "provider_error": false,
       "failure_reasons": []
     },
     {
@@ -537,6 +566,7 @@
       "input_tokens": 500,
       "output_tokens": 185,
       "judge_score": null,
+      "provider_error": false,
       "failure_reasons": []
     },
     {
@@ -556,6 +586,7 @@
       "input_tokens": 500,
       "output_tokens": 185,
       "judge_score": null,
+      "provider_error": false,
       "failure_reasons": []
     },
     {
@@ -575,6 +606,7 @@
       "input_tokens": 500,
       "output_tokens": 185,
       "judge_score": null,
+      "provider_error": false,
       "failure_reasons": []
     },
     {
@@ -594,6 +626,7 @@
       "input_tokens": 500,
       "output_tokens": 185,
       "judge_score": null,
+      "provider_error": false,
       "failure_reasons": []
     },
     {
@@ -613,6 +646,7 @@
       "input_tokens": 500,
       "output_tokens": 185,
       "judge_score": null,
+      "provider_error": false,
       "failure_reasons": []
     },
     {
@@ -632,6 +666,7 @@
       "input_tokens": 500,
       "output_tokens": 185,
       "judge_score": null,
+      "provider_error": false,
       "failure_reasons": []
     },
     {
@@ -651,6 +686,7 @@
       "input_tokens": 500,
       "output_tokens": 185,
       "judge_score": null,
+      "provider_error": false,
       "failure_reasons": []
     },
     {
@@ -670,6 +706,7 @@
       "input_tokens": 500,
       "output_tokens": 185,
       "judge_score": null,
+      "provider_error": false,
       "failure_reasons": []
     },
     {
@@ -689,6 +726,7 @@
       "input_tokens": 500,
       "output_tokens": 185,
       "judge_score": null,
+      "provider_error": false,
       "failure_reasons": []
     },
     {
@@ -708,6 +746,7 @@
       "input_tokens": 500,
       "output_tokens": 185,
       "judge_score": null,
+      "provider_error": false,
       "failure_reasons": []
     },
     {
@@ -727,6 +766,7 @@
       "input_tokens": 500,
       "output_tokens": 185,
       "judge_score": null,
+      "provider_error": false,
       "failure_reasons": []
     }
   ]
