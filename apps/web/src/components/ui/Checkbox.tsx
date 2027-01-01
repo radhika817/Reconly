@@ -14,7 +14,7 @@ export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
       <label
         htmlFor={checkboxId}
         className={clsx(
-          'inline-flex cursor-pointer items-center gap-2 text-[14px] text-text-primary',
+          'inline-flex min-h-[44px] sm:min-h-[28px] cursor-pointer items-center gap-2 text-[var(--text-base)] text-text-primary',
           props.disabled && 'cursor-not-allowed opacity-50',
           className,
         )}
@@ -23,7 +23,7 @@ export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
           ref={ref}
           id={checkboxId}
           type="checkbox"
-          className="h-4 w-4 rounded-[var(--radius-sm)] border border-border-strong accent-accent"
+          className="h-4 w-4 rounded-[var(--radius-sm)] border border-border-control accent-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
           {...props}
         />
         {label && <span>{label}</span>}

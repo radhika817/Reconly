@@ -6,7 +6,8 @@
   --color-surface: #ffffff;
   --color-surface-subtle: #eff3f8;
   --color-border: #e2e8f0;
-  --color-border-strong: #cbd5e1;
+  --color-border-strong: #7b8a9f;
+  --color-border-control: #7b8a9f;
   --color-text-primary: #0f172a;
   --color-text-secondary: #475569;
   --color-text-tertiary: #5b677a;
@@ -16,13 +17,14 @@
   --color-accent-hover: #274687;
   --color-accent-soft: #5478c5;
   --color-accent-tint: #ebf0fa;
+  --color-focus-ring: #3156a3;
 
-  /* Status (WCAG AA >= 4.5:1 text on subtle tint) */
-  --color-success: #2e7a57;
+  /* Status (WCAG AA >= 4.5:1 text on subtle tint and white) */
+  --color-success: #226849;
   --color-success-bg: #eaf4ef;
   --color-warning: #8f530f;
   --color-warning-bg: #fdf4e7;
-  --color-danger: #b23a2e;
+  --color-danger: #a63024;
   --color-danger-bg: #fbecea;
   --color-info: #2b4a8b;
   --color-info-bg: #eaeff8;
@@ -32,6 +34,20 @@
   /* Typography */
   --font-sans: 'Inter Variable', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-mono: 'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Type Scale (rem-based, minimum 0.75rem / 12px) */
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1rem;
+  --text-sm: 0.8125rem;
+  --text-sm--line-height: 1.25rem;
+  --text-base: 0.875rem;
+  --text-base--line-height: 1.375rem;
+  --text-md: 1rem;
+  --text-md--line-height: 1.5rem;
+  --text-lg: 1.25rem;
+  --text-lg--line-height: 1.75rem;
+  --text-xl: 1.5rem;
+  --text-xl--line-height: 1.875rem;
 
   /* Spacing & Radii (4px grid) */
   --spacing-1: 4px;
@@ -45,9 +61,12 @@
   --radius-md: 6px;
   --radius-lg: 8px;
 
-  /* Shadow */
-  --shadow-popover: 0 4px 16px rgba(16, 28, 53, 0.08), 0 1px 3px rgba(16, 28, 53, 0.04);
-  --shadow-card: 0 1px 3px rgba(16, 28, 53, 0.04), 0 1px 2px rgba(16, 28, 53, 0.02);
+  /* Elevation (one overlay shadow only) */
+  --shadow-popover: 0 8px 24px rgba(15, 23, 42, 0.08), 0 1px 3px rgba(15, 23, 42, 0.04);
+  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04);
+
+  /* Motion */
+  --ease-out-standard: cubic-bezier(0.22, 1, 0.36, 1);
 
   /* Sidebar navy tokens */
   --color-sidebar-bg: #101c35;
@@ -59,19 +78,18 @@
   --color-sidebar-muted: #b3c2dc;
   --color-sidebar-subtle: #8ea1c4;
 
-  /* Auth pages exception tokens (Sign-in & Select-organization only; ADR 0019) */
-  --color-auth-navy-950: #0a1428;
-  --color-auth-navy-900: #0f1d38;
-  --color-auth-navy-800: #16294d;
-  --color-auth-navy-700: #223b6b;
+  /* Auth pages exception tokens (Sign-in & Select-organization only; ADR 0019 / 0020) */
+  --color-auth-navy-950: #0b1528;
+  --color-auth-navy-900: #101c35;
+  --color-auth-navy-800: #172747;
+  --color-auth-navy-700: #22355c;
   --color-auth-navy-text: #f5f7fb;
   --color-auth-navy-muted: #c2cde0;
   --color-auth-navy-subtle: #9fb0cc;
-  --color-auth-bg: #f3f6fb;
-  --color-auth-card-border: #dce3ee;
-  --color-auth-royal: #1d4ed8;
-  --color-auth-royal-hover: #1e40af;
+  --color-auth-bg: #f6f8fb;
+  --color-auth-card-border: #e2e8f0;
+  --color-auth-royal: #3156a3;
+  --color-auth-royal-hover: #274687;
   --color-auth-royal-ring: #60a5fa;
-  --shadow-auth-card: 0 24px 60px rgba(4, 10, 24, 0.45), 0 4px 16px rgba(4, 10, 24, 0.25);
+  --shadow-auth-card: 0 12px 32px rgba(11, 21, 40, 0.24), 0 2px 6px rgba(11, 21, 40, 0.12);
 }
-

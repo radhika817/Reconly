@@ -30,7 +30,7 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
             'disabled:cursor-not-allowed disabled:bg-surface-subtle disabled:text-text-tertiary',
             error
               ? 'border-danger focus:border-danger focus:ring-danger/20'
-              : 'border-border hover:border-border-strong focus:border-accent focus:ring-accent/20',
+              : 'border-border-control hover:border-text-secondary focus:border-accent focus:ring-accent/20',
             className,
           )}
           {...props}

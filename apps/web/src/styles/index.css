@@ -3,85 +3,52 @@
 @import './tokens.css';
 
 @layer base {
-  html,
   body {
     background-color: var(--color-bg-page);
     color: var(--color-text-primary);
     font-family: var(--font-sans);
-    font-size: 14px;
-    line-height: 20px;
+    font-size: var(--text-base);
+    line-height: var(--text-base--line-height);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
 
   *:focus-visible {
-    outline: 2px solid var(--color-accent);
+    outline: 2px solid var(--color-focus-ring);
     outline-offset: 2px;
   }
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1;
 }
 
 .auth-unified-canvas {
-  background:
-    radial-gradient(ellipse 80% 60% at 22% 45%, rgba(29, 78, 216, 0.22) 0%, rgba(15, 29, 56, 0) 68%),
-    radial-gradient(ellipse 65% 55% at 78% 52%, rgba(49, 86, 163, 0.18) 0%, rgba(10, 20, 40, 0) 70%),
-    linear-gradient(145deg, var(--color-auth-navy-900) 0%, var(--color-auth-navy-950) 100%);
+  background-color: var(--color-auth-navy-900);
 }
 
 .auth-brand-grid {
-  background-image:
-    linear-gradient(to right, rgba(159, 176, 204, 0.055) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(159, 176, 204, 0.055) 1px, transparent 1px);
-  background-size: 36px 36px;
+  background-image: none;
 }
 
 .auth-card-surface {
   box-shadow: var(--shadow-auth-card);
 }
 
+.auth-flow-pulse,
+.auth-flow-line,
+.auth-illustration-glow,
 .auth-card-glow {
-  background: radial-gradient(
-    ellipse at 50% 50%,
-    rgba(96, 165, 250, 0.16) 0%,
-    rgba(29, 78, 216, 0.06) 45%,
-    rgba(10, 20, 40, 0) 72%
-  );
+  animation: none;
+  background: none;
 }
 
-@keyframes authFlowPulse {
-  0%,
-  100% {
-    opacity: 0.45;
+@media (forced-colors: active) {
+  *:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
   }
-  50% {
-    opacity: 0.95;
-  }
-}
-
-@keyframes authDashFlow {
-  to {
-    stroke-dashoffset: -16;
-  }
-}
-
-.auth-flow-pulse {
-  animation: authFlowPulse 4s ease-in-out infinite;
-}
-
-.auth-flow-line {
-  animation: authDashFlow 2.8s linear infinite;
-}
-
-.auth-illustration-glow {
-  background: radial-gradient(
-    ellipse at 50% 50%,
-    rgba(49, 86, 163, 0.34) 0%,
-    rgba(84, 120, 197, 0.12) 42%,
-    rgba(10, 20, 40, 0) 72%
-  );
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -94,4 +61,3 @@
     scroll-behavior: auto !important;
   }
 }
-

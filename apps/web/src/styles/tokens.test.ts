@@ -14,7 +14,7 @@ function relativeLuminance(hex: string): number {
   return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
 }
 
-function contrastRatio(hexA: string, hexB: string): number {
+export function contrastRatio(hexA: string, hexB: string): number {
   const lumA = relativeLuminance(hexA);
   const lumB = relativeLuminance(hexB);
   return (Math.max(lumA, lumB) + 0.05) / (Math.min(lumA, lumB) + 0.05);
@@ -28,21 +28,68 @@ function readToken(css: string, name: string): string {
   return match[1]!;
 }
 
-describe('Design tokens WCAG AA contrast', () => {
-  it('ensures --color-text-tertiary meets >= 4.5:1 on white, page background, and subtle surface', () => {
-    const css = readFileSync(path.join(__dirname, 'tokens.css'), 'utf8');
+describe('Design tokens WCAG 2.2 AA contrast matrix', () => {
+  const css = readFileSync(path.join(__dirname, 'tokens.css'), 'utf8');
+
+  it('ensures primary, secondary, and tertiary text meet contrast thresholds across all light surfaces', () => {
+    const primary = readToken(css, '--color-text-primary');
+    const secondary = readToken(css, '--color-text-secondary');
     const tertiary = readToken(css, '--color-text-tertiary');
+    const surfaces = [
+      readToken(css, '--color-surface'),
+      readToken(css, '--color-bg-page'),
+      readToken(css, '--color-surface-subtle'),
+    ];
+
+    for (const bg of surfaces) {
+      expect(contrastRatio(primary, bg)).toBeGreaterThanOrEqual(7.0);
+      expect(contrastRatio(secondary, bg)).toBeGreaterThanOrEqual(6.0);
+      expect(contrastRatio(tertiary, bg)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it('ensures semantic text pairs meet >= 4.5:1 on both tinted badge backgrounds and white surface', () => {
+    const white = readToken(css, '--color-surface');
+    const pairs: Array<[string, string]> = [
+      ['--color-success', '--color-success-bg'],
+      ['--color-warning', '--color-warning-bg'],
+      ['--color-danger', '--color-danger-bg'],
+      ['--color-info', '--color-info-bg'],
+      ['--color-neutral', '--color-neutral-bg'],
+      ['--color-accent', '--color-accent-tint'],
+    ];
+
+    for (const [fgToken, bgToken] of pairs) {
+      const fg = readToken(css, fgToken);
+      const bg = readToken(css, bgToken);
+      expect(contrastRatio(fg, bg)).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(fg, white)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it('ensures primary buttons, interactive borders, and focus rings meet contrast thresholds', () => {
     const white = readToken(css, '--color-surface');
     const pageBg = readToken(css, '--color-bg-page');
     const subtleBg = readToken(css, '--color-surface-subtle');
+    const accent = readToken(css, '--color-accent');
+    const accentHover = readToken(css, '--color-accent-hover');
+    const danger = readToken(css, '--color-danger');
+    const controlBorder = readToken(css, '--color-border-control');
+    const focusRing = readToken(css, '--color-focus-ring');
 
-    expect(contrastRatio(tertiary, white)).toBeGreaterThanOrEqual(4.5);
-    expect(contrastRatio(tertiary, pageBg)).toBeGreaterThanOrEqual(4.5);
-    expect(contrastRatio(tertiary, subtleBg)).toBeGreaterThanOrEqual(4.5);
+    // Button fills with white text (>= 4.5:1)
+    expect(contrastRatio(white, accent)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(white, accentHover)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(white, danger)).toBeGreaterThanOrEqual(4.5);
+
+    // Non-text contrast >= 3.0:1 for interactive borders and focus rings
+    for (const bg of [white, pageBg, subtleBg]) {
+      expect(contrastRatio(controlBorder, bg)).toBeGreaterThanOrEqual(3.0);
+      expect(contrastRatio(focusRing, bg)).toBeGreaterThanOrEqual(3.0);
+    }
   });
 
   it('ensures auth navy and royal-blue tokens meet >= 4.5:1 WCAG AA contrast', () => {
-    const css = readFileSync(path.join(__dirname, 'tokens.css'), 'utf8');
     const navy900 = readToken(css, '--color-auth-navy-900');
     const navy950 = readToken(css, '--color-auth-navy-950');
     const navyText = readToken(css, '--color-auth-navy-text');
@@ -61,7 +108,6 @@ describe('Design tokens WCAG AA contrast', () => {
   });
 
   it('ensures sidebar navy tokens meet >= 4.5:1 WCAG AA contrast', () => {
-    const css = readFileSync(path.join(__dirname, 'tokens.css'), 'utf8');
     const sidebarBg = readToken(css, '--color-sidebar-bg');
     const sidebarText = readToken(css, '--color-sidebar-text');
     const sidebarMuted = readToken(css, '--color-sidebar-muted');
@@ -74,4 +120,3 @@ describe('Design tokens WCAG AA contrast', () => {
     expect(contrastRatio('#ffffff', sidebarActive)).toBeGreaterThanOrEqual(4.5);
   });
 });
-

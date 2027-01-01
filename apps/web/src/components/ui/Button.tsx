@@ -15,7 +15,7 @@ const variantClasses: Record<ButtonVariant, string> = {
   primary:
     'bg-accent text-white border border-accent hover:bg-accent-hover hover:border-accent-hover',
   secondary:
-    'bg-surface text-text-primary border border-border hover:border-border-strong hover:bg-surface-subtle',
+    'bg-surface text-text-primary border border-border-control hover:border-text-secondary hover:bg-surface-subtle',
   ghost:
     'bg-transparent text-text-secondary border border-transparent hover:bg-surface-subtle hover:text-text-primary',
   danger: 'bg-danger text-white border border-danger hover:opacity-90',

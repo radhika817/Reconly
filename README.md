@@ -163,7 +163,14 @@ reconly/
 │   │   ├── 0016-ai-evaluation.md
 │   │   ├── 0017-self-hosted-deployment.md
 │   │   ├── 0019-auth-pages-visual-exception.md
+│   │   ├── 0020-ui-design-direction.md
 │   │   └── README.md
+│   ├── design/
+│   │   ├── after/
+│   │   ├── before/
+│   │   ├── audit.md
+│   │   ├── direction.md
+│   │   └── unslop-notes.md
 │   ├── screenshots/
 │   │   ├── assistant-375.png
 │   │   ├── assistant-answer.png
@@ -309,6 +316,7 @@ reconly/
 │   ├── e2e/
 │   │   ├── support/
 │   │   ├── .gitkeep
+│   │   ├── a11y-sweep.spec.ts
 │   │   ├── ai-assistant.spec.ts
 │   │   ├── auth-and-orgs.spec.ts
 │   │   ├── csp.spec.ts

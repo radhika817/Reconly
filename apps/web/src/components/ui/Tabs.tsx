@@ -30,7 +30,8 @@ export function Tabs({ items, defaultTab, className }: TabsProps) {
               aria-selected={isActive}
               onClick={() => setActiveId(item.id)}
               className={clsx(
-                '-mb-px border-b-2 pb-2 text-[13px] font-medium transition-colors duration-150 ease-out',
+                '-mb-px rounded-t-[var(--radius-sm)] border-b-2 pb-2 text-[var(--text-sm)] font-medium transition-colors duration-150 ease-out',
+                'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring',
                 isActive
                   ? 'border-accent text-text-primary'
                   : 'border-transparent text-text-secondary hover:text-text-primary',

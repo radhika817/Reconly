@@ -93,18 +93,18 @@ const SAMPLE_ROWS: SampleReconRow[] = [
 ];
 
 const COLOR_SWATCHES = [
-  { name: 'Page background', hex: '#F6F8FB', className: 'bg-bg-page' },
-  { name: 'Surface', hex: '#FFFFFF', className: 'bg-surface' },
-  { name: 'Subtle surface', hex: '#EFF3F8', className: 'bg-surface-subtle' },
-  { name: 'Border', hex: '#E2E8F0', className: 'bg-border' },
-  { name: 'Strong border', hex: '#CBD5E1', className: 'bg-border-strong' },
-  { name: 'Text primary', hex: '#0F172A', className: 'bg-text-primary' },
-  { name: 'Text secondary', hex: '#475569', className: 'bg-text-secondary' },
-  { name: 'Text tertiary', hex: '#5B677A', className: 'bg-text-tertiary' },
-  { name: 'Accent', hex: '#3156A3', className: 'bg-accent' },
-  { name: 'Success', hex: '#2E7A57', className: 'bg-success' },
-  { name: 'Warning', hex: '#8F530F', className: 'bg-warning' },
-  { name: 'Danger', hex: '#B23A2E', className: 'bg-danger' },
+  { name: 'Page background', hex: '#F6F8FB', contrast: '17.0:1 primary', className: 'bg-bg-page' },
+  { name: 'Surface', hex: '#FFFFFF', contrast: '17.8:1 primary', className: 'bg-surface' },
+  { name: 'Subtle surface', hex: '#EFF3F8', contrast: '15.9:1 primary', className: 'bg-surface-subtle' },
+  { name: 'Hairline border', hex: '#E2E8F0', contrast: 'Passive divider', className: 'bg-border' },
+  { name: 'Control border', hex: '#7B8A9F', contrast: '3.4:1 non-text', className: 'bg-border-control' },
+  { name: 'Text primary', hex: '#0F172A', contrast: '17.8:1 on white', className: 'bg-text-primary' },
+  { name: 'Text secondary', hex: '#475569', contrast: '7.6:1 on white', className: 'bg-text-secondary' },
+  { name: 'Text tertiary', hex: '#5B677A', contrast: '5.2:1 on subtle', className: 'bg-text-tertiary' },
+  { name: 'Accent', hex: '#3156A3', contrast: '7.3:1 white text', className: 'bg-accent' },
+  { name: 'Success', hex: '#226849', contrast: '6.3:1 on tint', className: 'bg-success' },
+  { name: 'Warning', hex: '#8F530F', contrast: '5.7:1 on tint', className: 'bg-warning' },
+  { name: 'Danger', hex: '#A63024', contrast: '6.3:1 on tint', className: 'bg-danger' },
 ];
 
 export function DesignSystemPage() {
@@ -173,7 +173,7 @@ export function DesignSystemPage() {
       />
 
       {/* Colour swatches */}
-      <Panel title="Colour tokens" description="Warm stone neutrals, deep ink-blue accent, and WCAG AA status pairs.">
+      <Panel title="Colour tokens" description="Cool slate-navy neutrals, single brand accent, and WCAG 2.2 AA contrast pairs.">
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">
           {COLOR_SWATCHES.map((swatch) => (
             <div key={swatch.name} className="flex flex-col gap-1.5">
@@ -182,7 +182,8 @@ export function DesignSystemPage() {
               />
               <div>
                 <p className="text-[12px] font-medium text-text-primary">{swatch.name}</p>
-                <p className="font-mono text-[11px] text-text-tertiary">{swatch.hex}</p>
+                <p className="font-mono text-[12px] text-text-tertiary">{swatch.hex}</p>
+                <p className="text-[12px] text-text-secondary">{swatch.contrast}</p>
               </div>
             </div>
           ))}
@@ -191,46 +192,93 @@ export function DesignSystemPage() {
 
       {/* Typography & spacing */}
       <div className="grid gap-6 lg:grid-cols-2">
-        <Panel title="Type scale" description="Inter Variable for UI, JetBrains Mono Variable for identifiers.">
+        <Panel title="Type scale" description="Self-hosted Inter Variable (UI) and JetBrains Mono Variable (IDs and figures), rem-scaled.">
           <div className="flex flex-col gap-3">
             <div className="flex items-baseline justify-between border-b border-border pb-2">
-              <span className="text-[20px] font-semibold leading-7">Page title</span>
-              <span className="font-mono text-[11px] text-text-tertiary">20px / 600</span>
+              <span className="text-[var(--text-xl)] font-semibold leading-[var(--text-xl--line-height)] tabular-nums">
+                KPI figure
+              </span>
+              <span className="font-mono text-[12px] text-text-tertiary">1.5rem (24px) / 600</span>
             </div>
             <div className="flex items-baseline justify-between border-b border-border pb-2">
-              <span className="text-[14px] font-semibold leading-5">Section title</span>
-              <span className="font-mono text-[11px] text-text-tertiary">14px / 600</span>
+              <span className="text-[var(--text-lg)] font-semibold leading-[var(--text-lg--line-height)]">
+                Page title
+              </span>
+              <span className="font-mono text-[12px] text-text-tertiary">1.25rem (20px) / 600</span>
             </div>
             <div className="flex items-baseline justify-between border-b border-border pb-2">
-              <span className="text-[14px] leading-5">UI body copy</span>
-              <span className="font-mono text-[11px] text-text-tertiary">14px / 400</span>
+              <span className="text-[var(--text-base)] font-semibold leading-[var(--text-base--line-height)]">
+                Section title
+              </span>
+              <span className="font-mono text-[12px] text-text-tertiary">0.875rem (14px) / 600</span>
             </div>
             <div className="flex items-baseline justify-between border-b border-border pb-2">
-              <span className="text-[13px] leading-5">Dense table cell</span>
-              <span className="font-mono text-[11px] text-text-tertiary">13px / 400</span>
+              <span className="text-[var(--text-base)] leading-[var(--text-base--line-height)]">
+                UI body copy
+              </span>
+              <span className="font-mono text-[12px] text-text-tertiary">0.875rem (14px) / 400</span>
             </div>
             <div className="flex items-baseline justify-between border-b border-border pb-2">
-              <span className="text-[12px] font-medium text-text-secondary">Small label</span>
-              <span className="font-mono text-[11px] text-text-tertiary">12px / 500</span>
+              <span className="text-[var(--text-sm)] leading-[var(--text-sm--line-height)]">
+                Dense table cell
+              </span>
+              <span className="font-mono text-[12px] text-text-tertiary">0.8125rem (13px) / 400</span>
+            </div>
+            <div className="flex items-baseline justify-between border-b border-border pb-2">
+              <span className="text-[var(--text-xs)] font-medium text-text-secondary">
+                Small label
+              </span>
+              <span className="font-mono text-[12px] text-text-tertiary">0.75rem (12px) / 500</span>
             </div>
             <div className="flex items-baseline justify-between">
               <span className="font-mono text-[12px] tabular-nums">PAY-1001 · ₹1,000.50</span>
-              <span className="font-mono text-[11px] text-text-tertiary">Mono + tabular</span>
+              <span className="font-mono text-[12px] text-text-tertiary">Mono + tabular</span>
             </div>
           </div>
         </Panel>
 
         <Panel title="Spacing (4px grid)" description="Consistent spacing increments used across layouts.">
           <div className="flex flex-col gap-2.5">
-            {[4, 8, 12, 16, 24, 32].map((px) => (
-              <div key={px} className="flex items-center gap-3">
-                <span className="w-12 font-mono text-[11px] text-text-tertiary">{px}px</span>
+            {[
+              { px: 4, widthClass: 'w-4' },
+              { px: 8, widthClass: 'w-8' },
+              { px: 12, widthClass: 'w-12' },
+              { px: 16, widthClass: 'w-16' },
+              { px: 24, widthClass: 'w-24' },
+              { px: 32, widthClass: 'w-32' },
+            ].map((item) => (
+              <div key={item.px} className="flex items-center gap-3">
+                <span className="w-12 font-mono text-[12px] text-text-tertiary">{item.px}px</span>
                 <div
-                  className="h-3 rounded-[2px] bg-accent-tint border border-accent/30"
-                  style={{ width: `${px * 4}px` }}
+                  className={`h-3 rounded-[2px] border border-accent/30 bg-accent-tint ${item.widthClass}`}
                 />
               </div>
             ))}
+          </div>
+        </Panel>
+      </div>
+
+      {/* Data display & do/don't rules */}
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Panel title="Data display rules" description="Ledger-grade conventions enforced across tables and summaries.">
+          <ul className="flex flex-col gap-2 text-[var(--text-sm)] text-text-secondary">
+            <li>• Financial amounts right-aligned with <span className="font-mono text-text-primary">tabular-nums</span>.</li>
+            <li>• Negative discrepancies use a real minus sign and semantic danger text.</li>
+            <li>• Identifiers and hashes render in <span className="font-mono text-text-primary">JetBrains Mono</span> with copy affordances.</li>
+            <li>• Status combines a dot/icon with text — never color alone.</li>
+          </ul>
+        </Panel>
+
+        <Panel title="Do and don't" description="Visual restraint guidelines from docs/design/direction.md.">
+          <div className="grid gap-3 sm:grid-cols-2 text-[var(--text-sm)]">
+            <div className="rounded-[var(--radius-md)] border border-border bg-success-bg/40 p-3">
+              <p className="font-medium text-success">Do</p>
+              <p className="mt-1 text-text-secondary">Use sentence case, hairline borders, and one primary action per view.</p>
+            </div>
+            <div className="rounded-[var(--radius-md)] border border-border bg-danger-bg/40 p-3">
+              <p className="font-medium text-danger">Don&apos;t</p>
+              <p className="mt-1 text-text-secondary">Use gradients, glows, pulsing skeletons, or uppercase tracked labels.</p>
+            </div>
           </div>
         </Panel>
       </div>

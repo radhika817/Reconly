@@ -17,10 +17,11 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(
         title={label}
         className={clsx(
           'inline-flex items-center justify-center rounded-[var(--radius-md)] transition-colors duration-150 ease-out',
-          'disabled:cursor-not-allowed disabled:opacity-50',
+          'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring',
+          'disabled:pointer-events-none disabled:opacity-50',
           size === 'sm' ? 'h-7 w-7' : 'h-8 w-8',
           variant === 'secondary'
-            ? 'border border-border bg-surface text-text-secondary hover:border-border-strong hover:bg-surface-subtle hover:text-text-primary'
+            ? 'border border-border-control bg-surface text-text-secondary hover:border-text-secondary hover:bg-surface-subtle hover:text-text-primary'
             : 'border border-transparent bg-transparent text-text-secondary hover:bg-surface-subtle hover:text-text-primary',
           className,
         )}

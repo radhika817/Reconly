@@ -1,3 +1,4 @@
+import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { can, healthResponseSchema, type Action, type HealthResponse } from '@reconly/shared';
 import { useQuery } from '@tanstack/react-query';
 import { clsx } from 'clsx';
@@ -14,41 +15,38 @@ import {
   Menu,
   Scale,
   ScrollText,
-  Search,
   X,
 } from 'lucide-react';
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../features/auth/AuthProvider';
 import { formatRoleLabel } from '../../features/auth/permissions';
 import { getExceptionsSummary } from '../../features/exceptions/api';
 import { useOrg } from '../../features/orgs/OrgContext';
 import { queryKeys } from '../../lib/queryKeys';
-import { Dialog } from '../ui/Dialog';
 import { DropdownMenu } from '../ui/DropdownMenu';
 import { IconButton } from '../ui/IconButton';
-import { Kbd } from '../ui/Kbd';
 
 interface NavItem {
   label: string;
   section: string;
-  group: 'WORKSPACE' | 'MANAGEMENT';
+  group: 'Work' | 'Insight' | 'Administration';
   icon: typeof LayoutDashboard;
   requiredAction?: Action;
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { label: 'Overview', section: 'overview', group: 'WORKSPACE', icon: LayoutDashboard },
-  { label: 'Imports', section: 'imports', group: 'WORKSPACE', icon: FileSpreadsheet },
-  { label: 'Transactions', section: 'transactions', group: 'WORKSPACE', icon: ArrowLeftRight },
-  { label: 'Reconciliation', section: 'reconciliation', group: 'WORKSPACE', icon: GitCompareArrows },
-  { label: 'Exceptions', section: 'exceptions', group: 'WORKSPACE', icon: AlertTriangle },
-  { label: 'Reports', section: 'reports', group: 'MANAGEMENT', icon: FileDown },
-  { label: 'Rules', section: 'rules', group: 'MANAGEMENT', icon: Scale },
+  { label: 'Overview', section: 'overview', group: 'Work', icon: LayoutDashboard },
+  { label: 'Imports', section: 'imports', group: 'Work', icon: FileSpreadsheet },
+  { label: 'Transactions', section: 'transactions', group: 'Work', icon: ArrowLeftRight },
+  { label: 'Reconciliation', section: 'reconciliation', group: 'Work', icon: GitCompareArrows },
+  { label: 'Exceptions', section: 'exceptions', group: 'Work', icon: AlertTriangle },
+  { label: 'Reports', section: 'reports', group: 'Insight', icon: FileDown },
+  { label: 'Rules', section: 'rules', group: 'Insight', icon: Scale },
   {
     label: 'Audit log',
     section: 'audit',
-    group: 'MANAGEMENT',
+    group: 'Administration',
     icon: ScrollText,
     requiredAction: 'audit.view',
   },
@@ -96,8 +94,6 @@ export function AppShell({ children }: AppShellProps) {
   const location = useLocation();
   const navigate = useNavigate();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
   const { user, logout } = useAuth();
   const { orgId, orgName, role, memberships, switchOrg } = useOrg();
 
@@ -108,8 +104,9 @@ export function AppShell({ children }: AppShellProps) {
   const visibleNavItems = NAV_ITEMS.filter(
     (item) => !item.requiredAction || can(role, item.requiredAction),
   );
-  const workspaceItems = visibleNavItems.filter((item) => item.group === 'WORKSPACE');
-  const managementItems = visibleNavItems.filter((item) => item.group === 'MANAGEMENT');
+  const workItems = visibleNavItems.filter((item) => item.group === 'Work');
+  const insightItems = visibleNavItems.filter((item) => item.group === 'Insight');
+  const adminItems = visibleNavItems.filter((item) => item.group === 'Administration');
 
   const exceptionsSummaryQuery = useQuery({
     queryKey: queryKeys.exceptionsSummary(orgId),
@@ -124,40 +121,17 @@ export function AppShell({ children }: AppShellProps) {
     staleTime: 30_000,
   });
 
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        setSearchOpen((prev) => !prev);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
-
   const hasMultipleOrgs = memberships.length > 1;
   const displayName = user?.displayName ?? 'User';
   const initials = getInitials(displayName);
   const apiHealthy = healthQuery.data?.status === 'ok';
   const dbHealthy = healthQuery.data?.checks.database === 'up';
 
-  const handleGlobalSearchSubmit = (e: FormEvent) => {
-    e.preventDefault();
-    const trimmed = searchQuery.trim();
-    setSearchOpen(false);
-    setSearchQuery('');
-    if (trimmed) {
-      navigate(`/orgs/${orgId}/transactions?q=${encodeURIComponent(trimmed)}`);
-    } else {
-      navigate(`/orgs/${orgId}/transactions`);
-    }
-  };
-
   const renderNavGroup = (title: string, items: NavItem[]) => {
     if (items.length === 0) return null;
     return (
       <div className="flex flex-col gap-1">
-        <div className="px-2.5 pb-1 text-[11px] font-medium text-sidebar-subtle">
+        <div className="px-2.5 pb-1 text-[12px] font-medium text-sidebar-subtle">
           {title}
         </div>
         <ul className="flex flex-col gap-0.5">
@@ -173,9 +147,10 @@ export function AppShell({ children }: AppShellProps) {
                   aria-current={isActive ? 'page' : undefined}
                   onClick={() => setMobileNavOpen(false)}
                   className={clsx(
-                    'relative flex h-8 items-center gap-2.5 rounded-[var(--radius-md)] px-2.5 text-[13px] transition-colors duration-150 ease-out',
+                    'relative flex h-8 items-center gap-2.5 rounded-[var(--radius-md)] px-2.5 text-[var(--text-sm)] transition-colors duration-150 ease-out',
+                    'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white',
                     isActive
-                      ? 'bg-sidebar-active font-medium text-white'
+                      ? 'bg-sidebar-active font-medium text-white before:absolute before:left-0 before:top-1.5 before:bottom-1.5 before:w-[3px] before:rounded-r before:bg-white'
                       : 'font-normal text-sidebar-muted hover:bg-sidebar-hover hover:text-sidebar-text',
                   )}
                 >
@@ -186,14 +161,15 @@ export function AppShell({ children }: AppShellProps) {
                     )}
                     size={16}
                     strokeWidth={1.5}
+                    aria-hidden="true"
                   />
                   <span className="truncate">{item.label}</span>
                   {item.section === 'exceptions' && openExceptionsCount > 0 && (
                     <span
                       aria-label={`${openExceptionsCount} open exceptions`}
                       className={clsx(
-                        'ml-auto font-mono text-[11px] font-medium tabular-nums leading-none',
-                        isActive ? 'text-white/90' : 'text-sidebar-subtle',
+                        'ml-auto font-mono text-[12px] font-medium tabular-nums leading-none',
+                        isActive ? 'text-white/95' : 'text-sidebar-subtle',
                       )}
                     >
                       {openExceptionsCount}
@@ -212,11 +188,11 @@ export function AppShell({ children }: AppShellProps) {
     <div className="flex h-full flex-col justify-between bg-sidebar-bg text-sidebar-text">
       <div className="flex min-h-0 flex-1 flex-col">
         {/* Brand */}
-        <div className="flex h-13 shrink-0 items-center justify-between border-b border-sidebar-border px-4">
+        <div className="flex h-14 shrink-0 items-center justify-between border-b border-sidebar-border px-4">
           <Link
             to={`/orgs/${orgId}/overview`}
             onClick={() => setMobileNavOpen(false)}
-            className="flex items-center gap-2.5 text-[15px] font-semibold tracking-[-0.01em] text-sidebar-text"
+            className="flex items-center gap-2.5 text-[15px] font-semibold tracking-[-0.01em] text-sidebar-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
           >
             <SidebarBrandMark />
             <span>Reconly</span>
@@ -225,14 +201,14 @@ export function AppShell({ children }: AppShellProps) {
             type="button"
             aria-label="Close navigation menu"
             onClick={() => setMobileNavOpen(false)}
-            className="inline-flex h-7 w-7 items-center justify-center rounded-[var(--radius-sm)] text-sidebar-muted hover:bg-sidebar-hover hover:text-white lg:hidden"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-[var(--radius-md)] text-sidebar-muted hover:bg-sidebar-hover hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white lg:hidden"
           >
             <X className="h-4 w-4" strokeWidth={1.5} />
           </button>
         </div>
 
         {/* Organization switcher */}
-        <div className="shrink-0 border-b border-sidebar-border px-3 py-2.5">
+        <div className="shrink-0 border-b border-sidebar-border px-3 py-3">
           {hasMultipleOrgs ? (
             <DropdownMenu
               align="start"
@@ -240,14 +216,14 @@ export function AppShell({ children }: AppShellProps) {
               trigger={
                 <button
                   type="button"
-                  className="flex w-full items-center justify-between gap-2 rounded-[var(--radius-md)] border border-sidebar-border bg-sidebar-surface px-2.5 py-2 text-left transition-colors duration-150 ease-out hover:border-accent-soft"
+                  className="flex w-full items-center justify-between gap-2 rounded-[var(--radius-md)] border border-sidebar-border bg-sidebar-surface px-2.5 py-2 text-left transition-colors duration-150 ease-out hover:border-accent-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                 >
                   <span className="sr-only">Switch organization: </span>
                   <div className="min-w-0">
-                    <div className="truncate text-[13px] font-medium text-sidebar-text">
+                    <div className="truncate text-[var(--text-sm)] font-medium text-sidebar-text">
                       {orgName}
                     </div>
-                    <div className="truncate text-[11px] text-sidebar-subtle">
+                    <div className="truncate text-[12px] text-sidebar-subtle">
                       {formatRoleLabel(role)}
                     </div>
                   </div>
@@ -270,22 +246,23 @@ export function AppShell({ children }: AppShellProps) {
             />
           ) : (
             <div className="rounded-[var(--radius-md)] border border-sidebar-border bg-sidebar-surface px-2.5 py-2">
-              <div className="truncate text-[13px] font-medium text-sidebar-text">{orgName}</div>
-              <div className="truncate text-[11px] text-sidebar-subtle">{formatRoleLabel(role)}</div>
+              <div className="truncate text-[var(--text-sm)] font-medium text-sidebar-text">{orgName}</div>
+              <div className="truncate text-[12px] text-sidebar-subtle">{formatRoleLabel(role)}</div>
             </div>
           )}
         </div>
 
         {/* Grouped primary navigation */}
         <nav aria-label="Primary" className="flex flex-1 flex-col gap-5 overflow-y-auto px-3 py-4">
-          {renderNavGroup('Workspace', workspaceItems)}
-          {renderNavGroup('Management', managementItems)}
+          {renderNavGroup('Work', workItems)}
+          {renderNavGroup('Insight', insightItems)}
+          {renderNavGroup('Administration', adminItems)}
         </nav>
       </div>
 
       {/* Bottom system health + user profile */}
       <div className="shrink-0 border-t border-sidebar-border">
-        <div className="flex items-center justify-between border-b border-sidebar-border px-3.5 py-2 text-[11px]">
+        <div className="flex items-center justify-between border-b border-sidebar-border px-3.5 py-2 text-[12px]">
           <span className="font-medium text-sidebar-subtle">System</span>
           <span className="inline-flex items-center gap-1.5 text-sidebar-muted">
             <span
@@ -316,21 +293,21 @@ export function AppShell({ children }: AppShellProps) {
             trigger={
               <button
                 type="button"
-                className="flex w-full items-center justify-between gap-2 rounded-[var(--radius-md)] px-2 py-1.5 text-left transition-colors duration-150 ease-out hover:bg-sidebar-hover"
+                className="flex w-full items-center justify-between gap-2 rounded-[var(--radius-md)] px-2 py-1.5 text-left transition-colors duration-150 ease-out hover:bg-sidebar-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
               >
                 <span className="sr-only">Account menu: </span>
                 <div className="flex min-w-0 items-center gap-2.5">
                   <div
                     aria-hidden="true"
-                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-sidebar-border bg-sidebar-surface text-[11px] font-semibold text-sidebar-text"
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-sidebar-border bg-sidebar-surface text-[12px] font-semibold text-sidebar-text"
                   >
                     {initials}
                   </div>
                   <div className="min-w-0">
-                    <p className="truncate text-[13px] font-medium text-sidebar-text">
+                    <p className="truncate text-[var(--text-sm)] font-medium text-sidebar-text">
                       {displayName}
                     </p>
-                    <p className="truncate text-[11px] text-sidebar-subtle">{user?.email ?? ''}</p>
+                    <p className="truncate text-[12px] text-sidebar-subtle">{user?.email ?? ''}</p>
                   </div>
                 </div>
                 <ChevronsUpDown
@@ -361,38 +338,34 @@ export function AppShell({ children }: AppShellProps) {
       {/* Skip to content link */}
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-[var(--radius-md)] focus:bg-surface focus:px-3 focus:py-1.5 focus:text-[13px] focus:font-medium focus:text-text-primary focus:shadow-[var(--shadow-popover)]"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-[var(--radius-md)] focus:bg-surface focus:px-3 focus:py-1.5 focus:text-[var(--text-sm)] focus:font-medium focus:text-text-primary focus:shadow-[var(--shadow-popover)]"
       >
         Skip to content
       </a>
 
       {/* Desktop fixed sidebar */}
-      <aside className="hidden w-[244px] shrink-0 lg:block">
+      <aside className="hidden w-[248px] shrink-0 lg:block">
         <div className="sticky top-0 h-screen">{sidebarContent}</div>
       </aside>
 
-      {/* Mobile drawer */}
-      {mobileNavOpen && (
-        <div
-          className="fixed inset-0 z-40 flex lg:hidden"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Navigation menu"
-        >
-          <div
-            className="fixed inset-0 bg-text-primary/35"
-            onClick={() => setMobileNavOpen(false)}
-          />
-          <aside className="relative z-50 w-[244px] max-w-[85vw] bg-sidebar-bg">
+      {/* Mobile drawer with Radix focus trap */}
+      <DialogPrimitive.Root open={mobileNavOpen} onOpenChange={setMobileNavOpen}>
+        <DialogPrimitive.Portal>
+          <DialogPrimitive.Overlay className="fixed inset-0 z-40 bg-text-primary/35 lg:hidden" />
+          <DialogPrimitive.Content
+            aria-label="Navigation menu"
+            className="fixed inset-y-0 left-0 z-50 w-[248px] max-w-[85vw] bg-sidebar-bg outline-none lg:hidden"
+          >
+            <DialogPrimitive.Title className="sr-only">Navigation menu</DialogPrimitive.Title>
             {sidebarContent}
-          </aside>
-        </div>
-      )}
+          </DialogPrimitive.Content>
+        </DialogPrimitive.Portal>
+      </DialogPrimitive.Root>
 
       {/* Main column */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Top bar */}
-        <header className="sticky top-0 z-20 flex h-13 shrink-0 items-center justify-between gap-3 border-b border-border bg-surface px-4 lg:px-6">
+        <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-border bg-surface px-4 lg:px-6">
           <div className="flex min-w-0 items-center gap-2.5">
             <IconButton
               label="Open navigation menu"
@@ -402,7 +375,7 @@ export function AppShell({ children }: AppShellProps) {
             >
               <Menu className="h-4 w-4" strokeWidth={1.5} />
             </IconButton>
-            <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-[13px]">
+            <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-[var(--text-sm)]">
               <Link
                 to={`/orgs/${orgId}/overview`}
                 className="truncate text-text-secondary transition-colors hover:text-text-primary"
@@ -415,17 +388,6 @@ export function AppShell({ children }: AppShellProps) {
           </div>
 
           <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setSearchOpen(true)}
-              className="inline-flex h-8 items-center gap-2 rounded-[var(--radius-md)] border border-border bg-bg-page px-2.5 text-[13px] text-text-secondary transition-colors duration-150 ease-out hover:border-border-strong hover:text-text-primary"
-            >
-              <Search className="h-3.5 w-3.5 text-text-tertiary" strokeWidth={1.5} aria-hidden="true" />
-              <span className="sr-only sm:hidden">Search transactions</span>
-              <span className="hidden sm:inline">Search transactions</span>
-              <Kbd className="hidden sm:inline-flex">⌘K</Kbd>
-            </button>
-
             <DropdownMenu
               align="end"
               contentClassName="w-[240px]"
@@ -433,7 +395,7 @@ export function AppShell({ children }: AppShellProps) {
                 <button
                   type="button"
                   aria-label="Notifications"
-                  className="relative inline-flex h-8 w-8 items-center justify-center rounded-[var(--radius-md)] border border-border bg-surface text-text-secondary transition-colors duration-150 ease-out hover:border-border-strong hover:text-text-primary"
+                  className="relative inline-flex h-8 w-8 items-center justify-center rounded-[var(--radius-md)] border border-border-control bg-surface text-text-secondary transition-colors duration-150 ease-out hover:border-text-secondary hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
                 >
                   <Bell className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
                   {openExceptionsCount > 0 && (
@@ -464,12 +426,12 @@ export function AppShell({ children }: AppShellProps) {
               trigger={
                 <button
                   type="button"
-                  className="hidden sm:inline-flex h-8 items-center gap-2 rounded-[var(--radius-md)] border border-border bg-surface px-2 text-left transition-colors duration-150 ease-out hover:border-border-strong"
+                  className="hidden sm:inline-flex h-8 items-center gap-2 rounded-[var(--radius-md)] border border-border-control bg-surface px-2 text-left transition-colors duration-150 ease-out hover:border-text-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
                 >
                   <span className="sr-only">User profile menu: </span>
                   <span
                     aria-hidden="true"
-                    className="flex h-5 w-5 items-center justify-center rounded-full bg-accent-tint text-[10px] font-semibold text-accent"
+                    className="flex h-5 w-5 items-center justify-center rounded-full bg-accent-tint text-[12px] font-semibold text-accent"
                   >
                     {initials}
                   </span>
@@ -498,47 +460,6 @@ export function AppShell({ children }: AppShellProps) {
           <div className="mx-auto w-full max-w-[1280px]">{children}</div>
         </main>
       </div>
-
-      {/* Global Quick Search / Jump Dialog */}
-      <Dialog
-        open={searchOpen}
-        onOpenChange={setSearchOpen}
-        title="Quick search & navigation"
-        description="Search transactions by reference or jump directly to a workspace section."
-      >
-        <form onSubmit={handleGlobalSearchSubmit} className="flex flex-col gap-4">
-          <div className="relative">
-            <Search
-              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-tertiary"
-              strokeWidth={1.5}
-              aria-hidden="true"
-            />
-            <input
-              type="text"
-              autoFocus
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Enter transaction reference or ID"
-              className="h-9 w-full rounded-[var(--radius-md)] border border-border bg-surface pl-9 pr-3 text-[13px] text-text-primary placeholder:text-text-tertiary focus:border-accent"
-            />
-          </div>
-          <div className="flex flex-wrap gap-1.5">
-            {visibleNavItems.map((item) => (
-              <button
-                key={item.section}
-                type="button"
-                onClick={() => {
-                  setSearchOpen(false);
-                  navigate(`/orgs/${orgId}/${item.section}`);
-                }}
-                className="rounded-[var(--radius-sm)] border border-border bg-bg-page px-2.5 py-1 text-[12px] font-medium text-text-secondary transition-colors hover:border-border-strong hover:text-text-primary"
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
-        </form>
-      </Dialog>
     </div>
   );
 }

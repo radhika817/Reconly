@@ -8,8 +8,7 @@ export function Skeleton({ className }: SkeletonProps) {
   return (
     <div
       aria-hidden="true"
-      className={clsx('animate-pulse rounded-[var(--radius-sm)] bg-surface-subtle', className)}
+      className={clsx('rounded-[var(--radius-sm)] bg-surface-subtle', className)}
     />
   );
 }
-

@@ -23,7 +23,7 @@ export function Panel({
   return (
     <section
       className={clsx(
-        'rounded-[var(--radius-lg)] border border-border bg-surface',
+        'min-w-0 rounded-[var(--radius-lg)] border border-border bg-surface',
         className,
       )}
     >

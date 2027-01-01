@@ -128,45 +128,45 @@ function ReconciliationFlowIllustration() {
         {/* Animated Flow Connectors */}
         <g className="auth-flow-pulse">
           <path
-            d="M186 72H236"
+            d="M186 72H231"
             stroke="#60A5FA"
             strokeWidth="1.75"
             strokeDasharray="4 4"
             className="auth-flow-line"
           />
           <path
-            d="M186 122H236"
+            d="M186 122H231"
             stroke="#60A5FA"
             strokeWidth="1.75"
             strokeDasharray="4 4"
             className="auth-flow-line"
           />
           <path
-            d="M186 172H236"
+            d="M186 172H231"
             stroke="#60A5FA"
             strokeWidth="1.75"
             strokeDasharray="4 4"
             className="auth-flow-line"
           />
           <path
-            d="M186 222H236"
+            d="M186 222H231"
             stroke="#F59E0B"
             strokeWidth="1.75"
             strokeDasharray="4 4"
             className="auth-flow-line"
           />
 
-          <path d="M324 72H374" stroke="#34D399" strokeWidth="1.75" />
-          <path d="M324 122H374" stroke="#34D399" strokeWidth="1.75" />
-          <path d="M324 172H374" stroke="#34D399" strokeWidth="1.75" />
-          <path d="M324 222H374" stroke="#F59E0B" strokeWidth="1.75" />
+          <path d="M329 72H374" stroke="#34D399" strokeWidth="1.75" />
+          <path d="M329 122H374" stroke="#34D399" strokeWidth="1.75" />
+          <path d="M329 172H374" stroke="#34D399" strokeWidth="1.75" />
+          <path d="M329 222H374" stroke="#F59E0B" strokeWidth="1.75" />
         </g>
 
         {/* Center Rules Engine Hub */}
         <rect
-          x="236"
+          x="231"
           y="34"
-          width="88"
+          width="98"
           height="208"
           rx="12"
           fill="#1D4ED8"
@@ -187,27 +187,27 @@ function ReconciliationFlowIllustration() {
           RULES
         </text>
 
-        <rect x="248" y="61" width="64" height="22" rx="6" fill="#0F1D38" stroke="#2E7A57" />
-        <circle cx="259" cy="72" r="3.5" fill="#34D399" />
-        <text x="268" y="75.5" fill="#C2CDE0" fontSize="9.5" fontWeight="500">
+        <rect x="241" y="61" width="78" height="22" rx="6" fill="#0F1D38" stroke="#2E7A57" />
+        <circle cx="251" cy="72" r="3.5" fill="#34D399" />
+        <text x="260" y="75.5" fill="#C2CDE0" fontSize="9.5" fontWeight="500">
           Exact ref
         </text>
 
-        <rect x="248" y="111" width="64" height="22" rx="6" fill="#0F1D38" stroke="#2E7A57" />
-        <circle cx="259" cy="122" r="3.5" fill="#34D399" />
-        <text x="268" y="125.5" fill="#C2CDE0" fontSize="9.5" fontWeight="500">
+        <rect x="241" y="111" width="78" height="22" rx="6" fill="#0F1D38" stroke="#2E7A57" />
+        <circle cx="251" cy="122" r="3.5" fill="#34D399" />
+        <text x="260" y="125.5" fill="#C2CDE0" fontSize="9.5" fontWeight="500">
           Window
         </text>
 
-        <rect x="248" y="161" width="64" height="22" rx="6" fill="#0F1D38" stroke="#2E7A57" />
-        <circle cx="259" cy="172" r="3.5" fill="#34D399" />
-        <text x="268" y="175.5" fill="#C2CDE0" fontSize="9.5" fontWeight="500">
+        <rect x="241" y="161" width="78" height="22" rx="6" fill="#0F1D38" stroke="#2E7A57" />
+        <circle cx="251" cy="172" r="3.5" fill="#34D399" />
+        <text x="260" y="175.5" fill="#C2CDE0" fontSize="9.5" fontWeight="500">
           Fee-aware
         </text>
 
-        <rect x="248" y="211" width="64" height="22" rx="6" fill="#0F1D38" stroke="#D97706" />
-        <circle cx="259" cy="222" r="3.5" fill="#F59E0B" />
-        <text x="268" y="225.5" fill="#FDE68A" fontSize="9.5" fontWeight="500">
+        <rect x="241" y="211" width="78" height="22" rx="6" fill="#0F1D38" stroke="#D97706" />
+        <circle cx="251" cy="222" r="3.5" fill="#F59E0B" />
+        <text x="260" y="225.5" fill="#FDE68A" fontSize="9.5" fontWeight="500">
           Triage
         </text>
 

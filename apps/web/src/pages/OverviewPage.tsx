@@ -148,7 +148,7 @@ export function OverviewPage() {
         }
         actions={
           succeededRunsQuery.data && succeededRunsQuery.data.items.length > 0 ? (
-            <div className="w-56">
+            <div className="w-full sm:w-56">
               <Select
                 label="Based on run"
                 value={selectedRunId ?? run?.id ?? ''}
@@ -336,9 +336,9 @@ export function OverviewPage() {
             />
           ) : (
             <>
-              <div className="grid gap-6 lg:grid-cols-3">
+              <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
                 {/* Outcomes in this run */}
-                <div className="lg:col-span-2">
+                <div className="min-w-0 lg:col-span-2">
                   <Panel
                     title="Outcomes in this run"
                     description={`${summary.reconciliation.matched.count} matched of ${totalGroups} groups (${integerPercent(summary.reconciliation.matched.count, totalGroups)}%) · ${summary.reconciliation.transactions} transactions`}
@@ -367,7 +367,7 @@ export function OverviewPage() {
                         tabIndex={0}
                         role="region"
                         aria-label="Run outcomes breakdown"
-                        className="overflow-x-auto rounded-[var(--radius-md)] border border-border"
+                        className="w-full overflow-x-auto rounded-[var(--radius-md)] border border-border"
                       >
                         <table className="w-full border-collapse text-left text-[13px]">
                           <thead className="border-b border-border bg-surface-subtle">
@@ -590,7 +590,7 @@ export function OverviewPage() {
           )}
 
           {/* Recent activity */}
-          <div className="grid gap-6 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
             <Panel title="Recent imports">
               {summary.recent.imports.length === 0 ? (
                 <p className="text-[13px] text-text-tertiary">No imports yet.</p>
@@ -661,7 +661,7 @@ export function OverviewPage() {
       ) : null}
 
       {/* Existing System status & Your access panels moved lower */}
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Panel
           title="System status"
           description="Live connectivity check for the Reconly API and PostgreSQL."

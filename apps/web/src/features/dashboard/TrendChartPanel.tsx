@@ -299,25 +299,27 @@ export function TrendChartPanel({
           </svg>
 
           {/* Visually hidden accessible data table fallback */}
-          <table className="sr-only">
-            <caption>Reconciliation trends</caption>
-            <thead>
-              <tr>
-                <th>As-of date</th>
-                <th>Matched groups</th>
-                <th>Exceptions opened</th>
-              </tr>
-            </thead>
-            <tbody>
-              {points.map((pt) => (
-                <tr key={pt.runId}>
-                  <td>{pt.asOf}</td>
-                  <td>{pt.matched}</td>
-                  <td>{pt.exceptionsOpened}</td>
+          <div className="sr-only">
+            <table>
+              <caption>Reconciliation trends</caption>
+              <thead>
+                <tr>
+                  <th>As-of date</th>
+                  <th>Matched groups</th>
+                  <th>Exceptions opened</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {points.map((pt) => (
+                  <tr key={pt.runId}>
+                    <td>{pt.asOf}</td>
+                    <td>{pt.matched}</td>
+                    <td>{pt.exceptionsOpened}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
     </Panel>
